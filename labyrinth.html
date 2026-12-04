@@ -125,7 +125,7 @@
         <div class="game-area" id="game-area">
             <canvas id="maze"></canvas>
         </div>
-        <div id="message" class="message">Use arrow keys to reach the green exit.</div>
+        <div id="message" class="message" role="status">Use the arrow keys to collect the key, then reach the exit.</div>
     </div>
 
     <div id="modal" class="modal">
@@ -188,6 +188,7 @@
         } catch (e) { /* corrupted storage — start fresh */ }
 
         let level = 1, cols = 0, rows = 0, walls = null;
+        let keyCell = -1, hasKey = false;
         let player = { x: 0, y: 0 }, px = 0, py = 0, anim = null;
         let moves = 0, won = false, startTime = 0, elapsed = 0, timerId = null;
         let cell = 20, pad = 8, cssW = 0, cssH = 0;
@@ -199,6 +200,8 @@
         // (1=N, 2=E, 4=S, 8=W), so every level has exactly one solution path.
         function genMaze(w, h, rand) {
             const ws = new Uint8Array(w * h).fill(15);
+            const deadEnds = [];
+            let firstStep;
             const visited = new Uint8Array(w * h);
             const stack = [0];
             visited[0] = 1;
@@ -213,14 +216,24 @@
                         opts.push([nx, ny, wa, wb]);
                     }
                 }
-                if (!opts.length) { stack.pop(); continue; }
+                if (!opts.length) {
+                    // A leaf reached without crossing the exit makes a playable side trip.
+                    if (cur !== 0 && [7, 11, 13, 14].includes(ws[cur]) && !stack.includes(ws.length - 1)) {
+                        deadEnds.push({ cell: cur, distance: stack.length - 1 });
+                    }
+                    stack.pop();
+                    continue;
+                }
                 const [nx, ny, wa, wb] = opts[(rand() * opts.length) | 0];
                 ws[cur] &= ~wa;
                 ws[ny * w + nx] &= ~wb;
                 visited[ny * w + nx] = 1;
                 stack.push(ny * w + nx);
+                if (cur === 0) firstStep = ny * w + nx;
             }
-            return ws;
+            deadEnds.sort((a, b) => a.distance - b.distance);
+            const pick = level === 1 ? 0 : Math.floor(rand() * deadEnds.length);
+            return { walls: ws, keyCell: deadEnds[pick]?.cell ?? firstStep };
         }
 
         function levelDims(lvl) {
@@ -236,17 +249,17 @@
         // ─────────────────────── Level lifecycle ───────────────────────
         function loadLevel(lvl) {
             closeModal();
-            if (lvl > progress.unlocked) {
-                message('Level locked — solve the previous one first.');
-                lvl = progress.unlocked;
-            }
+            const locked = lvl > progress.unlocked;
+            if (locked) lvl = progress.unlocked;
             lvl = Math.max(1, Math.min(LEVELS, lvl));
             level = lvl;
             levelInput.value = lvl;
             [cols, rows] = levelDims(lvl);
             const rand = makePRNG(lvl * 1013904223 + 7);
-            walls = genMaze(cols, rows, rand);
-            walls[(rows - 1) * cols + (cols - 1)] &= ~2; // open the exit in the border
+            ({ walls, keyCell } = genMaze(cols, rows, rand));
+            hasKey = false;
+            keysHeld = [];
+            message(locked ? 'Level locked. Solve this maze first.' : 'Collect the key, then reach the exit.');
             player.x = 0; player.y = 0; px = 0; py = 0; anim = null;
             moves = 0; won = false; startTime = 0; elapsed = 0;
             clearInterval(timerId); timerId = null;
@@ -258,11 +271,16 @@
 
         function updateStats() {
             levelDisplayEl.textContent = level + '/' + LEVELS;
-            const b = progress.best[level];
+            const b = keyedRecord();
             bestEl.textContent = b ? b[0] + ' / ' + fmtTime(b[1]) : '–';
             solvedEl.textContent = Object.keys(progress.best).length + '/' + LEVELS;
             prevBtn.disabled = level <= 1;
             nextBtn.disabled = level >= Math.min(LEVELS, progress.unlocked);
+        }
+
+        function keyedRecord() {
+            const record = progress.best[level];
+            return record?.[2] === 'key' ? record : null;
         }
 
         function winLevel() {
@@ -271,9 +289,9 @@
             elapsed = Date.now() - startTime;
             timerEl.textContent = fmtTime(elapsed);
             winSound();
-            const prev = progress.best[level];
+            const prev = keyedRecord();
             const isRecord = !prev || moves < prev[0] || (moves === prev[0] && elapsed < prev[1]);
-            if (isRecord) progress.best[level] = [moves, elapsed];
+            if (isRecord) progress.best[level] = [moves, elapsed, 'key'];
             if (level < LEVELS) progress.unlocked = Math.max(progress.unlocked, level + 1);
             saveProgress();
             updateStats();
@@ -324,7 +342,17 @@
                         player.x = anim.tx; player.y = anim.ty;
                         px = anim.tx; py = anim.ty;
                         anim = null;
-                        if (player.x === cols - 1 && player.y === rows - 1) winLevel();
+                        const tile = player.y * cols + player.x;
+                        if (!hasKey && tile === keyCell) {
+                            hasKey = true;
+                            walls[walls.length - 1] &= ~2;
+                            message('Key collected! The exit is open.');
+                            uiAudio.success();
+                        }
+                        if (tile === walls.length - 1) {
+                            if (hasKey) winLevel();
+                            else message('The exit is locked. Find the key.');
+                        }
                     }
                 }
                 if (!anim && !won && keysHeld.length) {
@@ -341,7 +369,9 @@
             colors = {
                 wall: cs.getPropertyValue('--text').trim(),
                 player: cs.getPropertyValue('--accent').trim(),
-                exit: cs.getPropertyValue('--accent2').trim()
+                exit: cs.getPropertyValue('--accent2').trim(),
+                locked: cs.getPropertyValue('--danger').trim(),
+                key: document.documentElement.dataset.theme === 'light' ? '#956300' : '#ffd166'
             };
         }
 
@@ -364,11 +394,30 @@
             if (!walls) return;
             ctx.clearRect(0, 0, cssW, cssH);
             const ex = pad + (cols - 1) * cell, ey = pad + (rows - 1) * cell;
-            ctx.fillStyle = colors.exit + '40';
+            const doorColor = hasKey ? colors.exit : colors.locked;
+            ctx.fillStyle = doorColor + '40';
             ctx.fillRect(ex, ey, cell, cell);
             const ms = Math.max(6, cell * 0.5);
-            ctx.fillStyle = colors.exit;
-            ctx.fillRect(pad + cols * cell + (cell - ms) / 2, ey + (cell - ms) / 2, ms, ms);
+            const doorX = pad + (cols + 0.5) * cell;
+            ctx.fillStyle = doorColor;
+            ctx.fillRect(doorX - ms / 2, ey + (cell - ms) / 2, ms, ms);
+            if (!hasKey) {
+                ctx.strokeStyle = doorColor;
+                ctx.lineWidth = Math.max(1.5, cell * 0.07);
+                ctx.beginPath();
+                ctx.arc(doorX, ey + cell * 0.3, ms * 0.32, Math.PI, 2 * Math.PI);
+                ctx.stroke();
+
+                const kx = pad + (keyCell % cols + 0.5) * cell;
+                const ky = pad + (Math.floor(keyCell / cols) + 0.5) * cell;
+                ctx.strokeStyle = colors.key;
+                ctx.beginPath();
+                ctx.arc(kx - cell * 0.17, ky, cell * 0.13, 0, 2 * Math.PI);
+                ctx.moveTo(kx - cell * 0.04, ky);
+                ctx.lineTo(kx + cell * 0.26, ky);
+                ctx.lineTo(kx + cell * 0.26, ky + cell * 0.13);
+                ctx.stroke();
+            }
 
             ctx.strokeStyle = colors.wall;
             ctx.lineWidth = Math.max(2, Math.min(5, Math.round(cell * 0.12)));
@@ -416,7 +465,7 @@
             modalContent.innerHTML =
                 '<h2>How to play</h2>' +
                 '<p>Move the square with the arrow keys (or WASD).</p>' +
-                '<p>Find the way through the maze to the green exit on the right.</p>' +
+                '<p>Walk over the gold key to unlock the exit. Then reach the open exit at the bottom right.</p>' +
                 '<p>There are ' + LEVELS + ' levels — each one is bigger and trickier. ' +
                 'Solving a level unlocks the next one.</p>' +
                 '<div class="controls"><button id="modal-close">Close</button></div>';
