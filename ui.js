@@ -69,43 +69,200 @@ function initGameControls() {
     });
 }
 
-// One short, non-interactive salute per win. Existing result panels keep focus.
+// Coordinates are fractions of the viewport, with burst velocities measured in radii per second.
+function drawWinFireworks(canvas, motionPreference) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const palettes = [
+        ['#ffb13e', '#ffe08a', '#fff4cc'], ['#ff568b', '#ff966e', '#ffdbaf'],
+        ['#36e8cd', '#83eeff', '#ddfff5'], ['#a576ff', '#ff97dd', '#f7d8ff'],
+        ['#479bff', '#8cc8ff', '#d2f3ff']
+    ];
+    // Each cue gives the time and position of the explosion, then its shape, palette and size.
+    const cues = [
+        [.58, .24, .33, 'peony', 1, .95], [.87, .75, .28, 'ring', 2, 1],
+        [1.32, .49, .24, 'willow', 0, 1.16], [1.68, .16, .48, 'ring', 3, .72],
+        [1.95, .82, .44, 'peony', 4, .94], [2.28, .34, .29, 'peony', 3, .92],
+        [2.53, .68, .25, 'willow', 2, .99], [2.94, .19, .40, 'peony', 1, .87],
+        [3.04, .81, .39, 'ring', 3, .9], [3.18, .50, .29, 'willow', 0, 1.32]
+    ];
+    const compact = Math.min(innerWidth, innerHeight) < 540;
+    const circle = Math.PI * 2;
+    const shells = cues.map(([time, x, y, shape, palette, size]) => {
+        const sparks = [];
+        const count = compact ? 65 : 92;
+        const rotation = Math.random() * circle;
+        for (let i = 0; i < count; i++) {
+            const inner = i >= count * .72;
+            const angle = rotation + i * 2.39996; // Golden angle distributes points around both layers.
+            const spread = shape === 'ring' && !inner ? 1 : .22 + .88*Math.sqrt(Math.random());
+            const speed = (inner ? .52 : 1) * spread * (shape === 'willow' ? 1.65 : 1.95);
+            sparks.push({
+                dx: Math.cos(angle) * speed,
+                dy: Math.sin(angle) * speed * (shape === 'ring' ? .77 : .93),
+                color: palettes[palette][inner ? i%3 : i%2],
+                life: (shape === 'willow' ? 1.35 : .88) + Math.random() * .44,
+                glitter: Math.random() * circle
+            });
+        }
+        // A few stars split again at the outside of the bloom.
+        const clusters = [];
+        const clusterCount = shape === 'willow' ? 7 : 4;
+        for (let i=0; i<clusterCount; i++) {
+            const angle = rotation + circle*i/clusterCount;
+            clusters.push({
+                dx: Math.cos(angle)*(.55+.25*Math.random()), dy: Math.sin(angle)*.65,
+                delay: .36+Math.random()*.32, phase: Math.random()*circle
+            });
+        }
+        return {time, x, y, shape, size, sparks, clusters, color: palettes[palette][0]};
+    });
+    // Pre-render the soft glow once per color. The bright heads and thin tails stay sharp.
+    const glows = new Map();
+    function glow(x, y, radius, color) {
+        if (!glows.has(color)) {
+            const stamp = document.createElement('canvas');
+            stamp.width = stamp.height = 64;
+            const brush = stamp.getContext('2d');
+            const light = brush.createRadialGradient(32, 32, 0, 32, 32, 32);
+            light.addColorStop(0, '#fffbea');
+            light.addColorStop(.14, color + 'e0');
+            light.addColorStop(.40, color + '65');
+            light.addColorStop(1, color + '00');
+            brush.fillStyle = light;
+            brush.fillRect(0, 0, 64, 64);
+            glows.set(color, stamp);
+        }
+        ctx.drawImage(glows.get(color), x-radius, y-radius, radius*2, radius*2);
+    }
+
+    const start = performance.now();
+    function frame(now) {
+        if (!canvas.isConnected || motionPreference.matches) return;
+        const width = canvas.clientWidth, height = canvas.clientHeight;
+        if (!width || !height) return;
+        const dpr = Math.min(devicePixelRatio || 1, 1.5);
+        if (canvas.width !== Math.round(width*dpr) || canvas.height !== Math.round(height*dpr)) {
+            canvas.width = Math.round(width*dpr);
+            canvas.height = Math.round(height*dpr);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        const time = (now-start)/1000;
+        const scale = Math.min(width*.26, height*.27, 212);
+        const stroke = compact ? 1.55 : 2;
+        for (const shell of shells) {
+            const t = time-shell.time;
+            if (t < -.58 || t > 1.8) continue;
+            const x = width*shell.x, y = height*shell.y, radius = scale*shell.size;
+            if (t < 0) {
+                // A curved comet climbs fast, shedding a gold dotted tail as it slows.
+                for (let i = 8; i >= 0; i--) {
+                    const ascent = 1 - (t+.58-i*.014)/.58;
+                    if (ascent > 1) continue;
+                    const u = x + (shell.x < .5 ? 1 : -1)*width*.115*ascent;
+                    const v = y + (height*.94-y)*ascent*(.28+.72*ascent);
+                    ctx.globalAlpha = 1-i/9;
+                    glow(u, v, i ? stroke*2.7 : stroke*5.5, '#ffc35d');
+                }
+                continue;
+            }
+            const willow = shell.shape === 'willow';
+            const gravity = willow ? .40 : .21;
+            const travel = 1-Math.exp(-1.75*t);
+            // A broad golden trail arcs down on willows. Rings leave short, clean strokes.
+            const back = Math.max(0, t-(willow ? .47 : .18));
+            const rearTravel = 1-Math.exp(-1.75*back);
+            const mid = (back+t)/2;
+            const midTravel = 1-Math.exp(-1.75*mid);
+            const reach = radius/1.65;
+            const centerY = y + radius*gravity*t*t;
+            const rearY = y + radius*gravity*back*back;
+            // Colored haze makes the overlapping layers read as one luminous bloom.
+            ctx.globalAlpha = .26*Math.max(0, 1-t/1.35);
+            glow(x, y, radius*(.48+travel*.65), shell.color);
+            if (t < .55) {
+                ctx.globalAlpha = 1-t/.55;
+                glow(x, y, radius*(.28-.16*t), shell.color);
+            }
+            for (const spark of shell.sparks) {
+                if (t >= spark.life) continue;
+                const fade = Math.min(1, (spark.life-t)*2.8);
+                const headX = x + reach*spark.dx*travel, headY = centerY + reach*spark.dy*travel;
+                const tailX = x + reach*spark.dx*rearTravel, tailY = rearY + reach*spark.dy*rearTravel;
+                const midX = x + reach*spark.dx*midTravel;
+                const midY = y + radius*gravity*mid*mid + reach*spark.dy*midTravel;
+                ctx.strokeStyle = spark.color;
+                ctx.globalAlpha = fade*.21;
+                ctx.lineWidth = stroke*2.7;
+                ctx.beginPath();
+                ctx.moveTo(tailX, tailY);
+                ctx.quadraticCurveTo(2*midX-(tailX+headX)/2, 2*midY-(tailY+headY)/2, headX, headY);
+                ctx.stroke();
+                ctx.globalAlpha = fade*.92;
+                ctx.lineWidth = stroke*.77;
+                ctx.stroke();
+                if (willow) {
+                    ctx.globalAlpha = fade*.62;
+                    glow(midX, midY, stroke*2, spark.color);
+                    glow(tailX, tailY, stroke*1.35, '#ffd077');
+                }
+
+                const twinkle = .5+.5*Math.cos(t*10+spark.glitter);
+                ctx.globalAlpha = fade*(.58+.42*twinkle);
+                glow(headX, headY, stroke*(1.9+twinkle), spark.color);
+                if (twinkle > .95 && t > .28) {
+                    const ray = stroke*(1.6+fade);
+                    ctx.fillStyle = '#fff6db';
+                    ctx.fillRect(headX-.5, headY-ray, 1, 2*ray);
+                    ctx.fillRect(headX-ray, headY-.5, 2*ray, 1);
+                }
+            }
+            for (const cluster of shell.clusters) {
+                const age = t-cluster.delay;
+                if (age < 0 || age > .65) continue;
+                const cx = x + radius*cluster.dx, cy = y + radius*(cluster.dy+.14*age);
+                const scatter = radius*.17*(1-Math.exp(-4.4*age));
+                ctx.globalAlpha = (1-age/.65)*.9;
+                glow(cx, cy, stroke*(5-4*age), '#ffd486');
+                for (let i=0; i<9; i++) {
+                    const angle = cluster.phase + i*2.39996;
+                    const distance = scatter*(i%3 === 0 ? .56 : 1);
+                    const sx = cx+Math.cos(angle)*distance, sy = cy+Math.sin(angle)*distance+radius*.12*age*age;
+                    glow(sx, sy, stroke*(1.9-age), i%2 ? '#ffe4a0' : shell.color);
+                }
+            }
+        }
+        if (time < 5) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+}
+
+// The overlay lets pointer and keyboard input pass straight through to the game.
 function celebrateWin(message = '') {
     document.querySelector('.win-salute')?.remove();
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced && !message) return;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    if (motion.matches && !message) return;
     const layer = document.createElement('div');
     layer.className = 'win-salute';
+    document.body.append(layer);
+    if (!motion.matches) {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'win-fireworks';
+        canvas.setAttribute('aria-hidden', 'true');
+        layer.append(canvas);
+        drawWinFireworks(canvas, motion);
+    }
     if (message) {
         const result = document.createElement('div');
         result.className = 'win-notice';
         result.setAttribute('role', 'status');
         layer.append(result);
-        document.body.append(layer);
         result.textContent = message;
-    } else {
-        document.body.append(layer);
     }
-    if (!reduced) {
-        const colors = ['#ffc76e', '#87e6cc', '#b7a5ff'];
-        [22, 76, 48].forEach((left, i) => {
-            const burst = document.createElement('div');
-            burst.className = 'win-burst';
-            burst.setAttribute('aria-hidden', 'true');
-            burst.style.left = left + '%';
-            burst.style.top = [39, 32, 24][i] + '%';
-            burst.style.setProperty('--delay', i * 240 + 'ms');
-            burst.style.color = colors[i];
-            for (let j = 0; j < 20; j++) {
-                const spark = document.createElement('i');
-                spark.style.setProperty('--angle', j * 18 + 'deg');
-                spark.style.setProperty('--reach', (j % 2 ? 0.72 : 1) + '');
-                burst.append(spark);
-            }
-            layer.append(burst);
-        });
-    }
-    setTimeout(() => layer.remove(), message ? 3600 : 2100);
+    setTimeout(() => layer.remove(), motion.matches ? 3600 : 5100);
 }
 
 // One tab stop per board. Native buttons handle Enter and Space.
