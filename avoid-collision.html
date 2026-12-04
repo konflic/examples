@@ -369,6 +369,8 @@
             z-index: 10;
             border: 1px solid rgba(187, 134, 252, 0.3);
         }
+        #upgrade-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: 12px; text-align: center; padding: 18px; }
+        #upgrade-dialog::backdrop { background: #000a; }
     </style>
 </head>
 <body>
@@ -378,7 +380,7 @@
         <p>
             Control the spaceship with UP and DOWN arrow keys<br>
             Press SPACE to shoot and destroy enemies<br>
-            Every 500 score upgrades your ship (faster fire &amp; movement)<br>
+            Every 500 points, choose faster reload or a one-hit shield<br>
             Press P to pause. Survive as long as you can!
         </p>
 
@@ -395,9 +397,15 @@
         <div class="game-stats">
             <div>Score: <span id="score">0</span> <span class="level-display">Lv.<span id="level">1</span></span></div>
             <div>Time: <span id="time">0.0</span>s | Best: <span id="highScore">0</span></div>
+            <div>Shields: <span id="shields">0</span></div>
             <div>Accuracy: <span id="accuracy">0</span>%</div>
         </div>
         
+        <dialog id="upgrade-dialog" aria-labelledby="upgrade-title">
+            <h2 id="upgrade-title">Choose a ship upgrade</h2>
+            <button id="reload-upgrade">Faster reload</button>
+            <button id="shield-upgrade">Add one shield</button>
+        </dialog>
         <div class="combo-display" id="comboDisplay">Combo x<span id="comboCount">1</span></div>
         
         <div class="player-ball" id="playerBall"></div>
@@ -482,7 +490,11 @@
         const RELOAD_TIME_BASE = 1000; // 1 second reload time
         let currentReloadTime = RELOAD_TIME_BASE;
         let currentMoveSpeed = 0.6; // percentage per frame
-        let shipUpgradeLevel = 0;
+        let shipUpgradeLevel = 0, shields = 0;
+        const upgradeDialog = document.getElementById('upgrade-dialog');
+        upgradeDialog.addEventListener('cancel', event => event.preventDefault());
+        document.getElementById('reload-upgrade').onclick = () => takeUpgrade('reload');
+        document.getElementById('shield-upgrade').onclick = () => takeUpgrade('shield');
         
         // Enemy class definitions: size, speed, hit points, score and special traits
         const ENEMY_CLASSES = [
@@ -540,7 +552,7 @@
         });
         
         function handleKeyPress(e) {
-            if (!gameActive) return;
+            if (!gameActive || upgradeDialog.open) return;
             
             switch(e.key) {
                 case 'ArrowUp':
@@ -690,6 +702,8 @@
             
             // Reset ship upgrades
             shipUpgradeLevel = 0;
+            shields = 0;
+            document.getElementById('shields').textContent = '0';
             currentReloadTime = RELOAD_TIME_BASE;
             currentMoveSpeed = 0.6;
             document.getElementById('level').textContent = '1';
@@ -888,6 +902,7 @@
 
             // Check bullet-obstacle collisions
             checkBulletCollisions();
+            if (paused) return;
 
             // Check enemy bullet-player collisions
             checkEnemyBulletCollisions();
@@ -1063,15 +1078,30 @@
         }
 
         function checkShipUpgrade() {
-            const newLevel = Math.floor(score / 500);
-            if (newLevel > shipUpgradeLevel) {
-                shipUpgradeLevel = newLevel;
-                currentReloadTime = Math.max(250, RELOAD_TIME_BASE * Math.pow(0.85, shipUpgradeLevel));
-                currentMoveSpeed = Math.min(2.0, 0.6 + shipUpgradeLevel * 0.12);
-                document.getElementById('level').textContent = shipUpgradeLevel + 1;
-                // Show upgrade banner
-                showUpgradeBanner(shipUpgradeLevel);
-            }
+            if (!gameActive || upgradeDialog.open || Math.floor(score / 500) <= shipUpgradeLevel) return;
+            paused = true;
+            keys.ArrowUp = keys.ArrowDown = false;
+            document.getElementById('reload-upgrade').disabled = currentReloadTime <= 150;
+            upgradeDialog.showModal();
+        }
+
+        function takeUpgrade(choice) {
+            if (!upgradeDialog.open) return;
+            if (choice === 'reload') currentReloadTime = Math.max(150, currentReloadTime * 0.8);
+            else document.getElementById('shields').textContent = ++shields;
+            shipUpgradeLevel++;
+            document.getElementById('level').textContent = shipUpgradeLevel + 1;
+            upgradeDialog.close();
+            paused = false;
+            showUpgradeBanner(shipUpgradeLevel);
+            checkShipUpgrade();
+        }
+
+        function absorbHit() {
+            if (!shields) return false;
+            document.getElementById('shields').textContent = --shields;
+            createExplosion(50, playerY / 100 * (GAME_HEIGHT - PLAYER_SIZE));
+            return true;
         }
 
         function showUpgradeBanner(level) {
@@ -1224,6 +1254,11 @@
                 };
 
                 if (isColliding(playerRect, bulletRect)) {
+                    if (absorbHit()) {
+                        eb.element.remove();
+                        enemyBullets.splice(i, 1);
+                        return;
+                    }
                     // Player hit by enemy bullet
                     createExplosion(playerRect.x + PLAYER_SIZE / 2, playerRect.y + PLAYER_SIZE / 2);
                     createPlayerExplosion();
@@ -1346,6 +1381,11 @@
             }
             
             if (collisionDetected) {
+                if (absorbHit()) {
+                    collidedObstacle.element.remove();
+                    obstacles.splice(obstacles.indexOf(collidedObstacle), 1);
+                    return;
+                }
                 // Create explosion at collision point
                 const collisionX = collidedObstacle.x + (collidedObstacle.size / 2);
                 const collisionY = collidedObstacle.y + (collidedObstacle.size / 2);
@@ -1374,6 +1414,7 @@
         
         function updateTime() {
             if (!gameActive) return;
+            if (paused) return;
             gameTime += 0.1;
             timeElement.textContent = gameTime.toFixed(1);
         }

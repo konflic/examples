@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Learning games</title>
+    <link rel="stylesheet" href="ui.css">
+    <script src="ui.js"></script>
+    <style>
+        body { min-height: 100dvh; padding: 28px 14px; display: grid; align-content: center; justify-items: center; }
+        main { width: min(100%, 38rem); }
+        h1 { margin: 0 42px 12px 0; font-size: clamp(1.7rem, 5vw, 2.4rem); }
+        .settings, .round, .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .settings label { display: inline-flex; gap: 6px; align-items: center; }
+        .illustration { font-size: clamp(56px, 14vw, 88px); line-height: 1.15; }
+        .round { justify-content: space-between; margin-block: 14px 6px; color: var(--muted); }
+        .play { padding: clamp(14px, 4vw, 24px); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
+        h2 { font-size: clamp(1.2rem, 4vw, 1.6rem); margin: 0 0 16px; }
+        #clue { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 86px; margin-block: 12px; font-size: clamp(1.9rem, 6vw, 3rem); font-weight: 700; }
+        .frame { display: grid; width: min(100%, 320px); grid-template-columns: repeat(5, 1fr); gap: 2px; background: var(--border); padding: 2px; }
+        .frame span { aspect-ratio: 1; background: var(--bg); display: grid; place-items: center; }
+        .dot::after { content: ''; width: 65%; aspect-ratio: 1; border-radius: 50%; background: var(--accent); }
+        .symbol { font-size: clamp(22px, 6vw, 40px); min-width: 1em; text-align: center; }
+        .gap { border-bottom: 3px dashed var(--accent); }
+        #choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        #choices button { font-size: clamp(20px, 5vw, 32px); font-weight: bold; min-height: 60px; padding: 4px; }
+        button, select { min-height: 44px; }
+        #feedback { min-height: 1.5em; margin: 12px 0 4px; }
+        @media (max-width: 480px) {
+            .word-game #choices { grid-template-columns: 1fr; }
+            .word-game #choices button { min-height: 44px; }
+        }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+    <main>
+        <h1 id="title"></h1>
+        <div class="settings">
+            <label>Difficulty
+            <select id="level"><option>Easy</option><option>Challenge</option></select></label>
+            <label id="language-label" hidden>Words
+            <select id="language" hidden><option value="en">English</option><option value="ru">Русский</option></select></label>
+        </div>
+        <div class="round"><span id="round"></span><span id="score"></span></div>
+        <section class="play">
+            <h2 id="prompt"></h2>
+            <div id="clue"></div>
+            <div id="choices"></div>
+            <p id="feedback" role="status"></p>
+            <div class="actions">
+                <button id="ready" hidden>Hide the frame</button>
+                <button id="next" hidden>Next round</button>
+            </div>
+        </section>
+    </main>
+    <script>
+    'use strict';
+    const titles = { words: 'Word Match', frames: 'Flash Count', patterns: 'Pattern Detective' };
+    const requested = new URLSearchParams(location.search).get('game');
+    const game = Object.hasOwn(titles, requested) ? requested : 'words';
+    document.title = document.getElementById('title').textContent = titles[game];
+    const byId = id => document.getElementById(id);
+    const clue = byId('clue'), promptEl = byId('prompt'), choices = byId('choices');
+    const feedback = byId('feedback'), next = byId('next'), ready = byId('ready');
+    const level = byId('level'), language = byId('language');
+    const words = [
+        ['🐈', 'cat', 'кот'], ['🐕', 'dog', 'пёс'], ['☀️', 'sun', 'солнце'], ['🐋', 'whale', 'кит'],
+        ['🏠', 'house', 'дом'], ['🌲', 'tree', 'ель'], ['🦊', 'fox', 'лиса'], ['🐘', 'elephant', 'слон'],
+        ['🧀', 'cheese', 'сыр'], ['🐟', 'fish', 'рыба'], ['⚽', 'ball', 'мяч'], ['🦀', 'crab', 'краб']
+    ];
+    const shapes = [['●','circle'], ['▲','triangle'], ['■','square'], ['★','star'], ['◆','diamond']];
+    const rounds = 6;
+    let round, points, firstTry, answer, deck;
+    document.body.classList.toggle('word-game', game === 'words');
+    language.hidden = byId('language-label').hidden = game !== 'words';
+
+    function choose(options) {
+        for (const option of shuffle(options)) {
+            const button = document.createElement('button');
+            button.textContent = option.text;
+            if (option.name) button.setAttribute('aria-label', option.name);
+            button.onclick = () => {
+                if (option.text !== answer) {
+                    firstTry = false;
+                    button.disabled = true;
+                    feedback.textContent = 'Try another one.';
+                    return;
+                }
+                if (firstTry) points++;
+                for (const child of choices.children) child.disabled = true;
+                byId('score').textContent = 'First try: ' + points;
+                feedback.textContent = 'Correct!';
+                next.textContent = round === rounds ? 'Play again' : 'Next round';
+                if (round === rounds) feedback.textContent = 'Finished! ' + points + ' of ' + rounds + ' on your first try.';
+                next.hidden = false;
+                next.focus();
+            };
+            choices.append(button);
+        }
+    }
+
+    function wordRound(harder) {
+        const word = deck[round - 1], column = language.value === 'ru' ? 2 : 1;
+        const alternatives = shuffle(words.filter(w => w !== word)).slice(0, 2);
+        const art = document.createElement('span');
+        art.className = 'illustration';
+        art.textContent = word[0];
+        clue.append(art);
+        if (!harder) {
+            promptEl.textContent = 'Which word names the picture?';
+            answer = word[column];
+            choose([word, ...alternatives].map(w => ({ text: w[column] })));
+        } else {
+            promptEl.textContent = 'Which letter completes the word?';
+            const missing = Math.floor(Math.random() * word[column].length);
+            answer = word[column][missing];
+            clue.append(word[column].slice(0, missing) + '＿' + word[column].slice(missing + 1));
+            const letters = [...new Set(words.flatMap(w => [...w[column]]))].filter(c => c !== answer);
+            choose([answer, ...shuffle(letters).slice(0, 2)].map(text => ({text})));
+        }
+        choices.lang = language.value;
+    }
+
+    function frameRound(harder) {
+        const count = deck[round - 1];
+        const positions = Array.from({length: 10}, (_, i) => i < count);
+        const frame = document.createElement('div');
+        frame.className = 'frame';
+        frame.setAttribute('role', 'img');
+        frame.setAttribute('aria-label', count + ' dots in a ten-frame');
+        for (const filled of harder ? shuffle(positions) : positions) {
+            const square = document.createElement('span');
+            if (filled) square.className = 'dot';
+            frame.append(square);
+        }
+        clue.append(frame);
+        promptEl.textContent = 'Remember the dots. Hide them when ready.';
+        ready.hidden = false;
+        ready.onclick = () => {
+            clue.replaceChildren();
+            ready.hidden = true;
+            promptEl.textContent = harder ? 'How many more dots would make ten?' : 'How many dots did you see?';
+            answer = String(harder ? 10 - count : count);
+            const numbers = Array.from({length: 11}, (_, i) => String(i)).filter(n => n !== answer);
+            choose([answer, ...shuffle(numbers).slice(0, 2)].map(text => ({text})));
+            choices.firstElementChild.focus();
+        };
+    }
+
+    function patternRound(harder) {
+        const symbols = shuffle(shapes).slice(0, 3);
+        const pattern = harder ? deck[round - 1] : [0, 1];
+        const sequence = Array.from({length: pattern.length * 2 + 1}, (_, i) => symbols[pattern[i % pattern.length]]);
+        const hole = harder ? 1 + Math.floor(Math.random() * (sequence.length - 2)) : sequence.length - 1;
+        answer = sequence[hole][0];
+        promptEl.textContent = harder ? 'Which shape belongs in the gap?' : 'Which shape comes next?';
+        sequence.forEach(([text, name], i) => {
+            const tile = document.createElement('span');
+            tile.className = i === hole ? 'symbol gap' : 'symbol';
+            tile.textContent = i === hole ? '?' : text;
+            tile.setAttribute('role', 'img');
+            tile.setAttribute('aria-label', i === hole ? 'missing shape' : name);
+            clue.append(tile);
+        });
+        choose(symbols.map(([text, name]) => ({text, name})));
+    }
+
+    function nextRound() {
+        round++;
+        firstTry = true;
+        byId('round').textContent = 'Round ' + round + ' of ' + rounds;
+        byId('score').textContent = 'First try: ' + points;
+        next.hidden = ready.hidden = true;
+        choices.replaceChildren(); clue.replaceChildren(); feedback.textContent = '';
+        const harder = level.selectedIndex === 1;
+        if (game === 'words') wordRound(harder);
+        if (game === 'frames') frameRound(harder);
+        if (game === 'patterns') patternRound(harder);
+    }
+    function restart() {
+        round = points = 0;
+        if (game === 'words') deck = shuffle(words);
+        if (game === 'frames') deck = shuffle([1,2,3,4,5,6,7,8,9,10]);
+        if (game === 'patterns') deck = shuffle([[0,0,1],[0,1,1],[0,1,2],[0,1,0,2],[0,1,2,2],[0,0,1,2]]);
+        nextRound();
+    }
+    next.onclick = () => {
+        if (round === rounds) restart(); else nextRound();
+        (ready.hidden ? choices.firstElementChild : ready).focus();
+    };
+    level.onchange = language.onchange = restart;
+    restart();
+    </script>
+</body>
+</html>

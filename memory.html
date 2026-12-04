@@ -53,6 +53,7 @@
         }
 
         .card {
+            padding: 0; margin: 0; border: 0; color: white;
             aspect-ratio: 1;
             background-color: #bb86fc;
             border-radius: 8px;
@@ -68,7 +69,7 @@
             container-type: inline-size;
         }
 
-        .card.flipped {
+        .card.peeking, .card.flipped {
             background-color: #3700b3;
             transform: rotateY(0deg);
         }
@@ -96,7 +97,7 @@
             font-variant-numeric: tabular-nums;
         }
 
-        .flipped .card-content, .matched .card-content {
+        .peeking .card-content, .flipped .card-content, .matched .card-content {
             display: block;
         }
 
@@ -177,6 +178,8 @@
             <div>Pairs found: <span id="pairs-found">0</span>/<span id="total-pairs">0</span></div>
         </div>
         <div class="game-board" id="board"></div>
+        <button id="peek" aria-pressed="false">Peek at 2×2</button>
+        <span id="peek-status" role="status"></span>
         <button id="new-game">New Game</button>
     </div>
 
@@ -201,6 +204,17 @@
                 rowsInput.value = Math.min(parseInt(rowsInput.value, 10) || 4, 5);
                 colsInput.value = Math.min(parseInt(colsInput.value, 10) || 4, 5);
             }
+
+            const peekBtn = document.getElementById('peek');
+            const peekStatus = document.getElementById('peek-status');
+            let colsInPlay, choosingPeek, peekUsed, pending;
+            enableGridKeys(boardElement, '.card', () => colsInPlay);
+            peekBtn.addEventListener('click', () => {
+                choosingPeek = !choosingPeek;
+                peekBtn.setAttribute('aria-pressed', choosingPeek);
+                peekStatus.textContent = choosingPeek ? 'Choose a card to peek at its 2×2 patch.' : '';
+                if (choosingPeek) boardElement.querySelector('[tabindex="0"]').focus();
+            });
 
             let cards = [];
             let flippedCards = [];
@@ -235,6 +249,7 @@
             }
 
             function resetGame() {
+                clearTimeout(pending);
                 gameContainer.style.display = 'none';
                 setupContainer.style.display = 'block';
             }
@@ -259,10 +274,35 @@
                 }
             }
 
+            function sizeBoard(rows, cols) {
+                const maxBoardWidth = Math.min(window.innerWidth - 40, 1200);
+                const maxBoardHeight = Math.min(window.innerHeight - 200, 800);
+                const cardSize = Math.max(14, Math.min(
+                    Math.floor(maxBoardWidth / cols) - 10,
+                    Math.floor(maxBoardHeight / rows) - 10,
+                    120
+                ));
+
+                // Set up game board grid with calculated size
+                boardElement.style.gridTemplateColumns = `repeat(${cols}, ${cardSize}px)`;
+                boardElement.style.gridTemplateRows = `repeat(${rows}, ${cardSize}px)`;
+            }
+
+            window.addEventListener('resize', () => {
+                if (gameContainer.style.display === 'flex' && colsInPlay) {
+                    sizeBoard(cards.length / colsInPlay, colsInPlay);
+                }
+            });
+
             function initializeGame(rows, cols, symbolType) {
                 // Reset game state
                 boardElement.innerHTML = '';
                 boardElement.dataset.symbolType = symbolType;
+                colsInPlay = cols;
+                peekUsed = choosingPeek = false;
+                peekBtn.disabled = false;
+                peekBtn.setAttribute('aria-pressed', 'false');
+                peekStatus.textContent = '';
                 cards = [];
                 flippedCards = [];
                 matchedPairs = 0;
@@ -275,18 +315,7 @@
                 pairsFoundElement.textContent = matchedPairs;
                 totalPairsElement.textContent = totalPairs;
 
-                // Calculate responsive card size based on screen and grid
-                const maxBoardWidth = Math.min(window.innerWidth - 40, 1200);
-                const maxBoardHeight = Math.min(window.innerHeight - 200, 800);
-                const cardSize = Math.min(
-                    Math.floor(maxBoardWidth / cols) - 10,
-                    Math.floor(maxBoardHeight / rows) - 10,
-                    120
-                );
-
-                // Set up game board grid with calculated size
-                boardElement.style.gridTemplateColumns = `repeat(${cols}, ${cardSize}px)`;
-                boardElement.style.gridTemplateRows = `repeat(${rows}, ${cardSize}px)`;
+                sizeBoard(rows, cols);
 
                 // Create card pairs
                 const symbols = [];
@@ -304,7 +333,9 @@
 
                 // Create cards
                 for (let i = 0; i < totalCards; i++) {
-                    const card = document.createElement('div');
+                    const card = document.createElement('button');
+                    card.tabIndex = i === 0 ? 0 : -1;
+                    card.setAttribute('aria-label', 'Hidden card ' + (i + 1));
                     card.className = 'card';
                     card.dataset.index = i;
 
@@ -331,6 +362,25 @@
                 const index = parseInt(cardElement.dataset.index);
                 const card = cards[index];
 
+                if (choosingPeek) {
+                    const row = Math.min(Math.floor(index / colsInPlay), cards.length / colsInPlay - 2);
+                    const start = row * colsInPlay + Math.min(index % colsInPlay, colsInPlay - 2);
+                    const patch = [start, start + 1, start + colsInPlay, start + colsInPlay + 1];
+                    choosingPeek = false;
+                    peekUsed = true;
+                    canFlip = false;
+                    peekBtn.disabled = true;
+                    peekBtn.setAttribute('aria-pressed', 'false');
+                    peekStatus.textContent = 'Peek: ' + patch.map(i => cards[i].symbol).join(', ');
+                    for (const i of patch) cards[i].element.classList.add('peeking');
+                    pending = setTimeout(() => {
+                        for (const i of patch) cards[i].element.classList.remove('peeking');
+                        canFlip = true;
+                        peekStatus.textContent = 'Peek used.';
+                    }, 1800);
+                    return;
+                }
+
                 // Don't allow flipping already matched or flipped cards
                 if (card.matched || flippedCards.length === 2 || cardElement === flippedCards[0]?.element) {
                     return;
@@ -338,7 +388,9 @@
 
                 // Flip the card
                 cardElement.classList.add('flipped');
+                cardElement.setAttribute('aria-label', card.symbol);
                 flippedCards.push(card);
+                peekBtn.disabled = true;
 
                 // Check for match when two cards are flipped
                 if (flippedCards.length === 2) {
@@ -352,6 +404,7 @@
                         flippedCards[0].element.classList.add('matched');
                         flippedCards[1].element.classList.add('matched');
 
+                        peekBtn.disabled = peekUsed || matchedPairs + 1 === totalPairs;
                         matchedPairs++;
                         pairsFoundElement.textContent = matchedPairs;
 
@@ -359,14 +412,18 @@
 
                         // Check for game completion
                         if (matchedPairs === totalPairs) {
-                            setTimeout(() => {
+                            pending = setTimeout(() => {
                                 alert(`Congratulations! You completed the game in ${turns} turns.`);
                             }, 500);
                         }
                     } else {
                         // No match
                         canFlip = false;
-                        setTimeout(() => {
+                        pending = setTimeout(() => {
+                            peekBtn.disabled = peekUsed;
+                            for (const revealed of flippedCards) {
+                                revealed.element.setAttribute('aria-label', 'Hidden card ' + (Number(revealed.element.dataset.index) + 1));
+                            }
                             flippedCards[0].element.classList.remove('flipped');
                             flippedCards[1].element.classList.remove('flipped');
                             flippedCards = [];

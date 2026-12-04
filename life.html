@@ -384,6 +384,9 @@
                 width: 80px;
             }
         }
+        #setup { overflow-y: auto; }
+        #setup:has(#pond-mode:checked) .opt:has(#size-row, #density) { display: none; }
+        #setup .card { margin-block: auto; }
     </style>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
@@ -417,6 +420,7 @@
                 <div id="legend"></div>
             </div>
 
+            <label><input id="pond-mode" type="checkbox"> Pond challenge · keep fish and algae alive for 30 generations</label>
             <button class="btn accent" id="btn-start">Start simulation</button>
         </div>
     </div>
@@ -443,7 +447,7 @@
         </div>
 
         <div class="species-bar" id="species-bar"></div>
-        <div class="hint">Click / drag on the grid to spawn the selected creature — the sim pauses while you place. Predators arrive with their food.</div>
+        <div class="hint" id="sim-hint" role="status">Click / drag on the grid to spawn the selected creature — the sim pauses while you place. Predators arrive with their food.</div>
     </div>
 
     <!-- Settings overlay -->
@@ -524,6 +528,10 @@
         let nextHunger = null;
         let emptyAge = null;   // how many generations a cell has been empty
         let nextEmptyAge = null;
+        const hint = document.getElementById('sim-hint');
+        const freeHint = hint.textContent;
+        let pond = false, placements = 0, pondStarted = false, pondFinished = false;
+        let random = Math.random;
         let generation = 0;
         let running = false;
         let timer = null;
@@ -641,8 +649,15 @@
         function computeDims() {
             const availW = wrap.clientWidth - 28;
             const availH = wrap.clientHeight - 28;
-            cols = Math.max(16, Math.floor(availW / cell));
-            rows = Math.max(16, Math.floor(availH / cell));
+            cell = Number(sizeRow.querySelector('.selected').dataset.cell);
+            if (pond) {
+                cols = 32;
+                rows = 24;
+                cell = Math.max(3, Math.floor(Math.min(availW / cols, availH / rows)));
+            } else {
+                cols = Math.max(16, Math.floor(availW / cell));
+                rows = Math.max(16, Math.floor(availH / cell));
+            }
             n = cols * rows;
             canvas.width = cols * cell;
             canvas.height = rows * cell;
@@ -658,18 +673,29 @@
             state.fill(0);
             hunger.fill(0);
             emptyAge.fill(0);
-            // Weighted seed: mostly algae (base of food chain), some fish,
-            // few sharks, very little crystal. This gives predators a
-            // realistic ecosystem to hunt in rather than an even mix where
-            // algae and crystal immediately dominate.
-            const weights = [0.60, 0.22, 0.05, 0.13]; // A, B, C, D
-            for (let i = 0; i < n; i++) {
-                if (Math.random() < density) {
-                    const roll = Math.random();
-                    let acc = 0;
-                    for (let s = 0; s < SPECIES.length; s++) {
-                        acc += weights[s];
-                        if (roll < acc) { state[i] = s + 1; break; }
+            random = pond ? makePRNG(83172) : Math.random;
+            if (pond) {
+                placements = 3;
+                pondStarted = pondFinished = false;
+                setRunning(false);
+                btnPlay.disabled = btnStep.disabled = false;
+                hint.textContent = 'Fish eat algae. Place up to three colonies, then start. Keep both alive for 30 generations.';
+                spawnCreatureAt(10, 9, 0, false, 0);
+                spawnCreatureAt(14, 24, 1, false, 0);
+            } else {
+                // Weighted seed: mostly algae (base of food chain), some fish,
+                // few sharks, very little crystal. This gives predators a
+                // realistic ecosystem to hunt in rather than an even mix where
+                // algae and crystal immediately dominate.
+                const weights = [0.60, 0.22, 0.05, 0.13]; // A, B, C, D
+                for (let i = 0; i < n; i++) {
+                    if (random() < density) {
+                        const roll = random();
+                        let acc = 0;
+                        for (let s = 0; s < SPECIES.length; s++) {
+                            acc += weights[s];
+                            if (roll < acc) { state[i] = s + 1; break; }
+                        }
                     }
                 }
             }
@@ -745,7 +771,7 @@
                                 if (osp.overgrow.includes(sp.id)) {
                                     // Each adjacent predator gets eatChance to kill this prey
                                     for (let k = 0; k < counts[s] && alive; k++) {
-                                        if (Math.random() < osp.eatChance) alive = false;
+                                        if (random() < osp.eatChance) alive = false;
                                     }
                                 }
                             }
@@ -787,7 +813,7 @@
                             else if (me === 2) { predator = 3; ratio = fishCount / n; multiplier = 0.02; }
                             if (predator) {
                                 const chance = ratio * multiplier;
-                                if (Math.random() < chance) {
+                                if (random() < chance) {
                                     nv = predator;
                                 }
                             }
@@ -811,7 +837,7 @@
                             cand.push(s);
                         }
                         if (cand.length) {
-                            nv = cand[(Math.random() * cand.length) | 0];
+                            nv = cand[(random() * cand.length) | 0];
                         } else {
                             // No birth — check spreading and overgrowing
                             // Spreading: a random adjacent same-species creature
@@ -826,7 +852,7 @@
                                 if (ns === 0) continue;
                                 const nsp = SPECIES[ns - 1];
                                 // Can this neighbor spread into empty space?
-                                if (nsp.spreadChance > 0 && Math.random() < nsp.spreadChance) {
+                                if (nsp.spreadChance > 0 && random() < nsp.spreadChance) {
                                     spreaders.push(ns);
                                 }
                             }
@@ -844,16 +870,16 @@
                                     if (osp.overgrow.includes(nsp.id) && osp.overgrow.length) {
                                         // predator s can colonize by eating prey ns at this cell
                                         // Check if predator s is also adjacent
-                                        if (counts[s] > 0 && Math.random() < osp.overgrowChance) {
+                                        if (counts[s] > 0 && random() < osp.overgrowChance) {
                                             overgrowers.push(s);
                                         }
                                     }
                                 }
                             }
                             if (overgrowers.length) {
-                                nv = overgrowers[(Math.random() * overgrowers.length) | 0];
+                                nv = overgrowers[(random() * overgrowers.length) | 0];
                             } else if (spreaders.length) {
-                                nv = spreaders[(Math.random() * spreaders.length) | 0];
+                                nv = spreaders[(random() * spreaders.length) | 0];
                             } else {
                                 // Extended-range hunting: predators with
                                 // huntRange > 0 can sense prey beyond their
@@ -882,11 +908,11 @@
                                         // Probability: more predator + more prey nearby = more likely,
                                         // but keep it modest so it's a slow stalking behavior
                                         const prob = Math.min(0.25, (selfCount + preyCount) * 0.02);
-                                        if (Math.random() < prob) hunters.push(s);
+                                        if (random() < prob) hunters.push(s);
                                     }
                                 }
                                 if (hunters.length) {
-                                    nv = hunters[(Math.random() * hunters.length) | 0];
+                                    nv = hunters[(random() * hunters.length) | 0];
                                 }
                             }
                             // Spontaneous crystallization: if this cell has
@@ -901,7 +927,7 @@
                                     const crystalRatio = crystalCount / n;
                                     const baseChance = 0.002;
                                     const chance = baseChance * (1 - crystalRatio * 5);
-                                    if (chance > 0.00001 && Math.random() < chance) {
+                                    if (chance > 0.00001 && random() < chance) {
                                         nv = 4; // Crystal
                                     }
                                 }
@@ -936,11 +962,11 @@
             for (let i = 0; i < n; i++) {
                 if (state[i] > 0) aliveCount[state[i] - 1]++;
             }
-            if (aliveCount[0] === 0 || aliveCount[1] === 0 || aliveCount[2] === 0) {
+            if (aliveCount[0] === 0 || aliveCount[1] === 0 || (!pond && aliveCount[2] === 0)) {
                 const extinct = [];
                 if (aliveCount[0] === 0) extinct.push('Algae');
                 if (aliveCount[1] === 0) extinct.push('Fish');
-                if (aliveCount[2] === 0) extinct.push('Shark');
+                if (!pond && aliveCount[2] === 0) extinct.push('Shark');
                 showExtinction(extinct);
                 return false;
             }
@@ -957,13 +983,26 @@
 
         // ---- Timing -------------------------------------------------------------
         function tick() {
+            if (pond && pondFinished) return;
+            if (pond && !pondStarted) {
+                pondStarted = true;
+                hint.textContent = 'Observe the pond through generation 30.';
+            }
             const ok = step();
+            redrawChanges();
+            updateStats();
+            if (pond && (!ok || generation >= 30)) {
+                pondFinished = true;
+                setRunning(false);
+                btnPlay.disabled = btnStep.disabled = true;
+                hint.textContent = ok ? 'Pond balanced! Fish and algae survived 30 generations.' : 'The pond lost a species. Replay and try another placement.';
+                if (ok) genEl.textContent = 'Gen ' + generation;
+                return;
+            }
             if (ok === false) {
                 setRunning(false);
                 return;
             }
-            redrawChanges();
-            updateStats();
             genEl.textContent = 'Gen ' + generation;
         }
 
@@ -984,6 +1023,10 @@
         }
 
         function setRunning(value) {
+            if (pond && value && !pondStarted) {
+                pondStarted = true;
+                hint.textContent = 'Observe the pond through generation 30.';
+            }
             running = value;
             btnPlay.textContent = running ? '⏸ Pause' : '▶ Start';
             setTimer();
@@ -1040,12 +1083,18 @@
             const c = Math.floor((e.clientX - rect.left) / cell);
             const r = Math.floor((e.clientY - rect.top) / cell);
             if (c < 0 || r < 0 || c >= cols || r >= rows) return;
+            if (pond) {
+                if (pondStarted || !placements || state[r * cols + c]) return;
+                placements--;
+                hint.textContent = placements + ' placements left. Start when ready.';
+            }
             spawnCreatureAt(r, c, selectedSpecies, withFood, 0);
             updateStats();
         }
 
         canvas.addEventListener('pointerdown', e => {
             e.preventDefault();
+            if (pond) { paintAt(e, false); return; }
             painting = true;
             // pause while placing so the spawn is visible and stays put
             wasRunningBeforePaint = running;
@@ -1067,9 +1116,14 @@
         btnStart.addEventListener('click', () => {
             setupEl.style.display = 'none';
             simEl.style.display = 'flex';
+            pond = document.getElementById('pond-mode').checked;
+            hint.textContent = freeHint;
+            btnStep.disabled = btnPlay.disabled = false;
+            btnClear.disabled = btnSettings.disabled = pond;
+            btnReset.textContent = pond ? 'Replay pond' : '↻ Reset';
             computeDims();
             seed();
-            setRunning(true);
+            setRunning(!pond);
         });
 
         btnSetup.addEventListener('click', () => {

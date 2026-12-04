@@ -47,12 +47,16 @@
             display: none;
         }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/box2dweb@2.1.0-b/box2d.min.js"></script>
 </head>
 <body>
     <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
     <div class="controls">
-        <label for="shapeSelect">Shape:</label>
+        <label for="build-mode">Mode</label>
+        <select id="build-mode"><option value="free">Free build</option><option value="tower">Tower challenge</option></select>
+        <span id="tower-tools" hidden><label for="piece">Piece</label>
+            <select id="piece"><option>Wide</option><option>Square</option><option>Tall</option></select>
+        </span>
+        <span id="free-tools"><label for="shapeSelect">Shape:</label>
         <select id="shapeSelect">
             <option value="box">Rectangle</option>
             <option value="triangle">Triangle</option>
@@ -61,10 +65,11 @@
             <option value="hexagon">Hexagon</option>
         </select>
 
-        <label for="colorPicker">Color:</label>
+        </span><label for="colorPicker">Color:</label>
         <input type="color" id="colorPicker" value="#ff6347">
 
         <button id="restartButton">Restart</button>
+        <p id="tower-status" role="status" hidden></p>
     </div>
 
     <div id="overlapWarning" class="overlap-warning">
@@ -73,7 +78,8 @@
 
     <canvas id="canvas"></canvas>
 
-    <script>
+    <script type="module">
+        import Box2D from 'https://cdn.jsdelivr.net/npm/box2dweb@2.1.0-b/+esm';
         document.addEventListener("DOMContentLoaded", function() {
             // Box2D aliases
             const b2Vec2 = Box2D.Common.Math.b2Vec2;
@@ -94,6 +100,24 @@
             let selectedShape = "box";
             let selectedColor = "#ff6347";
             let bodies = [];
+            const buildMode = document.getElementById('build-mode');
+            const pieceSelect = document.getElementById('piece');
+            const towerStatus = document.getElementById('tower-status');
+            const pieces = [
+                { name: 'Wide', w: 86, h: 26, count: 2 },
+                { name: 'Square', w: 44, h: 44, count: 2 },
+                { name: 'Tall', w: 30, h: 62, count: 1 }
+            ];
+            let stock = [], stableSince = null, towerWon = false;
+            buildMode.addEventListener('change', restart);
+            function updateStock() {
+                pieces.forEach((piece, i) => {
+                    pieceSelect.options[i].textContent = piece.name + ' × ' + stock[i];
+                    pieceSelect.options[i].disabled = stock[i] === 0;
+                });
+                if (!stock[pieceSelect.selectedIndex]) pieceSelect.selectedIndex = stock.findIndex(n => n > 0);
+            }
+
 
             // Mouse interaction variables
             let isMouseDown = false;
@@ -142,6 +166,8 @@
             function resizeCanvas() {
                 canvas.width = window.innerWidth;
                 canvas.height = window.innerHeight;
+                const ground = bodies.find(piece => piece.isGround);
+                if (ground) ground.body.SetPosition(new b2Vec2(canvas.width / 2 / SCALE, canvas.height / SCALE));
             }
 
             function createGround() {
@@ -176,6 +202,18 @@
             }
 
             function handleMouseDown(e) {
+                if (buildMode.value === 'tower') {
+                    const i = pieceSelect.selectedIndex;
+                    if (towerWon || !stock[i]) return;
+                    const {w, h} = pieces[i];
+                    if (e.clientY + h / 2 > canvas.height - SCALE) return;
+                    if (createShape(e.clientX - w/2, e.clientY - h/2, e.clientX + w/2, e.clientY + h/2, 'box')) {
+                        stock[i]--;
+                        stableSince = null;
+                        updateStock();
+                    }
+                    return;
+                }
                 isMouseDown = true;
                 startX = e.clientX;
                 startY = e.clientY;
@@ -339,9 +377,9 @@
                 return isColliding;
             }
 
-            function createShape(startX, startY, endX, endY) {
+            function createShape(startX, startY, endX, endY, shape = selectedShape) {
                 // Final overlap check before creating
-                if (checkForOverlap(startX, startY, endX, endY, selectedShape)) {
+                if (checkForOverlap(startX, startY, endX, endY, shape)) {
                     return; // Don't create if overlapping
                 }
 
@@ -371,7 +409,7 @@
                 let radius = Math.min(width, height);
 
                 // Create shape based on selection
-                switch(selectedShape) {
+                switch(shape) {
                     case "box":
                         fixDef.shape = new b2PolygonShape();
                         fixDef.shape.SetAsBox(width, height);
@@ -433,10 +471,11 @@
                 bodies.push({
                     body: body,
                     color: selectedColor,
-                    shape: selectedShape,
+                    shape: shape,
                     vertices: vertices,
-                    radius: selectedShape === "circle" ? radius : 0
+                    radius: shape === "circle" ? radius : 0
                 });
+                return true;
             }
 
             function drawPreviewShape() {
@@ -527,6 +566,17 @@
             }
 
             function restart() {
+                isMouseDown = false;
+                previewShape = null;
+                const challenge = buildMode.value === 'tower';
+                document.getElementById('free-tools').hidden = challenge;
+                document.getElementById('tower-tools').hidden = !challenge;
+                towerStatus.hidden = !challenge;
+                towerStatus.textContent = 'Drop up to five pieces. Hold above the line for three seconds.';
+                stableSince = null;
+                towerWon = false;
+                stock = pieces.map(piece => piece.count);
+                updateStock();
                 // Remove all bodies except the ground
                 for (let i = bodies.length - 1; i >= 0; i--) {
                     if (!bodies[i].isGround) {
@@ -536,7 +586,30 @@
                 }
             }
 
-            function update() {
+            function checkTower(now) {
+                const lineY = canvas.height - SCALE - 130;
+                ctx.strokeStyle = '#d98700';
+                ctx.setLineDash([9, 6]);
+                ctx.beginPath(); ctx.moveTo(0, lineY); ctx.lineTo(canvas.width, lineY); ctx.stroke();
+                ctx.setLineDash([]);
+                if (towerWon) return;
+                const blocks = bodies.filter(item => !item.isGround);
+                const above = blocks.some(item => item.vertices.some(v =>
+                    item.body.GetWorldPoint(new b2Vec2(v.x, v.y)).y * SCALE <= lineY));
+                if (!blocks.length || blocks.some(item => item.body.IsAwake()) || !above) {
+                    stableSince = null;
+                    const status = stock.some(Boolean) ? 'Drop pieces to build above the dashed line.' : 'All five pieces placed. Restart to try again.';
+                    if (towerStatus.textContent !== status) towerStatus.textContent = status;
+                    return;
+                }
+                if (stableSince === null) stableSince = now;
+                const left = Math.max(0, Math.ceil(3 - (now - stableSince) / 1000));
+                towerWon = left === 0;
+                const status = towerWon ? 'Tower complete! It stood for three seconds.' : 'Hold steady… ' + left;
+                if (towerStatus.textContent !== status) towerStatus.textContent = status;
+            }
+
+            function update(now) {
                 world.Step(
                     1 / 60,   // frame-rate
                     10,       // velocity iterations
@@ -593,6 +666,8 @@
 
                     ctx.restore();
                 }
+
+                if (buildMode.value === 'tower') checkTower(now);
 
                 // Draw preview shape if mouse is down
                 if (isMouseDown) {

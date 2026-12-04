@@ -97,8 +97,8 @@
     <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
     <div id="mobile-guard">
         <div class="guard-box">
-            <h2>Desktop only</h2>
-            <p>Labyrinth is played with keyboard arrows — please open it on a desktop computer.</p>
+            <h2>Keyboard required</h2>
+            <p>Connect a keyboard and press an arrow key or WASD to play.</p>
         </div>
     </div>
     <div id="game">
@@ -162,13 +162,14 @@
 
         // ─────────────────────── Desktop-only guard ───────────────────────
         const coarseQuery = window.matchMedia('(pointer: coarse)');
+        let keyboardDetected = false;
         function applyGuard() {
-            const blocked = coarseQuery.matches;
+            const blocked = coarseQuery.matches && !keyboardDetected;
             guardEl.style.display = blocked ? 'flex' : 'none';
             gameEl.style.display = blocked ? 'none' : 'flex';
         }
         applyGuard();
-        coarseQuery.addEventListener('change', applyGuard);
+        coarseQuery.addEventListener('change', () => { applyGuard(); fitCanvas(); });
 
         // ─────────────────────── Constants ───────────────────────
         const LEVELS = 120;
@@ -188,7 +189,7 @@
         } catch (e) { /* corrupted storage — start fresh */ }
 
         let level = 1, cols = 0, rows = 0, walls = null;
-        let keyCell = -1, hasKey = false;
+        let keyCell = -1, hasKey = false, shortcut = null;
         let player = { x: 0, y: 0 }, px = 0, py = 0, anim = null;
         let moves = 0, won = false, startTime = 0, elapsed = 0, timerId = null;
         let cell = 20, pad = 8, cssW = 0, cssH = 0;
@@ -236,6 +237,41 @@
             return { walls: ws, keyCell: deadEnds[pick]?.cell ?? firstStep };
         }
 
+        // Choose a closed internal wall that shortens the return from the key.
+        function findShortcut() {
+            const exit = walls.length - 1;
+            const directions = [[1, -cols], [2, 1], [4, cols], [8, -1]];
+            function distances(start) {
+                const distance = new Int32Array(walls.length).fill(-1);
+                const queue = [start];
+                distance[start] = 0;
+                for (const cell of queue) {
+                    for (const [wall, offset] of directions) {
+                        const next = cell + offset;
+                        if (!(walls[cell] & wall) && distance[next] === -1) {
+                            distance[next] = distance[cell] + 1;
+                            queue.push(next);
+                        }
+                    }
+                }
+                return distance;
+            }
+            const fromKey = distances(keyCell), fromExit = distances(exit);
+            let best = fromKey[exit], gate = null;
+            for (let a = 0; a < walls.length; a++) {
+                for (const [wall, offset, opposite] of [[2, 1, 8], [4, cols, 1]]) {
+                    const b = a + offset;
+                    if (b > exit || (wall === 2 && b % cols === 0) || !(walls[a] & wall)) continue;
+                    const length = 1 + Math.min(fromKey[a] + fromExit[b], fromKey[b] + fromExit[a]);
+                    if (length < best) {
+                        best = length;
+                        gate = { a, b, wall, opposite };
+                    }
+                }
+            }
+            return gate;
+        }
+
         function levelDims(lvl) {
             const size = MIN_CELLS + SIZE_STEP * Math.floor((lvl - 1) / LEVEL_BAND);
             return [size, size];
@@ -258,6 +294,7 @@
             const rand = makePRNG(lvl * 1013904223 + 7);
             ({ walls, keyCell } = genMaze(cols, rows, rand));
             hasKey = false;
+            shortcut = level >= 11 ? findShortcut() : null;
             keysHeld = [];
             message(locked ? 'Level locked. Solve this maze first.' : 'Collect the key, then reach the exit.');
             player.x = 0; player.y = 0; px = 0; py = 0; anim = null;
@@ -346,7 +383,11 @@
                         if (!hasKey && tile === keyCell) {
                             hasKey = true;
                             walls[walls.length - 1] &= ~2;
-                            message('Key collected! The exit is open.');
+                            if (shortcut) {
+                                walls[shortcut.a] &= ~shortcut.wall;
+                                walls[shortcut.b] &= ~shortcut.opposite;
+                            }
+                            message(shortcut ? 'Key collected! The gold shortcut and exit are open.' : 'Key collected! The exit is open.');
                             uiAudio.success();
                         }
                         if (tile === walls.length - 1) {
@@ -435,6 +476,19 @@
             }
             ctx.stroke();
 
+            if (shortcut) {
+                const x = pad + (shortcut.a % cols) * cell;
+                const y = pad + Math.floor(shortcut.a / cols) * cell;
+                const vertical = shortcut.wall === 2;
+                ctx.strokeStyle = colors.key;
+                ctx.lineWidth = Math.max(1, cell * 0.1);
+                ctx.setLineDash(hasKey ? [1, cell * 0.35] : [cell * 0.2, cell * 0.1]);
+                ctx.beginPath();
+                ctx.moveTo(x + (vertical ? 1 : 0.1) * cell, y + (vertical ? 0.1 : 1) * cell);
+                ctx.lineTo(x + (vertical ? 1 : 0.9) * cell, y + (vertical ? 0.9 : 1) * cell);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
             const inset = Math.max(1.5, cell * 0.16);
             ctx.fillStyle = colors.player;
             ctx.fillRect(pad + px * cell + inset, pad + py * cell + inset,
@@ -465,7 +519,7 @@
             modalContent.innerHTML =
                 '<h2>How to play</h2>' +
                 '<p>Move the square with the arrow keys (or WASD).</p>' +
-                '<p>Walk over the gold key to unlock the exit. Then reach the open exit at the bottom right.</p>' +
+                '<p>Walk over the gold key to unlock the exit. Then reach the open exit at the bottom right. From level 11, watch for a gold shortcut that opens with the key.</p>' +
                 '<p>There are ' + LEVELS + ' levels — each one is bigger and trickier. ' +
                 'Solving a level unlocks the next one.</p>' +
                 '<div class="controls"><button id="modal-close">Close</button></div>';
@@ -499,6 +553,11 @@
             }
             const d = KEY_DIRS[e.key];
             if (!d) return;
+            if (coarseQuery.matches && !keyboardDetected) {
+                keyboardDetected = true;
+                applyGuard();
+                fitCanvas();
+            }
             e.preventDefault();
             if (!keysHeld.includes(e.key)) keysHeld.push(e.key);
             tryMove(d, false);
@@ -510,7 +569,7 @@
 
         window.addEventListener('blur', () => { keysHeld = []; });
         window.addEventListener('resize', () => {
-            if (!coarseQuery.matches) { fitCanvas(); }
+            if (!coarseQuery.matches || keyboardDetected) fitCanvas();
         });
 
         prevBtn.addEventListener('click', () => loadLevel(level - 1));

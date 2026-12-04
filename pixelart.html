@@ -314,7 +314,7 @@
             const rawDrawing = localStorage.getItem('pixelart-drawing');
             if (rawDrawing) painted = new Map(JSON.parse(rawDrawing));
         } catch (e) { /* corrupted saved drawing -> start fresh */ }
-        let painting = false;
+        let paintingPointer = null;
         let lastKey = null;
         let fine = localStorage.getItem('pixelart-grid-fine') === '1';
         gridBtn.classList.toggle('active', fine);
@@ -474,28 +474,35 @@
         }
 
         grid.addEventListener('pointerdown', e => {
-            e.preventDefault();
             const cell = e.target.closest('.cell');
-            if (!cell) return;
-            painting = true;
+            if (!cell || paintingPointer !== null || e.button !== 0) return;
+            e.preventDefault();
+            paintingPointer = e.pointerId;
+            grid.setPointerCapture(e.pointerId);
             lastKey = null;
             handlePaint(cell);
         });
 
-        grid.addEventListener('pointerover', e => {
-            if (!painting) return;
-            const cell = e.target.closest('.cell');
-            if (cell) handlePaint(cell);
-        });
-
         grid.addEventListener('pointermove', e => {
-            if (!painting) return;
-            const cell = e.target.closest('.cell');
-            if (cell) handlePaint(cell);
+            if (e.pointerId !== paintingPointer) return;
+            const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest('#grid .cell');
+            if (!cell) { lastKey = null; return; }
+            // Fill cells between samples when a finger moves faster than pointer events.
+            if (lastKey) {
+                const [r, c] = lastKey.split('-').map(Number);
+                const dr = Number(cell.dataset.r) - r, dc = Number(cell.dataset.c) - c;
+                const steps = Math.max(Math.abs(dr), Math.abs(dc));
+                for (let i = 1; i < steps; i++) {
+                    const row = r + Math.round(dr * i / steps), col = c + Math.round(dc * i / steps);
+                    handlePaint(grid.children[row * Number(grid.dataset.cols) + col]);
+                }
+            }
+            handlePaint(cell);
         });
 
-        window.addEventListener('pointerup', () => {
-            painting = false;
+        grid.addEventListener('lostpointercapture', e => {
+            if (e.pointerId !== paintingPointer) return;
+            paintingPointer = null;
             lastKey = null;
             clearTimeout(saveTimer);
             saveDrawing();

@@ -347,6 +347,14 @@
                 padding: 5px;
             }
         }
+        .game-active { height: auto; overflow: auto; }
+        .game-container { height: auto; min-height: 100dvh; overflow: visible; }
+        .game-board { width: max-content; max-width: 100%; flex: none; max-height: none; }
+        .letter-cell { background: var(--btn-bg-alt); color: var(--text); width: var(--cell-size); height: var(--cell-size); font-size: calc(var(--cell-size) * .68); }
+        @media (orientation: landscape) and (max-height: 500px) {
+            .game-container { flex-direction: row; align-items: center; justify-content: center; }
+            .game-left-panel { width: 32%; }
+        }
     </style>
 </head>
 
@@ -412,7 +420,7 @@
             ru: 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'
         };
 
-        const GRID_SIZE = 10;
+        let gridSize = 10;
         const MIN_TARGET_COUNT = 7;
         const MAX_TARGET_COUNT = 10;
 
@@ -464,61 +472,13 @@
         }
 
         function calculateOptimalGridSize() {
-            const gameContainer = document.getElementById('gameContainer');
-            const gameBoard = document.getElementById('gameBoard');
-            const leftPanel = gameContainer.querySelector('.game-left-panel');
-            
-            // Get viewport dimensions
-            const viewportHeight = window.innerHeight;
-            const viewportWidth = window.innerWidth;
-            
-            // Account for padding and gaps
-            const containerPadding = 40; // 20px * 2
-            const gamePadding = 40; // 20px * 2 for game board
-            const borderWidth = 6; // 3px * 2
-            const gap = 30; // gap between left panel and game board
-            
-            // Calculate available space
-            let availableWidth = viewportWidth - containerPadding;
-            let availableHeight = viewportHeight - containerPadding;
-            
-            // For desktop layout, subtract left panel width
-            if (viewportWidth > 900) {
-                const leftPanelWidth = 250 + gap; // min-width of left panel + gap
-                availableWidth -= leftPanelWidth;
-            } else {
-                // For mobile layout, account for left panel height
-                const leftPanelHeight = 200; // approximate height of left panel in mobile
-                availableHeight -= leftPanelHeight;
-            }
-            
-            // Account for game board padding and border
-            availableWidth -= gamePadding + borderWidth;
-            availableHeight -= gamePadding + borderWidth;
-            
-            // Calculate grid dimensions (10x10)
-            const gridSize = 10;
-            const cellGap = 6;
-            const totalGaps = (gridSize - 1) * cellGap;
-            
-            // Calculate cell size based on available space
-            const maxCellWidth = (availableWidth - totalGaps) / gridSize;
-            const maxCellHeight = (availableHeight - totalGaps) / gridSize;
-            
-            // Use the smaller dimension to ensure square cells that fit
-            const cellSize = Math.floor(Math.min(maxCellWidth, maxCellHeight, 80)); // Max 80px per cell
-            
-            // Apply the calculated size
-            const cells = gameBoard.querySelectorAll('.letter-cell');
-            cells.forEach(cell => {
-                cell.style.width = `${cellSize}px`;
-                cell.style.height = `${cellSize}px`;
-                cell.style.fontSize = `${Math.max(cellSize * 0.6, 50)}px`; // Scale font size - minimum 50px
-            });
-            
-            // Update game board max width
-            const totalBoardWidth = (cellSize * gridSize) + totalGaps + gamePadding + borderWidth;
-            gameBoard.style.maxWidth = `${totalBoardWidth}px`;
+            const compact = window.innerWidth <= 900;
+            const side = Math.max(30, Math.min(80, Math.floor(Math.min(
+                (window.innerWidth - (compact ? 45 : 360)) / gridSize - 6,
+                (window.innerHeight - (compact ? 210 : 70)) / gridSize - 6
+            ))));
+            gameBoard.style.setProperty('--cell-size', side + 'px');
+            gameBoard.style.gridTemplateColumns = 'repeat(' + gridSize + ', var(--cell-size))';
         }
 
         function startGame() {
@@ -533,6 +493,8 @@
 
         function initGame() {
             // Reset state
+            gridSize = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches ? 6 : 10;
+            calculateOptimalGridSize();
             foundCount = 0;
             targetCount = MIN_TARGET_COUNT + Math.floor(Math.random() * (MAX_TARGET_COUNT - MIN_TARGET_COUNT + 1));
             gameActive = true;
@@ -556,7 +518,7 @@
 
         function generateGrid() {
             gameBoard.innerHTML = '';
-            const totalCells = GRID_SIZE * GRID_SIZE;
+            const totalCells = gridSize * gridSize;
             const positions = [];
 
             // Select random positions for target letters

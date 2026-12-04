@@ -238,6 +238,12 @@
         .upload-label:hover {
             background-color: #6200ee;
         }
+        #mystery-panel { text-align: center; margin-bottom: 12px; }
+        #guess-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+        .block { padding: 0; border-radius: 0; min-width: 0; min-height: 0; }
+        .block:focus-visible { outline-offset: -3px; }
+        #image-wrapper { width: fit-content; margin: auto; }
+        #target-image { width: auto; max-width: 100%; }
     </style>
 </head>
 
@@ -246,7 +252,9 @@
     <h1>Funny Image Reveal</h1>
 
     <div class="upload-container">
-        <h2>Choose Image Source</h2>
+        <h2>Choose a picture</h2>
+        <button id="mystery-start">Play a mystery picture</button>
+        <p>Reveal tiles and guess early to earn up to three stars.</p>
         <button id="fetch-spacex" style="margin-bottom: 15px;">Get Random SpaceX Image</button>
         <p style="margin: 10px 0;">OR</p>
         <label for="file-upload" class="upload-label">
@@ -291,6 +299,10 @@
         </div>
     </div>
 
+    <section id="mystery-panel" hidden aria-label="Guess the picture">
+        <p id="mystery-status" role="status"></p>
+        <div id="guess-choices"></div>
+    </section>
     <div class="stats">
         <div>Blocks left: <span id="blocks-left">36</span></div>
         <a id="download-link" href="#" download="spacex-image.jpg"
@@ -328,7 +340,59 @@
             const customColsInput = document.getElementById('custom-cols');
             const customRowsInput = document.getElementById('custom-rows');
 
-            let currentImageSource = null; // 'file' or 'spacex'
+            // Photos from scikit-image: Chelsea (Stefan van der Walt, CC0),
+            // coffee (Rachel Michetti, CC0), and Falcon 9 (SpaceX, public domain).
+            const pictures = ['Cat', 'Cup', 'Rocket'];
+            const mysteryPanel = document.getElementById('mystery-panel');
+            const guessChoices = document.getElementById('guess-choices');
+            const mysteryStatus = document.getElementById('mystery-status');
+            let answer, wrongGuesses, sourceVersion = 0;
+            function changeSource(source) {
+                currentImageSource = source;
+                targetImage.onload = targetImage.onerror = null;
+                loadingDiv.style.display = 'none';
+                fetchSpaceXBtn.disabled = false;
+                return ++sourceVersion;
+            }
+            function stars() {
+                const revealed = 1 - remainingBlocks / totalBlocks;
+                return Math.max(0, (revealed <= 0.25 ? 3 : revealed <= 0.6 ? 2 : 1) - wrongGuesses);
+            }
+            function finishMystery(guessed) {
+                mysteryStatus.textContent = (guessed ? 'Correct! ' : '') + 'It was a ' + answer.toLowerCase() +
+                    '. Stars earned: ' + (guessed ? stars() : 0) + ' of 3.';
+                guessChoices.replaceChildren();
+                blockOverlay.replaceChildren();
+                blocksLeftSpan.textContent = '0';
+                targetImage.alt = answer;
+            }
+            document.getElementById('mystery-start').addEventListener('click', () => {
+                const pool = pictures.filter(name => name !== answer);
+                answer = pool[Math.floor(Math.random() * pool.length)];
+                changeSource('mystery');
+                wrongGuesses = 0;
+                targetImage.alt = 'Mystery picture';
+                targetImage.onload = () => {
+                    initializeGame();
+                    mysteryPanel.hidden = false;
+                    mysteryStatus.textContent = 'What is hidden? Reveal a tile or guess now.';
+                    guessChoices.replaceChildren();
+                    for (const name of pictures) {
+                        const button = document.createElement('button');
+                        button.textContent = name;
+                        button.onclick = () => {
+                            if (name === answer) return finishMystery(true);
+                            wrongGuesses++;
+                            button.disabled = true;
+                            mysteryStatus.textContent = 'Try another guess. Stars available: ' + stars();
+                        };
+                        guessChoices.append(button);
+                    }
+                };
+                targetImage.src = 'pictures/' + answer.toLowerCase() + '.jpg';
+            });
+
+            let currentImageSource = null;
 
             // Sound effects
             const sounds = [
@@ -371,7 +435,7 @@
             function playRandomSound() {
                 const randomSound = sounds[Math.floor(Math.random() * sounds.length)];
                 randomSound.currentTime = 0;
-                randomSound.play();
+                randomSound.play().catch(() => uiAudio.beep());
             }
 
             function createExplosion(x, y) {
@@ -510,7 +574,8 @@
                 blockOverlay.style.gridTemplateRows = `repeat(${gridRows}, 1fr)`;
 
                 for (let i = 0; i < totalBlocks; i++) {
-                    const block = document.createElement('div');
+                    const block = document.createElement('button');
+                    block.setAttribute('aria-label', 'Reveal tile ' + (i + 1));
                     block.className = 'block';
 
                     block.addEventListener('click', function (e) {
@@ -526,10 +591,14 @@
                             createExplosion(x, y);
                             block.classList.add('removed');
 
+                            block.disabled = true;
                             remainingBlocks--;
                             blocksLeftSpan.textContent = remainingBlocks;
 
-                            if (remainingBlocks === 0) {
+                            if (currentImageSource === 'mystery') {
+                                mysteryStatus.textContent = 'Stars available: ' + stars();
+                                if (remainingBlocks === 0) finishMystery(false);
+                            } else if (remainingBlocks === 0) {
                                 setTimeout(() => {
                                     alert('Congratulations! You revealed the image!');
                                 }, 500);
@@ -542,6 +611,7 @@
             }
 
             async function fetchSpaceXImage() {
+                const version = changeSource('spacex');
                 try {
                     loadingDiv.style.display = 'block';
                     fetchSpaceXBtn.disabled = true;
@@ -563,6 +633,7 @@
                     }
 
                     const launches = await response.json();
+                    if (version !== sourceVersion) return;
 
                     // Filter launches that have images (v4 API uses links.flickr.original)
                     const launchesWithImages = launches.filter(launch =>
@@ -583,7 +654,6 @@
 
                     // Set the image and start game automatically
                     targetImage.src = randomImage;
-                    currentImageSource = 'spacex';
 
                     targetImage.onload = function () {
                         loadingDiv.style.display = 'none';
@@ -602,10 +672,12 @@
                         alert('Failed to load the SpaceX image. The image URL might be invalid. Please try again or upload your own image.');
                         loadingDiv.style.display = 'none';
                         fetchSpaceXBtn.disabled = false;
-                        targetImage.src = '';
+                        targetImage.onerror = null;
+                        targetImage.removeAttribute('src');
                     };
 
                 } catch (error) {
+                    if (version !== sourceVersion) return;
                     console.error('Error fetching SpaceX image:', error);
                     if (error.name === 'AbortError') {
                         alert('Request timed out. Please check your internet connection and try again.');
@@ -621,10 +693,11 @@
                 const file = fileUpload.files[0];
                 if (!file) return;
 
+                const version = changeSource('file');
                 const reader = new FileReader();
                 reader.onload = function (e) {
+                    if (version !== sourceVersion) return;
                     targetImage.src = e.target.result;
-                    currentImageSource = 'file';
 
                     targetImage.onload = function () {
                         // Set up download link for uploaded file
@@ -670,9 +743,12 @@
                 gameContainer.style.display = 'none';
                 statsContainer.style.display = 'none';
                 uploadContainer.style.display = 'block';
-                targetImage.src = '';
+                targetImage.onload = targetImage.onerror = null;
+                targetImage.removeAttribute('src');
+                targetImage.alt = 'Hidden image';
+                mysteryPanel.hidden = true;
                 fileUpload.value = '';
-                currentImageSource = null;
+                changeSource(null);
                 downloadLink.style.display = 'none';
             }
 

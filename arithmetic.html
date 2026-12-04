@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Arithmetic Trainer</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
@@ -94,7 +94,7 @@
             container-type: inline-size;
         }
         .option {
-            background: #2d2d2d;
+            background: var(--btn-bg-alt);
             border: 2px solid var(--border);
             border-radius: 16px;
             padding: 0.4em 0.8em;
@@ -114,7 +114,7 @@
         }
         .option:hover {
             transform: translateY(-3px);
-            background: #3a3a3a;
+            background: var(--btn-hover);
         }
         .option.correct {
             background: var(--accent2);
@@ -168,6 +168,14 @@
 @media (max-width: 380px) {
     .expression { font-size: clamp(16px, 10vw, 44px); }
     .options { grid-template-columns: repeat(2, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+    html, body { height: auto; overflow: auto; }
+    .content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 12px; }
+    .game-area { flex: none; overflow: visible; padding-bottom: 12px; }
+    .options { margin: 0; padding: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .option { font-size: clamp(18px, 4vw, 36px); padding: 4px; min-height: 44px; }
+    .expression { font-size: clamp(22px, 4vw, 44px); padding: 8px; }
 }
     </style>
 </head>

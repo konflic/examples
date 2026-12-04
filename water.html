@@ -57,19 +57,16 @@
 
         #controls {
             position: absolute;
-            top: 10px;
+            bottom: max(10px, env(safe-area-inset-bottom));
             left: 50%;
             transform: translateX(-50%);
+            width: max-content;
+            max-width: calc(100% - 16px);
             display: flex;
-            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 6px;
             z-index: 100;
-        }
-
-        @media (max-width: 600px) {
-            #controls {
-                top: auto;
-                bottom: max(10px, env(safe-area-inset-bottom));
-            }
         }
 
         #level-info {
@@ -182,13 +179,15 @@
         
         <div id="controls">
             <button id="reset-button">Reset Level</button>
-            <button id="water-button">Toggle Water</button>
+            <button id="water-button">Pour water</button>
+            <button id="test-pour">Test 6 drops</button>
             <button id="delete-button">Delete Objects</button>
             <button id="random-level-button">Random Level</button>
         </div>
         
         <div id="level-info">
             <h2>Level <span id="level-number">1</span></h2>
+            <p id="tank-status"></p>
             <p id="level-objective">Help the water reach the plant!</p>
         </div>
         
@@ -200,7 +199,7 @@
         
         <div id="welcome-screen">
             <h1>Water Physics Puzzles</h1>
-            <p>Use different objects to direct water from the tap to the plants. Experiment and have fun with water physics!</p>
+            <p>Use different objects to direct water from the tap to the plants. Try a six-drop test, adjust the ramps, then pour from your tank. Each plant needs 30 drops.</p>
             <button id="start-button">Start Playing</button>
         </div>
     </div>
@@ -219,11 +218,23 @@
             let selectedTool = 'ramp';
             let isDragging = false;
             let draggedObject = null;
-            let currentLevel = 1;
+            let currentLevel = 1, randomSeed = null;
             let deleteMode = false;
             let rotatingObject = null;
             let rotateButton = null;
-            let waterInterval;
+            let waterInterval, tank = 0;
+            const pourButton = document.getElementById('water-button');
+            const testButton = document.getElementById('test-pour');
+            function updateTank() {
+                document.getElementById('tank-status').textContent = 'Tank: ' + tank + ' drops' + (tank ? '' : ' · Reset to refill');
+                pourButton.textContent = isWaterFlowing ? 'Stop pouring' : 'Pour water';
+                pourButton.disabled = tank === 0;
+                testButton.disabled = isWaterFlowing || tank === 0;
+            }
+            function refillTank() {
+                tank = plants.length * 120;
+                updateTank();
+            }
             let obstacles = [];
             let lastClickTime = 0; // Track clicks to prevent double-click issues
             let spatialhash = {}; // For water particle collision optimization
@@ -256,7 +267,7 @@
                 let tapX, tapY, plantX, plantY;
                 let levelObjective = "Help the water reach the plant!";
                 
-                if (level === 'random') {
+                if (randomSeed !== null) {
                     createRandomLevel();
                     return;
                 }
@@ -294,13 +305,13 @@
                         levelObjective = "Create a path across the gaps!";
                         break;
                     case 4:
-                        // Plant is higher than the water tap
+                        // Route water from above to a plant on a raised platform.
                         tapX = canvas.width * 0.1;
-                        tapY = canvas.height * 0.6;
-                        plantX = canvas.width * 0.9;
-                        plantY = canvas.height * 0.3;
+                        tapY = canvas.height * 0.08;
+                        plantX = canvas.width * 0.48;
+                        plantY = canvas.height * 0.52;
                         // Add a platform near the plant
-                        createPlatform(canvas.width * 0.8, canvas.height * 0.4, 150, 20, 0);
+                        createPlatform(plantX, plantY + 45, 150, 20, 0);
                         levelObjective = "Find a way to get water to the higher platform!";
                         break;
                     case 5:
@@ -332,6 +343,7 @@
                 // Update level info
                 document.getElementById('level-number').textContent = level;
                 document.getElementById('level-objective').textContent = levelObjective;
+                refillTank();
             }
             
             function createRandomLevel() {
@@ -342,29 +354,31 @@
                 document.getElementById('level-number').textContent = "Random";
                 document.getElementById('level-objective').textContent = "Water the plants in this random challenge!";
                 
+                const random = makePRNG(randomSeed ?? currentLevel);
                 // Create tap at random position (upper part of screen)
-                const tapX = Math.random() * (canvas.width * 0.8) + (canvas.width * 0.1);
-                const tapY = Math.random() * (canvas.height * 0.3) + (canvas.height * 0.1);
+                const tapX = random() * (canvas.width * 0.8) + (canvas.width * 0.1);
+                const tapY = random() * (canvas.height * 0.3) + (canvas.height * 0.1);
                 createWaterTap(tapX, tapY);
                 
                 // Create 1-3 plants at random positions
-                const plantCount = Math.floor(Math.random() * 3) + 1;
+                const plantCount = Math.floor(random() * 3) + 1;
                 for (let i = 0; i < plantCount; i++) {
-                    const plantX = Math.random() * (canvas.width * 0.8) + (canvas.width * 0.1);
-                    const plantY = Math.random() * (canvas.height * 0.3) + (canvas.height * 0.6);
+                    const plantX = random() * (canvas.width * 0.8) + (canvas.width * 0.1);
+                    const plantY = random() * (canvas.height * 0.3) + (canvas.height * 0.6);
                     createPlant(plantX, plantY);
                 }
                 
                 // Create 2-5 random obstacles
-                const obstacleCount = Math.floor(Math.random() * 4) + 2;
+                const obstacleCount = Math.floor(random() * 4) + 2;
                 for (let i = 0; i < obstacleCount; i++) {
-                    const obstacleX = Math.random() * (canvas.width * 0.8) + (canvas.width * 0.1);
-                    const obstacleY = Math.random() * (canvas.height * 0.6) + (canvas.height * 0.2);
-                    const width = Math.random() * 150 + 50;
+                    const obstacleX = random() * (canvas.width * 0.8) + (canvas.width * 0.1);
+                    const obstacleY = random() * (canvas.height * 0.6) + (canvas.height * 0.2);
+                    const width = random() * 150 + 50;
                     const height = 20;
-                    const angle = Math.random() * 40 - 20; // -20 to +20 degrees
+                    const angle = random() * 40 - 20; // -20 to +20 degrees
                     createPlatform(obstacleX, obstacleY, width, height, angle);
                 }
+                refillTank();
             }
             
             function clearLevel() {
@@ -375,6 +389,7 @@
                     waterInterval = null;
                 }
                 
+                document.getElementById('level-complete').style.display = 'none';
                 // Clear all objects
                 waterParticles = [];
                 placedObjects = [];
@@ -532,10 +547,11 @@
                 return particle;
             }
             
-            function startWaterFlow() {
-                if (isWaterFlowing) return;
+            function startWaterFlow(budget = tank) {
+                if (isWaterFlowing || tank <= 0) return;
                 
                 isWaterFlowing = true;
+                updateTank();
                 const tapX = waterTap.x;
                 const tapY = waterTap.y + waterTap.height / 2 + 10; // Just below the tap
                 
@@ -547,10 +563,15 @@
                     }
                     
                     // Create 3 water particles per interval
-                    for (let i = 0; i < 3; i++) {
+                    const drops = Math.min(3, tank, budget);
+                    for (let i = 0; i < drops; i++) {
                         createWaterParticle(tapX, tapY);
                     }
                     
+                    tank -= drops;
+                    budget -= drops;
+                    if (!budget || !tank) stopWaterFlow();
+                    updateTank();
                     // Create splash effect
                     createSplashEffect(tapX, tapY, 20);
                 }, 200);
@@ -562,6 +583,7 @@
                     clearInterval(waterInterval);
                     waterInterval = null;
                 }
+                updateTank();
             }
             
             function toggleWaterFlow() {
@@ -769,6 +791,7 @@
                     loadLevel(currentLevel);
                 });
                 
+                testButton.addEventListener('click', () => startWaterFlow(6));
                 document.getElementById('water-button').addEventListener('click', toggleWaterFlow);
                 
                 document.getElementById('delete-button').addEventListener('click', function() {
@@ -783,7 +806,8 @@
                 });
                 
                 document.getElementById('random-level-button').addEventListener('click', function() {
-                    loadLevel('random');
+                    randomSeed = Math.floor(Math.random() * 4294967296);
+                    loadLevel(currentLevel);
                 });
                 
                 document.getElementById('start-button').addEventListener('click', function() {
@@ -791,6 +815,7 @@
                 });
                 
                 document.getElementById('next-level-button').addEventListener('click', function() {
+                    randomSeed = null;
                     currentLevel++;
                     loadLevel(currentLevel);
                     document.getElementById('level-complete').style.display = 'none';
@@ -1366,6 +1391,10 @@
                 
                 // Draw plants
                 plants.forEach(plant => {
+                    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text');
+                    ctx.font = 'bold 14px system-ui';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(Math.max(0, 30 - plant.waterLevel) + ' needed', plant.x, plant.y - 42);
                     // Growth level based on water (0-100%)
                     const growthLevel = Math.min(1, plant.waterLevel / 30);
                     

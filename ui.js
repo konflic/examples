@@ -51,6 +51,31 @@ function initGameControls() {
     });
 }
 
+// One tab stop per board. Native buttons handle Enter and Space.
+function enableGridKeys(board, selector, getColumns) {
+    board.addEventListener('focusin', event => {
+        if (!event.target.matches(selector)) return;
+        const previous = board.querySelector(selector + '[tabindex="0"]');
+        if (previous) previous.tabIndex = -1;
+        event.target.tabIndex = 0;
+    });
+    board.addEventListener('keydown', event => {
+        if (!event.target.matches(selector)) return;
+        const cells = Array.from(board.querySelectorAll(selector));
+        const i = cells.indexOf(event.target), cols = getColumns();
+        let next = i;
+        switch (event.key) {
+            case 'ArrowLeft': if (i % cols > 0) next--; break;
+            case 'ArrowRight': if (i % cols < cols - 1) next++; break;
+            case 'ArrowUp': next -= cols; break;
+            case 'ArrowDown': next += cols; break;
+            default: return;
+        }
+        event.preventDefault();
+        cells[next]?.focus();
+    });
+}
+
 // uiAudio — lazy AudioContext with auto-resume; game code uses the refs below
 const uiAudio = (function () {
     let ctx = null;
