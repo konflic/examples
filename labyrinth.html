@@ -7,16 +7,6 @@
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
-        html, body { height: 100%; overflow: hidden; }
-        body {
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            height: 100dvh;
-        }
-        h1 { margin: 8px 0 4px; font-size: 1.4rem; flex-shrink: 0; }
-        .stats { gap: 6px; }
-        .stat { padding: 3px 9px; font-size: 12px; }
         #game { display: flex; flex-direction: column; flex: 1; min-height: 0; }
         .game-area {
             flex: 1;
@@ -41,32 +31,6 @@
             color: var(--text);
             text-align: center;
         }
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.8);
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-        }
-        .modal.show { display: flex; }
-        .modal-content {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            padding: 28px;
-            text-align: center;
-            animation: popIn 0.3s ease;
-            max-width: 92vw;
-            max-height: 90vh;
-            overflow-y: auto;
-        }
-        .modal-content h2 { color: var(--accent2); margin: 0 0 10px; }
-        .modal-content p { color: var(--text); font-size: 15px; margin: 6px 0; }
-        .modal-content .record { color: var(--accent); font-weight: 600; }
-        .modal-content .controls { margin-top: 14px; }
         #mobile-guard {
             display: none;
             position: fixed;
@@ -93,8 +57,7 @@
         }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+<body class="puzzle-page">
     <div id="mobile-guard">
         <div class="guard-box">
             <h2>Keyboard required</h2>
@@ -116,11 +79,11 @@
             </div>
         </div>
         <div class="stats">
-            <div class="stat">Level <span id="level-display">1/120</span></div>
-            <div class="stat">Moves: <span id="moves">0</span></div>
-            <div class="stat">⏱ <span id="timer">0:00</span></div>
-            <div class="stat">Best: <span id="best">–</span></div>
-            <div class="stat">Solved: <span id="solved">0/120</span></div>
+            <div class="stat"><span class="stat-label">Level</span><span class="stat-value" id="level-display">1/120</span></div>
+            <div class="stat"><span class="stat-label">Moves</span><span class="stat-value" id="moves">0</span></div>
+            <div class="stat"><span class="stat-label">Time</span><span class="stat-value" id="timer">0:00</span></div>
+            <div class="stat"><span class="stat-label">Best</span><span class="stat-value" id="best">–</span></div>
+            <div class="stat"><span class="stat-label">Solved</span><span class="stat-value" id="solved">0/120</span></div>
         </div>
         <div class="game-area" id="game-area">
             <canvas id="maze"></canvas>
@@ -138,7 +101,6 @@
 
         // ─────────────────────── Audio ───────────────────────
         const errorSound = uiAudio.error;
-        const winSound = uiAudio.win;
 
         // ─────────────────────── DOM refs ───────────────────────
         const gameEl = document.getElementById('game');
@@ -166,7 +128,7 @@
         function applyGuard() {
             const blocked = coarseQuery.matches && !keyboardDetected;
             guardEl.style.display = blocked ? 'flex' : 'none';
-            gameEl.style.display = blocked ? 'none' : 'flex';
+            gameEl.style.display = blocked ? 'none' : '';
         }
         applyGuard();
         coarseQuery.addEventListener('change', () => { applyGuard(); fitCanvas(); });
@@ -325,7 +287,8 @@
             clearInterval(timerId); timerId = null;
             elapsed = Date.now() - startTime;
             timerEl.textContent = fmtTime(elapsed);
-            winSound();
+            celebrateWin();
+            uiAudio.win();
             const prev = keyedRecord();
             const isRecord = !prev || moves < prev[0] || (moves === prev[0] && elapsed < prev[1]);
             if (isRecord) progress.best[level] = [moves, elapsed, 'key'];

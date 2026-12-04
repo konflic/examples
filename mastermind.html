@@ -3,21 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mastermind — Code Breaker</title>
+    <title>Mastermind</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
         :root { --slot: clamp(30px, 9vw, 46px); }
-        html, body { height: 100%; overflow: hidden; }
-        body {
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            height: 100dvh;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-        h1 { flex-shrink: 0; }
         .stat { min-width: 86px; }
         .game-area {
             flex: 1;
@@ -68,7 +58,7 @@
             height: var(--slot);
             border-radius: 5px;
             border: 1px solid #444;
-            background: #2a2a2a;
+            background: var(--btn-bg-alt);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -117,7 +107,7 @@
             width: 10px;
             height: 10px;
             border-radius: 3px;
-            background: #2a2a2a;
+            background: var(--btn-bg-alt);
             border: 1px solid #444;
         }
         .feedback i.exact { background: #e5e5e5; border-color: #999; }
@@ -139,9 +129,8 @@
         }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <h1>Mastermind — Code Breaker</h1>
+<body class="puzzle-page">
+    <h1>Mastermind</h1>
     <div class="controls">
         <div class="field">
             <label for="level-select">Level:</label>
@@ -149,7 +138,7 @@
         </div>
         <div class="btns">
             <button id="new-btn">New Game</button>
-            <button id="guess-btn">Guess</button>
+            <button id="guess-btn" class="ui-primary">Guess</button>
             <button id="clear-btn">Clear</button>
         </div>
     </div>
@@ -207,7 +196,6 @@
         const beep = uiAudio.beep;
         const successSound = uiAudio.success;
         const errorSound = uiAudio.error;
-        const winSound = uiAudio.win;
         function loseSound() { [400, 300, 200].forEach((f, i) => setTimeout(() => beep(f, 0.18, 0.2), i * 180)); }
 
         // State
@@ -398,7 +386,7 @@
             clearBtn.disabled = true;
             if (reason === 'time') {
                 lossesEl.textContent = load('mm_losses', 0) + 1;
-                save('mm_losses', load('mm_losses', 0));
+                save('mm_losses', lossesEl.textContent);
                 loseSound();
                 revealSecret('Time up! The code was:');
             }
@@ -453,20 +441,21 @@
                 clearBtn.disabled = true;
                 const t = cfg.time > 0 ? Math.max(0, cfg.time - timeLeft) : 0;
                 winsEl.textContent = load('mm_wins', 0) + 1;
-                save('mm_wins', load('mm_wins', 0));
+                save('mm_wins', winsEl.textContent);
                 const prevBest = localStorage.getItem('mm_best_' + levelSelect.value);
                 if (prevBest === null || attempts < Number(prevBest)) {
                     save('mm_best_' + levelSelect.value, attempts);
                     bestEl.textContent = attempts;
                 }
-                winSound();
+                celebrateWin('Code cracked!');
+                uiAudio.win();
             } else if (attempts >= cfg.max) {
                 gameOver = true;
                 clearInterval(timerId);
                 guessBtn.disabled = true;
                 clearBtn.disabled = true;
                 lossesEl.textContent = load('mm_losses', 0) + 1;
-                save('mm_losses', load('mm_losses', 0));
+                save('mm_losses', lossesEl.textContent);
                 loseSound();
                 revealSecret();
             } else {

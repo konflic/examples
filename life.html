@@ -387,16 +387,22 @@
         #setup { overflow-y: auto; }
         #setup:has(#pond-mode:checked) .opt:has(#size-row, #density) { display: none; }
         #setup .card { margin-block: auto; }
+        body.life-page { padding-top: var(--bar-height); }
+        .life-page #setup { top: var(--bar-height); background: var(--bg); overflow: auto; }
+        .life-page .card h1 { color: var(--text); }
+        .life-page .card :is(.opt > label,.legend-item,.subtitle) { color: var(--muted); }
+        .life-page .card :is(.size-btn,.legend-item) { color: var(--text); background: var(--surface); }
+        .life-page .size-btn.selected { border-color: var(--accent); }
+        .life-page #settings-overlay { top: var(--bar-height); }
     </style>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+<body class="game-page life-page">
 
     <!-- Setup -->
     <div id="setup">
-        <div class="card">
+        <div class="card ui-panel">
             <h1>Life Simulator</h1>
             <p class="subtitle">A multi-species cellular automaton — every creature follows its own rules.</p>
 
@@ -421,7 +427,7 @@
             </div>
 
             <label><input id="pond-mode" type="checkbox"> Pond challenge · keep fish and algae alive for 30 generations</label>
-            <button class="btn accent" id="btn-start">Start simulation</button>
+            <button class="ui-primary btn accent" id="btn-start">Start simulation</button>
         </div>
     </div>
 
@@ -996,7 +1002,10 @@
                 setRunning(false);
                 btnPlay.disabled = btnStep.disabled = true;
                 hint.textContent = ok ? 'Pond balanced! Fish and algae survived 30 generations.' : 'The pond lost a species. Replay and try another placement.';
-                if (ok) genEl.textContent = 'Gen ' + generation;
+                if (ok) {
+                    genEl.textContent = 'Gen ' + generation;
+                    celebrateWin();
+                }
                 return;
             }
             if (ok === false) {

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Box2D Building Game</title>
+    <title>Bricks</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -46,10 +46,11 @@
             border-radius: 5px;
             display: none;
         }
+        body.bricks-page { padding-top: 0; }
+        body.bricks-page > .controls { top: calc(var(--bar-height) + 8px); border-radius: 12px; }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+<body class="game-page bricks-page">
     <div class="controls">
         <label for="build-mode">Mode</label>
         <select id="build-mode"><option value="free">Free build</option><option value="tower">Tower challenge</option></select>
@@ -605,6 +606,7 @@
                 if (stableSince === null) stableSince = now;
                 const left = Math.max(0, Math.ceil(3 - (now - stableSince) / 1000));
                 towerWon = left === 0;
+                if (towerWon) celebrateWin();
                 const status = towerWon ? 'Tower complete! It stood for three seconds.' : 'Hold steady… ' + left;
                 if (towerStatus.textContent !== status) towerStatus.textContent = status;
             }

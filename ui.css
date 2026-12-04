@@ -1,43 +1,49 @@
-/* ============================================================
-   ui.css — shared design tokens and base components
-   Used by: all games in the collection
-   ============================================================ */
-
-/* ── Dark theme tokens (default) ─────────────────────────── */
+/* Collection palette, surfaces and type shared by the library and games. */
 :root {
-    --bg:         #121212;
-    --panel:      #1e1e1e;
-    --accent:     #a78bfa;
-    --accent2:    #34d399;
-    --danger:     #f87171;
-    --text:       #e5e5e5;
-    --border:     #333;
-    --btn-bg:     #3a3a3a;
-    --btn-bg-alt: #2a2a2a;
-    --btn-hover:  #4a4a4a;
-    --muted:      #aaa;
+    color-scheme: dark;
+    --bg: #111827;
+    --panel: #1b2537;
+    --surface: #222f45;
+    --accent: #bdadff;
+    --accent2: #85e4c4;
+    --danger: #ff9395;
+    --text: #f3f5fd;
+    --border: #38465e;
+    --btn-bg: #303e56;
+    --btn-bg-alt: #222e42;
+    --btn-hover: #42526d;
+    --muted: #b2bed1;
+    --primary-bg: #b9a6ff;
+    --primary-ink: #211a39;
+    --stage: #151f30;
+    --shadow: 0 12px 30px -20px #000b;
+    --bar-height: 56px;
 }
-
-/* ── Light theme tokens ──────────────────────────────────── */
 [data-theme="light"] {
-    --bg:         #f5f5f5;
-    --panel:      #ffffff;
-    --accent:     #7c3aed;
-    --accent2:    #059669;
-    --danger:     #dc2626;
-    --text:       #1a1a1a;
-    --border:     #d1d1d1;
-    --btn-bg:     #e8e8e8;
-    --btn-bg-alt: #f0f0f0;
-    --btn-hover:  #d8d8d8;
-    --muted:      #595959;
+    color-scheme: light;
+    --bg: #f4f3ef;
+    --panel: #fffefa;
+    --surface: #f5f2ee;
+    --accent: #6443ab;
+    --accent2: #186c58;
+    --danger: #b13945;
+    --text: #26283b;
+    --border: #d7d4da;
+    --btn-bg: #f1eef5;
+    --btn-bg-alt: #faf8fc;
+    --btn-hover: #e2dced;
+    --muted: #5d6272;
+    --primary-bg: #6546ab;
+    --primary-ink: #fff;
+    --stage: #ebeaf0;
+    --shadow: 0 12px 30px -20px #34324c40;
 }
 
 /* ── Reset & base ────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: "DM Sans", "Inter", system-ui, sans-serif;
     background-color: var(--bg);
     color: var(--text);
     margin: 0;
@@ -53,15 +59,16 @@ h1 {
 }
 
 /* ── Buttons & selects ───────────────────────────────────── */
-button, select {
+button, select, .ui-button {
+    touch-action: manipulation;
     font-family: inherit;
     font-size: 14px;
     cursor: pointer;
     color: var(--text);
     background: var(--btn-bg-alt);
     border: 1px solid var(--border);
-    border-radius: 5px;
-    padding: 7px 12px;
+    border-radius: 8px;
+    padding: 8px 13px;
     transition: background 0.15s;
 }
 
@@ -251,23 +258,6 @@ body > .controls .btns button {
 }
 
 /* ── Hub and game navigation ─────────────────────────────── */
-.theme-toggle {
-    position: fixed;
-    top: max(4px, env(safe-area-inset-top));
-    right: max(4px, env(safe-area-inset-right));
-    z-index: 9999;
-    width: 40px;
-    height: 40px;
-    margin: 0;
-    padding: 0;
-    border-radius: 5px;
-    font-size: 16px;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
 #game-menu {
     position: fixed;
     inset: max(52px, calc(env(safe-area-inset-top) + 48px)) max(4px, env(safe-area-inset-right)) auto auto;
@@ -303,7 +293,7 @@ body > .controls .btns button {
 }
 
 @media (pointer: coarse) {
-    .theme-toggle { width: 44px; height: 44px; }
+    .collection-trigger { min-height: 44px; min-width: 44px; }
 }
 
 @media (max-width: 900px) {
@@ -345,3 +335,170 @@ body > .controls .btns button {
     .tools { gap: 6px; margin: 2px auto 4px; padding: 6px; }
     .tools .tool { padding: 5px 9px; }
 }
+
+.collection-bar {
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--bar-height);
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 max(20px, calc((100% - 1180px) / 2));
+    z-index: 9999;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font: 600 14px/1 "DM Sans", system-ui, sans-serif;
+    text-align: left;
+}
+.collection-brand {
+    display: inline-flex; align-items: center; gap: 11px; height: 44px;
+    color: var(--text); text-decoration: none; white-space: nowrap;
+    font-size: 19px; font-weight: 800; letter-spacing: -.055em;
+}
+.collection-mark { display: grid; grid-template: repeat(2, 9px) / repeat(2, 9px); gap: 3px; transform: rotate(-8deg); }
+.collection-mark i { background: #ad97fb; border-radius: 2px; }
+.collection-mark i:nth-child(2) { border-radius: 100%; background: #ffbb70; }
+.collection-mark i:nth-child(3) { border-radius: 50% 50% 2px 2px; background: #70cdb3; }
+.collection-mark i:nth-child(4) { background: #f48f97; }
+.collection-location { border-left: 1px solid var(--border); padding-left: 18px; color: var(--muted); }
+.collection-bar .collection-theme, .collection-bar .collection-trigger {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--border);
+    box-shadow: none; border-radius: 10px; height: 36px; min-width: 36px;
+    margin: 0 0 0 auto; padding: 0 12px; font: 600 13px/1 system-ui, sans-serif;
+}
+.collection-theme span:first-child { font-size: 20px; }
+.collection-bar button[hidden] { display: none; }
+.collection-bar button:hover { background: var(--btn-hover); transform: none; }
+.collection-bar.compact { inset: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) auto auto; width: auto; height: auto; padding: 0; border: 0; background: transparent; }
+.collection-bar.compact :is(.collection-location,.collection-brand) { display: none; }
+.collection-bar.compact .collection-trigger { height: 44px; width: 44px; font-size: 20px; }
+.collection-bar #game-menu .collection-theme { width: 100%; justify-content: flex-start; margin: 0; }
+
+body.game-page, body.puzzle-page { background: var(--bg); color: var(--text); }
+body.game-page { font-family: "DM Sans", "Inter", system-ui, sans-serif; }
+.puzzle-page {
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+    text-align: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.game-page h1, .puzzle-page h1 {
+    color: var(--text); font-weight: 800; letter-spacing: -.045em; text-shadow: none; flex-shrink: 0;
+}
+body .ui-panel, .game-page #setup-panel.ui-panel {
+    color: var(--text); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 20px; box-shadow: var(--shadow);
+}
+.ui-panel h2, .game-page #setup-panel h2 { color: var(--text); letter-spacing: -.035em; text-shadow: none; }
+.game-page .ui-panel p { color: var(--muted); line-height: 1.5; }
+body .ui-panel :is(input[type=number],select), .puzzle-page .field select {
+    background: var(--btn-bg-alt); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+}
+body .ui-primary, body .btns button.ui-primary, body .ui-panel .ui-primary {
+    color: var(--primary-ink); background: var(--primary-bg); font-family: inherit;
+    border: 1px solid transparent; border-radius: 9px; font-weight: 750;
+}
+body .ui-primary:hover:not(:disabled) { filter: brightness(1.09); background: var(--primary-bg); }
+.puzzle-page .stat-label { font-weight: 550; }
+.puzzle-page .stat-value { font-variant-numeric: tabular-nums; }
+.modal {
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    align-items: center; justify-content: center; padding: 16px; background: #0a1021ba;
+}
+.modal.show { display: flex; }
+.modal-content {
+    color: var(--text); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 20px; padding: clamp(20px, 4vw, 36px); box-shadow: var(--shadow);
+    text-align: center; max-width: min(94vw, 550px); max-height: 90dvh; overflow-y: auto;
+}
+.modal-content h2 { color: var(--accent2); margin: 0 0 12px; }
+.modal-content p { color: var(--text); font-size: 15px; margin: 8px 0; }
+.modal-content .stars { font-size: 28px; }
+.modal-content .record { color: var(--accent); font-weight: 650; }
+.modal-content .controls { margin-top: 16px; }
+
+.win-salute { position: fixed; inset: 0; z-index: 11000; overflow: hidden; pointer-events: none; }
+.win-notice {
+    position: absolute; bottom: clamp(18px, 7vh, 68px); left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: 90%; padding: 14px 22px; background: var(--panel); color: var(--text);
+    border: 2px solid var(--accent2); border-radius: 14px; box-shadow: var(--shadow);
+    text-align: center; font: 750 1.05rem/1.3 system-ui, sans-serif;
+}
+.win-burst { position: absolute; --radius: clamp(55px, 10vw, 145px); }
+.win-burst::before, .win-burst i {
+    content: ''; position: absolute; border-radius: 100%; background: currentColor;
+    width: 4px; opacity: 0; box-shadow: 0 0 6px currentColor;
+}
+.win-burst::before { height: 24px; animation: salute-launch 380ms ease-out var(--delay) both; }
+.win-burst i { height: 8px; animation: salute-spark 940ms cubic-bezier(.12,.6,.35,1) calc(var(--delay) + 360ms) both; }
+@keyframes salute-launch {
+    from { opacity: 0; transform: translateY(36vh) scaleY(1.4); }
+    20% { opacity: .9; }
+    to { opacity: 0; transform: translateY(0) scaleY(.4); }
+}
+@keyframes salute-spark {
+    from { opacity: 0; transform: rotate(var(--angle)) translateY(0); }
+    12%, 56% { opacity: 1; }
+    to { opacity: 0; transform: translateY(24px) rotate(var(--angle)) translateY(calc(-1 * var(--radius) * var(--reach))) scale(.45); }
+}
+@media (prefers-reduced-motion: reduce) { .win-burst { display: none; } }
+
+@media (min-width: 901px) and (min-height: 521px) {
+    body.game-page { padding-top: calc(var(--bar-height) + 18px); }
+    .game-page > h1 { font-size: clamp(26px, 3vw, 40px); margin: 8px 0 18px; }
+    body.puzzle-page {
+        display: grid; grid-template-columns: minmax(230px, 280px) minmax(0, 850px);
+        grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+        gap: 12px 24px; padding: calc(var(--bar-height) + 24px) 28px 20px;
+        justify-content: center; align-items: start; text-align: left;
+    }
+    .puzzle-page > #game { display: contents; }
+    .puzzle-page h1 {
+        grid-column: 1; grid-row: 1; font-size: clamp(26px, 2.7vw, 38px);
+        line-height: 1.06; margin: 0 0 4px; padding: 0;
+    }
+    .puzzle-page :is(.stats,.tools), .puzzle-page > .controls, .puzzle-page #game > .controls {
+        width: 100%; margin: 0; min-width: 0;
+    }
+    .puzzle-page .controls:not(.modal-content .controls) {
+        grid-column: 1; grid-row: 2; display: grid; gap: 12px; padding: 14px;
+        background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    }
+    .puzzle-page .controls ~ .controls:not(.modal-content .controls) { grid-row: 5; }
+    .puzzle-page .controls .field, .puzzle-page .controls .btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-start; }
+    .puzzle-page .controls .field select { width: auto; flex: 1; min-width: 0; }
+    .puzzle-page .controls .btns button { flex: 1 1 auto; padding: 8px 12px; font-size: 14px; }
+    .puzzle-page .stats { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .puzzle-page .stats .stat {
+        align-items: flex-start; text-align: left; min-width: 0; padding: 9px 12px;
+        border: 1px solid var(--border); border-radius: 10px; background: var(--panel); gap: 4px;
+    }
+    .puzzle-page .stat-label { font-size: 12px; }
+    .puzzle-page .stat-value { font-size: 17px; }
+    .puzzle-page .tools { grid-column: 1; grid-row: 4; flex-wrap: wrap; border-radius: 12px; }
+    .puzzle-page .message { grid-column: 1; grid-row: 6; align-self: start; color: var(--muted); line-height: 1.5; }
+    .puzzle-page :is(.game-area,.cards-area) {
+        grid-column: 2; grid-row: 1 / 8; width: 100%; height: 100%; max-width: 100%; min-width: 0;
+        margin: 0; padding: 16px; overflow: auto; border: 1px solid var(--border); border-radius: 20px;
+        background-color: var(--stage);
+        background-image: radial-gradient(color-mix(in srgb, var(--border) 72%, transparent) .8px, transparent .8px);
+        background-size: 14px 14px; text-align: center;
+    }
+    .puzzle-page:has(> .keypad) .game-area { grid-row-end: 7; }
+    .puzzle-page > .keypad { grid-column: 2; grid-row: 7; justify-self: center; }
+    .puzzle-page .game-area .board-wrap { max-width: 100%; width: max-content; border-radius: 12px; }
+    .puzzle-page .game-area .content { width: 100%; }
+    .puzzle-page .game-area .expression, .puzzle-page .game-area .options { padding: clamp(8px, 1.5vw, 20px); }
+    .puzzle-page .game-area .palette, .puzzle-page .game-area .current-row { justify-content: center; }
+}
+@media (max-height: 650px) and (min-width: 901px) and (min-height: 521px) {
+    body.puzzle-page { gap: 5px 16px; padding-top: calc(var(--bar-height) + 8px); overflow-y: auto; }
+    .puzzle-page .stats .stat, .puzzle-page .controls:not(.modal-content .controls) { padding: 6px 9px; }
+}
+@media (max-width: 900px), (max-height: 520px) {
+    :root { --bar-height: 0px; }
+    .puzzle-page h1 { font-size: 1.35rem; margin: 6px 0; }
+}
+.game-page .ui-panel :is(button,.ui-button) { min-height: 40px; }
+.game-page .ui-panel .ui-primary { padding-inline: 18px; }
+@media (pointer: coarse) { .game-page .ui-panel :is(button,.ui-button) { min-height: 44px; } }

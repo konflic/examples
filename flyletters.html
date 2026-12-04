@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Letter Hunt Game</title>
+    <title>Fly Letters</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -188,11 +188,12 @@
         .alphabet-selector input {
             margin-right: 5px;
         }
+        .flyletters-page .game-area { background: var(--stage); border: 1px solid var(--border); }
+        .flyletters-page .game-container { height: min(68vh, 710px); }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <h1>Letter Hunt Game 🔤</h1>
+<body class="game-page flyletters-page">
+    <h1>Fly Letters</h1>
 
     <div class="alphabet-selector">
         <label>
@@ -204,7 +205,7 @@
     </div>
 
     <div class="controls">
-        <button id="start-btn">Start Game</button>
+        <button id="start-btn" class="ui-primary">Start Game</button>
         <button id="reset-btn">Reset</button>
     </div>
 
@@ -663,10 +664,7 @@
                 });
                 shapes = [];
 
-                // Show celebration
-                setTimeout(() => {
-                    alert('🎉 Congratulations! You found all the letters!');
-                }, 500);
+                celebrateWin('You found all the letters!');
             }
 
             // Create particle explosion effect

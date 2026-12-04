@@ -7,18 +7,6 @@
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
-        html, body { height: 100%; overflow: hidden; }
-        body {
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            height: 100dvh;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-        h1 { margin: 8px 0 4px; font-size: 1.4rem; flex-shrink: 0; }
-        .stats { gap: 6px; }
-        .stat { padding: 3px 9px; font-size: 12px; }
         .cards-area {
             flex: 1;
             min-height: 0;
@@ -67,31 +55,6 @@
         .role-btns button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
         .role-btns button.active.liar { background: var(--danger); border-color: var(--danger); }
         .message { margin-top: 4px; }
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.8);
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-        }
-        .modal.show { display: flex; }
-        .modal-content {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            padding: 28px;
-            text-align: center;
-            animation: popIn 0.3s ease;
-            max-width: 92vw;
-            max-height: 90vh;
-            overflow-y: auto;
-        }
-        .modal-content h2 { color: var(--accent2); margin: 0 0 10px; }
-        .modal-content p { color: var(--text); font-size: 15px; margin: 6px 0; }
-        .modal-content .controls { margin-top: 14px; }
         #live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
         @media (max-width: 600px) {
             h1 { font-size: 1.1rem; margin: 6px 0 2px; }
@@ -102,8 +65,7 @@
         }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+<body class="puzzle-page">
     <h1>Truth-Tellers</h1>
     <div class="controls">
         <div class="field">
@@ -116,17 +78,17 @@
         </div>
         <div class="btns">
             <button id="new-btn">New Puzzle</button>
-            <button id="check-btn">Check</button>
+            <button id="check-btn" class="ui-primary">Check</button>
             <button id="hint-btn">Hint</button>
             <button id="reset-btn">Reset</button>
             <button id="rules-btn">?</button>
         </div>
     </div>
     <div class="stats">
-        <div class="stat">⏱ <span id="timer">0:00</span></div>
-        <div class="stat">Checks: <span id="checks">0</span></div>
-        <div class="stat">Hints: <span id="hint-count">0</span></div>
-        <div class="stat">Seed: <span id="seed-display">–</span></div>
+        <div class="stat"><span class="stat-label">Time</span><span class="stat-value" id="timer">0:00</span></div>
+        <div class="stat"><span class="stat-label">Checks</span><span class="stat-value" id="checks">0</span></div>
+        <div class="stat"><span class="stat-label">Hints</span><span class="stat-value" id="hint-count">0</span></div>
+        <div class="stat"><span class="stat-label">Seed</span><span class="stat-value" id="seed-display">–</span></div>
     </div>
     <div class="cards-area" id="cards-area"></div>
     <div class="controls" style="margin-top:2px">
@@ -153,7 +115,6 @@
         const beep = uiAudio.beep;
         const successSound = uiAudio.success;
         const errorSound = uiAudio.error;
-        const winSound = uiAudio.win;
 
         
 
@@ -548,7 +509,8 @@
                 clearInterval(timerId);
                 elapsed = Math.round((performance.now() - startTime) / 1000);
                 saveBest();
-                winSound();
+                celebrateWin();
+                uiAudio.win();
                 const roles = {};
                 characters.forEach(c => { roles[c.id] = playerRoles[c.id] === 'truth'; });
                 const summary = characters.map(c =>

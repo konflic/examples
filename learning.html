@@ -31,10 +31,14 @@
             .word-game #choices button { min-height: 44px; }
         }
         [hidden] { display: none !important; }
+        .learning-page main { width: min(100%, 42rem); }
+        .learning-page .settings { padding: 10px 0; }
+        .learning-page .round { font-variant-numeric: tabular-nums; }
+        .learning-page #clue { background: var(--stage); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+        .learning-page #clue:empty { display: none; }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+<body class="game-page learning-page">
     <main>
         <h1 id="title"></h1>
         <div class="settings">
@@ -44,14 +48,14 @@
             <select id="language" hidden><option value="en">English</option><option value="ru">Русский</option></select></label>
         </div>
         <div class="round"><span id="round"></span><span id="score"></span></div>
-        <section class="play">
+        <section class="play ui-panel">
             <h2 id="prompt"></h2>
             <div id="clue"></div>
             <div id="choices"></div>
             <p id="feedback" role="status"></p>
             <div class="actions">
-                <button id="ready" hidden>Hide the frame</button>
-                <button id="next" hidden>Next round</button>
+                <button id="ready" hidden class="ui-primary">Hide the frame</button>
+                <button id="next" hidden class="ui-primary">Next round</button>
             </div>
         </section>
     </main>
@@ -93,7 +97,10 @@
                 byId('score').textContent = 'First try: ' + points;
                 feedback.textContent = 'Correct!';
                 next.textContent = round === rounds ? 'Play again' : 'Next round';
-                if (round === rounds) feedback.textContent = 'Finished! ' + points + ' of ' + rounds + ' on your first try.';
+                if (round === rounds) {
+                    feedback.textContent = 'Finished! ' + points + ' of ' + rounds + ' on your first try.';
+                    celebrateWin();
+                }
                 next.hidden = false;
                 next.focus();
             };

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Memory Card Game</title>
+    <title>Memory Game</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -18,13 +18,10 @@
         h1 { margin-bottom: 10px; }
 
         .setup-container {
-            background-color: #1e1e1e;
             padding: 20px;
-            border-radius: 10px;
             margin-bottom: 20px;
             width: 300px;
             text-align: center;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
         }
 
         .game-container {
@@ -101,21 +98,6 @@
             display: block;
         }
 
-        button {
-            background-color: #bb86fc;
-            color: #121212;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            margin: 5px;
-            transition: background-color 0.3s;
-        }
-
-        button:hover {
-            background-color: #9a67ea;
-        }
 
         select, input {
             background-color: #2d2d2d;
@@ -138,15 +120,20 @@
             flex-direction: column;
             align-items: center;
         }
+        .memory-page .setup-container { width: min(96%, 410px); padding: 26px; }
+        .memory-page .size-inputs input { text-align: center; width: 5rem; }
+        .memory-page .stats { background: var(--panel); border: 1px solid var(--border); }
+        .memory-page .card:not(.flipped,.peeking,.matched) {
+            background: repeating-linear-gradient(45deg, #7056a0 0 8px, #7960aa 8px 10px);
+            border: 2px solid #aa90db;
+        }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <h1>Memory Card Game</h1>
+<body class="game-page memory-page">
+    <h1>Memory Game</h1>
 
-    <div class="setup-container" id="setup">
-        <h2>Game Setup</h2>
-        <p>Select the size of the game board:</p>
+    <div class="ui-panel setup-container" id="setup">
+        <h2>Set up a board</h2>
 
         <div class="size-inputs">
             <div class="size-input">
@@ -168,8 +155,8 @@
             </select>
         </div>
 
-        <p>Note: The product of rows and columns must be even.</p>
-        <button id="start-game">Start Game</button>
+        <p>Choose an even number of cards so every card has a pair.</p>
+        <button id="start-game" class="ui-primary">Start Game</button>
     </div>
 
     <div class="game-container" id="game">
@@ -412,9 +399,7 @@
 
                         // Check for game completion
                         if (matchedPairs === totalPairs) {
-                            pending = setTimeout(() => {
-                                alert(`Congratulations! You completed the game in ${turns} turns.`);
-                            }, 500);
+                            celebrateWin(`All pairs found in ${turns} turns!`);
                         }
                     } else {
                         // No match

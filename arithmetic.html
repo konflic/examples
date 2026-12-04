@@ -8,16 +8,6 @@
     <script src="ui.js"></script>
     <style>
         :root { --gap: 5px; }
-        html, body { height: 100%; overflow: hidden; }
-        body {
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            height: 100dvh;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-        h1 { margin: 15px 0 5px; font-size: 1.6rem; flex-shrink: 0; }
         body > .controls {
             width: min(92vw, 1200px);
             margin: 5px auto 8px;
@@ -179,8 +169,7 @@
 }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+<body class="puzzle-page">
     <h1>Arithmetic Trainer</h1>
         <div class="controls">
         <div class="field">
@@ -199,7 +188,7 @@
             </select>
         </div>
         <div class="btns">
-            <button id="start-btn">Start</button>
+            <button id="start-btn" class="ui-primary">Start</button>
         </div>
     </div>
 
@@ -410,6 +399,7 @@
                 btn.classList.remove('wrong');
                 btn.classList.add('correct');
                 successSound();
+                celebrateWin();
                 const dt = (performance.now() - startTime) / 1000;
                 solved += 1;
                 totalTime += dt;

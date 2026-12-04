@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Counting Game for Kids</title>
+    <title>Counting Game</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -38,16 +38,10 @@
         h1 { margin-bottom: 10px; }
 
         .setup-container {
-            background: linear-gradient(145deg, #2d2d2d 0%, #252525 100%);
             padding: 30px;
-            border-radius: 15px;
             margin-bottom: 20px;
             width: min(94vw, 480px);
             text-align: center;
-            box-shadow:
-                0 8px 32px rgba(0, 0, 0, 0.3),
-                inset 0 1px 0 rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.1);
             z-index: 1;
         }
 
@@ -157,7 +151,7 @@
         }
 
         .option-btn {
-            background-color: #bb86fc;
+            background-color: var(--accent);
             color: #ffffff;
             border: none;
             padding: 20px;
@@ -207,22 +201,6 @@
             75% { transform: translateX(10px); }
         }
 
-        button {
-            background-color: #bb86fc;
-            color: #121212;
-            border: none;
-            padding: 12px 25px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            margin: 5px;
-            transition: background-color 0.3s;
-            font-size: 1em;
-        }
-
-        button:hover {
-            background-color: #9a67ea;
-        }
 
         input, select {
             background-color: #2d2d2d;
@@ -242,31 +220,6 @@
             font-weight: bold;
         }
 
-        .firework {
-            position: fixed;
-            pointer-events: none;
-            z-index: 1000;
-        }
-
-        .firework-particle {
-            position: absolute;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            animation: explode 1s ease-out forwards;
-        }
-
-        @keyframes explode {
-            0% {
-                transform: translate(0, 0);
-                opacity: 1;
-            }
-            100% {
-                transform: translate(var(--tx), var(--ty));
-                opacity: 0;
-            }
-        }
-
         @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
             .game-main { flex-direction: column-reverse; gap: 12px; }
             .game-right-panel, .game-left-panel { width: 100%; max-width: none; min-width: 0; }
@@ -276,23 +229,24 @@
         }
         .emoji-area { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); align-content: center; justify-items: center; }
         .emoji { position: static; font-size: min(5rem, calc(60vw / var(--columns))); line-height: 1.2; }
-        </style>
+        .counting-page .setup-container { width: min(94vw, 430px); }
+        .counting-page :is(.stats,.emoji-area,.game-left-panel) { background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }
+        .counting-page .option-btn:not(.wrong,.correct) { color: var(--text); background: var(--btn-bg); }
+    </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <h1>🎯 Counting Game for Kids</h1>
+<body class="game-page counting-page">
+    <h1>Counting Game</h1>
 
-    <div class="setup-container" id="setup">
-        <h2>Game Setup</h2>
-        <p>Choose the maximum number to count:</p>
+    <div class="ui-panel setup-container" id="setup">
+        <h2>Set up a round</h2>
 
         <label for="max-count">Maximum Count:</label>
         <input type="number" id="max-count" min="5" max="100" value="10">
 
-        <p style="margin-top: 20px; font-size: 0.9em; color: #aaa;">
-            The game will show random emojis and you need to count them!
+        <p style="margin-top: 20px; font-size: 0.9em; color: var(--muted);">
+            Count the objects, then choose the matching number.
         </p>
-        <button id="start-game">Start Game</button>
+        <button id="start-game" class="ui-primary">Start Game</button>
     </div>
 
     <div class="game-container" id="game">
@@ -303,7 +257,7 @@
 
         <div class="game-main">
             <div class="game-left-panel">
-                <h3 style="color: #bb86fc; margin: 0; text-align: center;">Choose the correct count:</h3>
+                <h3 style="color: var(--accent); margin: 0; text-align: center;">Choose the correct count:</h3>
                 <div class="options-container" id="options"></div>
                 <div id="message" style="min-height: 26px; font-weight: bold; font-size: 1.2em; text-align: center;"></div>
                 <button id="next-round" style="display: none;">Next Round</button>
@@ -424,8 +378,7 @@
                     messageElement.textContent = '🎉 Correct! Well done!';
                     messageElement.style.color = '#03dac6';
 
-                    // Create fireworks
-                    createFireworks();
+                    celebrateWin();
 
                     // Disable all buttons
                     allButtons.forEach(btn => btn.disabled = true);
@@ -450,48 +403,6 @@
                 round++;
                 roundElement.textContent = round;
                 initializeRound();
-            }
-
-            function createFireworks() {
-                const colors = ['#bb86fc', '#03dac6', '#cf6679', '#ffd700', '#ff69b4', '#00ff00'];
-
-                for (let i = 0; i < 3; i++) {
-                    setTimeout(() => {
-                        const x = Math.random() * window.innerWidth;
-                        const y = Math.random() * (window.innerHeight / 2);
-                        createFirework(x, y, colors[Math.floor(Math.random() * colors.length)]);
-                    }, i * 200);
-                }
-            }
-
-            function createFirework(x, y, color) {
-                const firework = document.createElement('div');
-                firework.className = 'firework';
-                firework.style.left = x + 'px';
-                firework.style.top = y + 'px';
-                document.body.appendChild(firework);
-
-                // Create particles
-                for (let i = 0; i < 30; i++) {
-                    const particle = document.createElement('div');
-                    particle.className = 'firework-particle';
-                    particle.style.backgroundColor = color;
-
-                    const angle = (Math.PI * 2 * i) / 30;
-                    const velocity = 50 + Math.random() * 100;
-                    const tx = Math.cos(angle) * velocity;
-                    const ty = Math.sin(angle) * velocity;
-
-                    particle.style.setProperty('--tx', tx + 'px');
-                    particle.style.setProperty('--ty', ty + 'px');
-
-                    firework.appendChild(particle);
-                }
-
-                // Remove firework after animation
-                setTimeout(() => {
-                    document.body.removeChild(firework);
-                }, 1000);
             }
 
             function shuffleArray(array) {

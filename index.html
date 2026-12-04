@@ -1,173 +1,138 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Game Hub</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
-        :root {
-            --primary: #6c5ce7;
-            --secondary: #a29bfe;
-            --dark: #1a1a2e;
-            --darker: #16213e;
-            --card-bg: rgba(255, 255, 255, 0.05);
-            --card-hover: rgba(255, 255, 255, 0.1);
+        body { padding: 82px 22px 48px; }
+        main { max-width: 1180px; margin: auto; }
+        h1 { margin: 0; color: var(--text); font-size: clamp(2.2rem, 5vw, 3.8rem); line-height: 1.05; letter-spacing: -.065em; font-weight: 820; }
+        .library-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+        #catalog-filter { cursor: pointer; font-size: .9rem; color: var(--muted); }
+        .game-card { color: var(--text); text-decoration: none; }
+        .feature {
+            display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 20px; overflow: hidden;
+            padding: 16px clamp(22px, 5vw, 66px); min-height: 228px; position: relative; isolation: isolate;
+            background: #d3caf9; color: #24213b; border-radius: 22px;
         }
-
-        [data-theme="light"] {
-            --dark: #f5f2ff;
-            --darker: #e7eefb;
-            --secondary: #5b47bb;
-            --card-bg: rgba(255, 255, 255, 0.8);
-            --card-hover: #fff;
+        .feature::before {
+            content: ''; position: absolute; inset: 0; z-index: -1;
+            background: radial-gradient(at 86% 30%, #b1e0e1, transparent 41%),
+                        repeating-linear-gradient(130deg, transparent 0 32px, #ffffff35 33px, transparent 34px);
         }
-
-        * { margin: 0; padding: 0; }
-
-        body {
-            background: linear-gradient(135deg, var(--dark), var(--darker));
-            color: var(--text);
-            min-height: 100vh;
-            padding: 2rem;
+        .feature h2 { font-size: clamp(30px, 5vw, 58px); margin: 0 0 6px; letter-spacing: -.065em; line-height: 1.03; }
+        .feature p { max-width: 30ch; margin: 10px 0 18px; line-height: 1.45; color: #3e3854; }
+        .feature .play-link { display: inline-flex; gap: 16px; background: #302944; color: white; border-radius: 11px; padding: 10px 16px; font-size: .93rem; font-weight: 700; }
+        .feature img { justify-self: center; width: min(100%, 400px); height: 224px; object-fit: contain; filter: drop-shadow(0 13px 10px #3b365634); }
+        .shelves { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 28px 30px; margin-top: 30px; }
+        .shelf h2 { margin: 0 0 12px; font-size: 1.45rem; line-height: 1.2; letter-spacing: -.035em; }
+        .shelf-list { display: grid; gap: 7px; }
+        .shelf .game-card { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 16px; padding: 8px 14px 8px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
+        .shelf .game-card:is(:hover,:focus-visible) { background: var(--surface); border-color: var(--accent); }
+        .card-copy { min-width: 0; }
+        .card-copy strong, .card-copy small { display: block; }
+        .card-copy strong { font-size: 1.04rem; letter-spacing: -.025em; }
+        .card-copy small { margin-top: 2px; font-size: .84rem; color: var(--muted); line-height: 1.35; }
+        .card-copy .device { color: var(--accent); font-size: .74rem; }
+        .arrow { color: var(--muted); font-size: 1.15rem; }
+        .mini { display: flex; align-items: center; justify-content: center; height: 60px; overflow: hidden; border-radius: 9px; background: var(--cover); color: var(--ink); }
+        .mini i { display: grid; place-items: center; width: 23px; height: 30px; background: var(--tile); box-shadow: 0 3px 0 var(--ink); border: 1px solid var(--ink); border-radius: 4px; font: 800 17px/1 system-ui,sans-serif; }
+        .mini i:first-child { transform: translate(3px,4px) rotate(-12deg); }
+        .mini i:last-child { transform: translate(-3px,-4px) rotate(10deg); }
+        .mini i:nth-child(2) { z-index: 1; }
+        .words { --cover:#c8b9ef; --tile:#efe9ff; --ink:#534578; }
+        .numbers { --cover:#f4c38f; --tile:#fff0d4; --ink:#855630; }
+        .logic { --cover:#9ed2bf; --tile:#e5f6df; --ink:#416e64; }
+        .studio { --cover:#eeb7be; --tile:#ffe4dd; --ink:#864d5b; }
+        @media (max-width: 720px) {
+            body { padding: 72px 14px 34px; }
+            .collection-bar { height: 52px; }
+            .library-heading { align-items: center; margin-bottom: 15px; }
+            .shelves { grid-template-columns: 1fr; gap: 24px; margin-top: 24px; }
+            .feature { min-height: 170px; padding: 20px 15px; gap: 4px; grid-template-columns: 1.1fr 1fr; }
+            .feature img { height: auto; max-height: 180px; }
+            .feature p { margin: 6px 0 12px; font-size: .88rem; }
         }
-
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            text-align: center;
-        }
-
-        h1 {
-            font-size: 2.5rem;
-            margin-bottom: 2rem;
-            background: linear-gradient(90deg, var(--primary), var(--accent));
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-        }
-
-        .games-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1.5rem;
-            margin-top: 2rem;
-        }
-
-        .game-card {
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 1.5rem;
-            transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-        }
-
-        .game-card:is(:hover, :focus-visible) {
-            transform: translateY(-5px);
-            background: var(--card-hover);
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
-        }
-
-        a.game-card {
-            text-decoration: none;
-            color: var(--text);
-            font-weight: 500;
-            font-size: 1.2rem;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .game-card i {
-            font-size: 2rem;
-            margin-bottom: 0.5rem;
-            color: var(--secondary);
-        }
-
-        .game-card small { font-size: 0.85rem; color: var(--muted); }
-        #catalog-filter { cursor: pointer; }
-
-        footer {
-            margin-top: 3rem;
-            text-align: center;
-            color: var(--muted);
-            font-size: 0.9rem;
-        }
-
-        @media (max-width: 600px) {
-            .games-grid {
-                grid-template-columns: 1fr;
-            }
-        }
+        @media (min-width: 721px) and (max-width: 900px), (min-width: 721px) and (max-height: 520px) { .collection-bar { height: 52px; } }
     </style>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
-
 <body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <div class="container">
-        <h1>Game Hub</h1>
-
-        <label id="catalog-filter" hidden><input type="checkbox" id="show-all"> Show all games</label>
-        <div class="games-grid" id="games-grid"></div>
-
-        <footer>
-            © Game Hub | All games are property of their respective owners
-        </footer>
-    </div>
-
+    <main>
+        <div class="library-heading">
+            <h1>Game library</h1>
+            <label id="catalog-filter" hidden><input type="checkbox" id="show-all"> Show all games</label>
+        </div>
+        <div id="games-grid">
+            <a class="game-card feature" href="sokoban.html">
+                <div><h2>Sokoban 3D</h2><p>Guide a warehouse robot through 48 crate-pushing puzzles.</p><span class="play-link">Play Sokoban <span aria-hidden="true">→</span></span></div>
+                <img src="pictures/sokoban.webp" width="480" height="320" alt="">
+            </a>
+            <div class="shelves"></div>
+        </div>
+    </main>
     <script>
-    (function(){
-        var GAMES = [
-            { href: "learning.html?game=words", icon: "fas fa-book-open", name: "Word Match" },
-            { href: "learning.html?game=frames", icon: "fas fa-th", name: "Flash Count" },
-            { href: "learning.html?game=patterns", icon: "fas fa-shapes", name: "Pattern Detective" },
-            { href: "memory.html", icon: "fas fa-brain", name: "Memory Game" },
-            { href: "picture.html", icon: "fas fa-image", name: "Picture Puzzle" },
-            { href: "flyletters.html", icon: "fas fa-font", name: "Fly Letters", input: "Larger screen recommended" },
-            { href: "numorder.html", icon: "fas fa-sort-numeric-up", name: "Number Order", input: "Larger screen recommended" },
-            { href: "bricks.html", icon: "fa-solid fa-cube", name: "Bricks", input: "Mouse recommended" },
-            { href: "water.html", icon: "fa-solid fa-water", name: "Water", input: "Mouse recommended" },
-            { href: "counting.html", icon: "fas fa-calculator", name: "Counting Game" },
-            { href: "arithmetic.html", icon: "fas fa-plus", name: "Arithmetic Trainer" },
-            { href: "mastermind.html", icon: "fas fa-key", name: "Mastermind" },
-            { href: "nonograms.html", icon: "fas fa-th", name: "Nonograms" },
-            { href: "pixelart.html", icon: "fas fa-palette", name: "Pixel Art", input: "Larger screen recommended" },
-            { href: "life.html", icon: "fas fa-seedling", name: "Life Simulator", input: "Larger screen recommended" },
-            { href: "avoid-collision.html", icon: "fas fa-rocket", name: "Space Shooter", input: "Keyboard required" },
-            { href: "findletter.html", icon: "fas fa-search", name: "Find Letter" },
-            { href: "visibility-towers.html", icon: "fas fa-building", name: "Visibility Towers" },
-            { href: "truth-tellers.html", icon: "fas fa-comments", name: "Truth-Tellers" },
-            { href: "cryptograms.html", icon: "fas fa-lock", name: "Cryptograms" },
-            { href: "tile-toggle.html", icon: "fas fa-th-large", name: "Tile Toggle" },
-            { href: "labyrinth.html", icon: "fa-solid fa-dungeon", name: "Labyrinth", input: "Keyboard required" }
-        ];
-
-        var mobileQuery = window.matchMedia("(pointer: coarse)");
-        var grid = document.getElementById("games-grid");
-
-        var showAll = document.getElementById("show-all");
-        function renderGames() {
-            var isMobile = mobileQuery.matches;
-            document.getElementById('catalog-filter').hidden = !isMobile;
-            var visible = GAMES.filter(function(g) { return !isMobile || showAll.checked || !g.input; });
-            if (isMobile) visible.sort((a, b) => Number(Boolean(a.input)) - Number(Boolean(b.input)));
-            grid.innerHTML = visible.map(function(g) {
-                return '<a class="game-card" href="' + g.href + '"><i class="' + g.icon + '" aria-hidden="true"></i><span>' + g.name + '</span>' + (g.input ? '<small>' + g.input + '</small>' : '') + '</a>';
-            }).join("");
+    const shelves = [
+        ['words', 'Letters & reading', [
+            ['learning.html?game=words', 'Word Match', 'Match a picture to its word.', 'CAT'],
+            ['findletter.html', 'Find Letter', 'Find the target letter in the grid.', 'ABC'],
+            ['flyletters.html', 'Fly Letters', 'Catch the letters as they fly past.', 'XYZ', 'Larger screen recommended'],
+            ['cryptograms.html', 'Cryptograms', 'Decode a secret message.', 'A?Z']
+        ]],
+        ['numbers', 'Numbers & counting', [
+            ['learning.html?game=frames', 'Flash Count', 'Remember the dots in a ten-frame.', '●●○'],
+            ['counting.html', 'Counting Game', 'Count the objects on the board.', '123'],
+            ['arithmetic.html', 'Arithmetic Trainer', 'Choose the answer to each equation.', '2+3'],
+            ['numorder.html', 'Number Order', 'Catch numbers in ascending order.', '357', 'Larger screen recommended']
+        ]],
+        ['logic', 'Memory & logic', [
+            ['memory.html', 'Memory Game', 'Turn over cards to find every pair.', '◆?◆'],
+            ['learning.html?game=patterns', 'Pattern Detective', 'Find the missing shape in a pattern.', '●▲●'],
+            ['picture.html', 'Picture Puzzle', 'Reveal tiles and guess the picture.', '▦▨▧'],
+            ['mastermind.html', 'Mastermind', 'Use each clue to crack the color code.', '●◇●'],
+            ['nonograms.html', 'Nonograms', 'Use number clues to uncover a picture.', '▦3▩'],
+            ['visibility-towers.html', 'Visibility Towers', 'Place towers to match the skyline clues.', '▂▆▄'],
+            ['truth-tellers.html', 'Truth-Tellers', 'Work out who is telling the truth.', '?✓?'],
+            ['tile-toggle.html', 'Tile Toggle', 'Flip neighboring tiles to solve the board.', '□▣□'],
+            ['labyrinth.html', 'Labyrinth', 'Collect the key and find your way out.', '┏╋┛', 'Keyboard required']
+        ]],
+        ['studio', 'Arcade & workshop', [
+            ['bricks.html', 'Bricks', 'Stack shapes into a stable tower.', '▦◆▤', 'Mouse recommended'],
+            ['water.html', 'Water', 'Route water to every plant.', '≈↘♧', 'Mouse recommended'],
+            ['pixelart.html', 'Pixel Art', 'Paint a picture one square at a time.', '▧▨▩', 'Larger screen recommended'],
+            ['life.html', 'Life Simulator', 'Build a pond where species can survive.', '♧≈♧', 'Larger screen recommended'],
+            ['avoid-collision.html', 'Space Shooter', 'Pilot a ship and earn upgrades.', '✦▲✧', 'Keyboard required']
+        ]]
+    ];
+    const mobile = matchMedia('(pointer: coarse)'), showAll = document.getElementById('show-all');
+    function card([url,name,description,symbols,device]) {
+        const a = document.createElement('a');
+        a.className = 'game-card'; a.href = url;
+        a.innerHTML = '<span class="mini" aria-hidden="true"></span><span class="card-copy"><strong></strong><small></small></span><span class="arrow" aria-hidden="true">→</span>';
+        for (const symbol of symbols) {
+            const tile=document.createElement('i'); tile.textContent=symbol; a.firstElementChild.append(tile);
         }
-
-        showAll.addEventListener("change", renderGames);
-        renderGames();
-        mobileQuery.addEventListener("change", renderGames);
-    })();
+        a.querySelector('strong').textContent=name; a.querySelector('small').textContent=description;
+        if (device) {
+            const note=document.createElement('small'); note.className='device'; note.textContent=device; a.querySelector('.card-copy').append(note);
+        }
+        return a;
+    }
+    function render() {
+        document.getElementById('catalog-filter').hidden=!mobile.matches;
+        const sections=[];
+        for (const [family,title,games] of shelves) {
+            const visible = games.filter(g => !mobile.matches || showAll.checked || !g[4]);
+            if (!visible.length) continue;
+            const section=document.createElement('section'), heading=document.createElement('h2'), list=document.createElement('div');
+            section.className='shelf '+family; heading.textContent=title; list.className='shelf-list';
+            list.append(...visible.map(card)); section.append(heading,list); sections.push(section);
+        }
+        document.querySelector('.shelves').replaceChildren(...sections);
+    }
+    showAll.addEventListener('change', render); mobile.addEventListener('change', render); render();
     </script>
 </body>
-
 </html>

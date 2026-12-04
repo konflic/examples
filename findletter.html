@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Find Letter Game</title>
+    <title>Find Letter</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -32,9 +32,6 @@
         }
 
         .setup-container {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 6px;
             padding: 30px;
             display: inline-block;
             margin: 20px auto;
@@ -47,7 +44,7 @@
         }
 
         .setup-container p {
-            color: rgba(255, 255, 255, 0.7);
+            color: var(--muted);
             margin-bottom: 20px;
         }
 
@@ -160,7 +157,7 @@
 
         .stat-label {
             font-size: 14px;
-            color: rgba(255, 255, 255, 0.7);
+            color: var(--muted);
         }
 
         .stat-value {
@@ -240,31 +237,6 @@
             }
         }
 
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.8);
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-        }
-
-        .modal.show {
-            display: flex;
-        }
-
-        .modal-content {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            padding: 40px;
-            text-align: center;
-            animation: popIn 0.4s ease;
-        }
 
         .modal h2 {
             color: var(--accent2);
@@ -355,14 +327,17 @@
             .game-container { flex-direction: row; align-items: center; justify-content: center; }
             .game-left-panel { width: 32%; }
         }
+        .findletter-page.game-active { padding-top: var(--bar-height); }
+        .findletter-page .game-container { min-height: calc(100dvh - var(--bar-height)); }
+        .findletter-page .alphabet-option, .findletter-page .letter-cell { background: var(--btn-bg-alt); }
+        .findletter-page .alphabet-option.selected { background: var(--surface); }
     </style>
 </head>
 
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <h1>Find the Letter!</h1>
+<body class="game-page findletter-page">
+    <h1>Find Letter</h1>
 
-    <div class="setup-container" id="setupPanel">
+    <div class="ui-panel setup-container" id="setupPanel">
         <h2>How to Play</h2>
         <p>
             Find all instances of the target letter<br>
@@ -382,7 +357,7 @@
             </label>
         </div>
 
-        <button class="start-btn" id="startBtn">Start Game</button>
+        <button class="ui-primary start-btn" id="startBtn">Start Game</button>
     </div>
 
     <div class="game-container" id="gameContainer">
@@ -475,7 +450,7 @@
             const compact = window.innerWidth <= 900;
             const side = Math.max(30, Math.min(80, Math.floor(Math.min(
                 (window.innerWidth - (compact ? 45 : 360)) / gridSize - 6,
-                (window.innerHeight - (compact ? 210 : 70)) / gridSize - 6
+                (window.innerHeight - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-height')) - (compact ? 210 : 70)) / gridSize - 6
             ))));
             gameBoard.style.setProperty('--cell-size', side + 'px');
             gameBoard.style.gridTemplateColumns = 'repeat(' + gridSize + ', var(--cell-size))';
@@ -574,6 +549,10 @@
             const finalTime = ((Date.now() - startTime) / 1000).toFixed(1);
             finalTimeEl.textContent = finalTime;
 
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                gameModal.classList.add('show');
+                return;
+            }
             // Trigger falling animation
             const cells = document.querySelectorAll('.letter-cell');
             cells.forEach((cell, index) => {
@@ -585,6 +564,7 @@
             // Show modal after animation
             setTimeout(() => {
                 gameModal.classList.add('show');
+                celebrateWin();
             }, cells.length * 15 + 800);
         }
 

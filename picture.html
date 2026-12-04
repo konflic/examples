@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Funny Image Reveal</title>
+    <title>Picture Puzzle</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -22,15 +22,11 @@
         h1 { margin-bottom: 20px; text-align: center; }
 
         .upload-container {
-            background-color: #1e1e1e;
             padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
             margin-bottom: 30px;
             text-align: center;
             width: 90%;
             max-width: 500px;
-            border: 1px solid #333;
         }
 
         .game-container {
@@ -75,7 +71,7 @@
         }
 
         .block {
-            background-color: #3700b3;
+            background-color: #755cab;
             cursor: pointer;
             position: relative;
             overflow: hidden;
@@ -85,7 +81,7 @@
         }
 
         .block:hover {
-            background-color: #6200ee;
+            background-color: #8d75c1;
             transform: scale(0.98);
         }
 
@@ -190,54 +186,23 @@
         }
 
         .stats {
-            background-color: #1e1e1e;
+            background-color: var(--panel);
             padding: 15px 25px;
             border-radius: 10px;
             box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
             width: 95%;
             max-width: min(1400px, 95vw);
             text-align: center;
-            border: 1px solid #333;
+            border: 1px solid var(--border);
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
 
-        button {
-            background-color: #bb86fc;
-            color: #121212;
-            border: none;
-            padding: 12px 25px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 16px;
-            font-weight: bold;
-            transition: all 0.3s;
-        }
-
-        button:hover {
-            background-color: #9a67ea;
-            transform: translateY(-2px);
-        }
-
-        #file-upload {
-            display: none;
-        }
-
-        .upload-label {
-            display: inline-block;
-            background-color: #3700b3;
-            color: white;
-            padding: 12px 20px;
-            border-radius: 8px;
-            cursor: pointer;
-            margin-bottom: 15px;
-            transition: all 0.3s;
-        }
-
-        .upload-label:hover {
-            background-color: #6200ee;
-        }
+        .upload-label { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+        .upload-label input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+        .upload-label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+        .picture-sources { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
         #mystery-panel { text-align: center; margin-bottom: 12px; }
         #guess-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
         .block { padding: 0; border-radius: 0; min-width: 0; min-height: 0; }
@@ -247,28 +212,25 @@
     </style>
 </head>
 
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <h1>Funny Image Reveal</h1>
+<body class="game-page picture-page">
+    <h1>Picture Puzzle</h1>
 
-    <div class="upload-container">
+    <div class="upload-container ui-panel">
         <h2>Choose a picture</h2>
-        <button id="mystery-start">Play a mystery picture</button>
+        <button id="mystery-start" class="ui-primary">Play a mystery picture</button>
         <p>Reveal tiles and guess early to earn up to three stars.</p>
-        <button id="fetch-spacex" style="margin-bottom: 15px;">Get Random SpaceX Image</button>
-        <p style="margin: 10px 0;">OR</p>
-        <label for="file-upload" class="upload-label">
-            Upload Your Own Image
-        </label>
-        <input type="file" id="file-upload" accept="image/*">
-        <div id="loading" style="display: none; margin-top: 15px; color: #bb86fc;">Loading SpaceX image...</div>
+        <div class="picture-sources">
+            <button id="fetch-spacex">Random SpaceX photo</button>
+            <label class="upload-label ui-button">Upload a photo<input type="file" id="file-upload" accept="image/*"></label>
+        </div>
+        <div id="loading" style="display: none; margin-top: 15px; color: var(--accent);">Loading SpaceX image...</div>
 
-        <div style="margin-top: 20px; border-top: 1px solid #333; padding-top: 15px;">
-            <h3 style="margin-bottom: 10px; color: #bb86fc;">Grid Settings</h3>
+        <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
+            <h3 style="margin-bottom: 10px; color: var(--accent);">Grid Settings</h3>
             <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
                 <div>
                     <label for="grid-size" style="display: block; margin-bottom: 5px; font-size: 14px;">Grid Size:</label>
-                    <select id="grid-size" style="background-color: #2d2d2d; color: #e0e0e0; border: 1px solid #444; padding: 5px; border-radius: 4px;">
+                    <select id="grid-size">
                         <option value="5x5">5x5 (Easy)</option>
                         <option value="6x6" selected>6x6 (Medium)</option>
                         <option value="7x7">7x7 (Moderate)</option>
@@ -280,11 +242,11 @@
                     <div style="display: flex; gap: 10px;">
                         <div>
                             <label for="custom-cols" style="display: block; margin-bottom: 5px; font-size: 14px;">Columns:</label>
-                            <input type="number" id="custom-cols" min="3" max="30" value="6" style="width: 60px; background-color: #2d2d2d; color: #e0e0e0; border: 1px solid #444; padding: 5px; border-radius: 4px;">
+                            <input type="number" id="custom-cols" min="3" max="30" value="6" style="width: 60px; ">
                         </div>
                         <div>
                             <label for="custom-rows" style="display: block; margin-bottom: 5px; font-size: 14px;">Rows:</label>
-                            <input type="number" id="custom-rows" min="3" max="30" value="6" style="width: 60px; background-color: #2d2d2d; color: #e0e0e0; border: 1px solid #444; padding: 5px; border-radius: 4px;">
+                            <input type="number" id="custom-rows" min="3" max="30" value="6" style="width: 60px; ">
                         </div>
                     </div>
                 </div>
@@ -306,7 +268,7 @@
     <div class="stats">
         <div>Blocks left: <span id="blocks-left">36</span></div>
         <a id="download-link" href="#" download="spacex-image.jpg"
-            style="display: none; color: #bb86fc; text-decoration: none; font-size: 14px;">📥 Download Image</a>
+            style="display: none; color: var(--accent); text-decoration: none; font-size: 14px;">📥 Download Image</a>
         <button id="new-game">New Game</button>
     </div>
 
@@ -365,6 +327,7 @@
                 blockOverlay.replaceChildren();
                 blocksLeftSpan.textContent = '0';
                 targetImage.alt = answer;
+                if (guessed) celebrateWin();
             }
             document.getElementById('mystery-start').addEventListener('click', () => {
                 const pool = pictures.filter(name => name !== answer);
@@ -439,6 +402,7 @@
             }
 
             function createExplosion(x, y) {
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
                 const animationType = Math.floor(Math.random() * 5);
 
                 switch (animationType) {
@@ -599,9 +563,7 @@
                                 mysteryStatus.textContent = 'Stars available: ' + stars();
                                 if (remainingBlocks === 0) finishMystery(false);
                             } else if (remainingBlocks === 0) {
-                                setTimeout(() => {
-                                    alert('Congratulations! You revealed the image!');
-                                }, 500);
+                                celebrateWin('Picture revealed!');
                             }
                         }
                     });

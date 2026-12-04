@@ -3,22 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nonograms — Picross Puzzle</title>
+    <title>Nonograms</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
-        html, body { height: 100%; overflow: hidden; }
-        body {
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            height: 100dvh;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }
-        h1 { margin: 8px 0 4px; font-size: 1.4rem; flex-shrink: 0; }
-        .stats { gap: 6px; }
-        .stat { padding: 3px 9px; font-size: 12px; }
         .game-area {
             flex: 1;
             min-height: 0;
@@ -37,10 +25,10 @@
             margin: auto;
         }
         .board { display: grid; }
-        .corner { background: #1a1a1a; border: 1px solid #2a2a2a; }
+        .corner { background: var(--btn-bg-alt); border: 1px solid var(--border); }
         .col-clue {
-            background: #222;
-            border: 1px solid #2a2a2a;
+            background: var(--btn-bg-alt);
+            border: 1px solid var(--border);
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -51,8 +39,8 @@
             overflow: hidden;
         }
         .row-clue {
-            background: #222;
-            border: 1px solid #2a2a2a;
+            background: var(--btn-bg-alt);
+            border: 1px solid var(--border);
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -69,18 +57,18 @@
             display: inline-block;
         }
         .cell {
-            border: 1px solid #2a2a2a;
-            background: #262626;
+            border: 1px solid var(--border);
+            background: var(--btn-bg-alt);
             cursor: pointer;
             user-select: none;
             -webkit-user-select: none;
             transition: background 0.1s;
         }
         button.cell { padding: 0; margin: 0; border-radius: 0; line-height: 1; }
-        .cell:hover { background: #333; }
+        .cell:hover { background: var(--btn-hover); }
         .cell.filled { background: var(--accent); border-color: #7c6bcf; }
         .cell.wrong { background: var(--danger); border-color: #c45252; }
-        .cell.marked { color: #777; font-weight: bold; }
+        .cell.marked { color: var(--muted); font-weight: bold; }
         .cell.hint { background: var(--accent2); border-color: #28a87a; }
         @media (max-width: 600px) {
             h1 { font-size: 1.1rem; margin: 6px 0 2px; }
@@ -93,16 +81,15 @@
         }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
-    <h1>Nonograms — Picross</h1>
+<body class="puzzle-page">
+    <h1>Nonograms</h1>
     <div class="controls">
         <div class="field">
             <label for="level-select">Level:</label>
             <select id="level-select"></select>
         </div>
         <div class="btns">
-            <button id="new-btn">New Game</button>
+            <button id="new-btn" class="ui-primary">New Game</button>
             <button id="hint-btn">Hint</button>
         </div>
     </div>
@@ -148,7 +135,6 @@
         const beep = uiAudio.beep;
         const successSound = uiAudio.success;
         const errorSound = uiAudio.error;
-        const winSound = uiAudio.win;
 
         // State
         let cfg = null, pattern = [], rowClues = [], colClues = [], state = [];
@@ -320,9 +306,10 @@
             boardEl.style.gridTemplateColumns = '';
             boardEl.style.gridTemplateRows = '';
 
-            const availW = window.innerWidth - 40;
-            const availH = Math.max(200, window.innerHeight - 250);
-            const cell = Math.max(18, Math.min(44, Math.floor(Math.min(availW / (cols + 1.5), availH / (rows + 1.5)))));
+            const area = boardEl.closest('.game-area');
+            const availW = area.clientWidth - 36;
+            const availH = Math.max(180, area.clientHeight - 36);
+            const cell = Math.max(18, Math.min(76, Math.floor(Math.min(availW / (cols + 1.5), availH / (rows + 1.5)))));
             const maxRowClueLen = Math.max(...rowClues.map(c => c.length));
             const maxColClueLen = Math.max(...colClues.map(c => c.length));
             const rowClueW = Math.min(72, Math.max(34, maxRowClueLen * 9 + 8));
@@ -447,7 +434,7 @@
             clearInterval(timerId);
             elapsed = Math.round((performance.now() - startTime) / 1000);
             solvedEl.textContent = load('nono_solved', 0) + 1;
-            save('nono_solved', load('nono_solved', 0));
+            save('nono_solved', solvedEl.textContent);
             const lIdx = Number(levelSelect.value);
             const bestKey = 'nono_best_' + lIdx;
             const prev = localStorage.getItem(bestKey);
@@ -455,7 +442,8 @@
                 save(bestKey, elapsed);
                 bestEl.textContent = fmtTime(elapsed);
             }
-            winSound();
+            celebrateWin('Picture solved!');
+            uiAudio.win();
         }
 
         function fmtTime(s) {

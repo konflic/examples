@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pixel Art for Kids</title>
+    <title>Pixel Art</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -61,11 +61,6 @@
         .top-row {
             display: flex;
             gap: 10px;
-        }
-
-        .top-row #game-menu {
-            inset-inline: max(8px, env(safe-area-inset-left)) auto;
-            top: max(60px, calc(env(safe-area-inset-top) + 52px));
         }
 
         .top-row .icon-btn {
@@ -272,13 +267,14 @@
                 margin-top: 0;
             }
         }
+        body.pixelart-page { padding-top: var(--bar-height); }
+        .pixelart-page .app { height: calc(100dvh - var(--bar-height)); }
     </style>
 </head>
-<body>
+<body class="game-page pixelart-page">
     <div class="app">
         <aside class="sidebar">
             <div class="top-row">
-                <button class="icon-btn" id="theme-toggle" type="button" title="Toggle light/dark mode">☀</button>
                 <button class="icon-btn" id="grid-toggle" type="button" title="Switch to small squares">⊞</button>
             </div>
             <div class="intensity" id="intensity">
@@ -444,8 +440,9 @@
             const availW = board.clientWidth * 0.96;
             const availH = board.clientHeight * 0.96;
             const cols = fine ? 48 : 24;
-            const cell = Math.max(fine ? 4 : 6, Math.floor(availW / cols));
-            const rows = Math.max(10, Math.floor(availH / cell));
+            const gap = 2, padding = 8;
+            const cell = Math.max(2, Math.floor((availW - padding - gap * (cols - 1)) / cols));
+            const rows = Math.max(1, Math.floor((availH - padding + gap) / (cell + gap)));
             grid.style.setProperty('--cell', cell + 'px');
             if (grid.dataset.rows !== String(rows) || grid.dataset.cols !== String(cols)) {
                 grid.dataset.rows = rows;

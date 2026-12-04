@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Water Physics Puzzles</title>
+    <title>Water</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <style>
@@ -152,10 +152,15 @@
             user-select: none;
             z-index: 101;
         }
+        body.water-page { padding-top: var(--bar-height); }
+        .water-page #game-container { height: calc(100dvh - var(--bar-height)); }
+        .water-page #welcome-screen { background: var(--bg); overflow: auto; }
+        #welcome-screen .ui-panel { width: min(94%, 510px); padding: clamp(20px, 4vw, 36px); }
+        #welcome-screen .ui-panel h1 { margin-top: 0; color: var(--text); }
+        .water-page #welcome-screen p { color: var(--muted); }
     </style>
 </head>
-<body>
-    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">☀</button>
+<body class="game-page water-page">
     <div id="game-container">
         <canvas id="canvas"></canvas>
         
@@ -191,16 +196,18 @@
             <p id="level-objective">Help the water reach the plant!</p>
         </div>
         
-        <div id="level-complete">
+        <div id="level-complete" class="ui-panel">
             <h2>Level Complete!</h2>
             <p>You've successfully watered the plant!</p>
             <button id="next-level-button">Next Level</button>
         </div>
         
         <div id="welcome-screen">
-            <h1>Water Physics Puzzles</h1>
-            <p>Use different objects to direct water from the tap to the plants. Try a six-drop test, adjust the ramps, then pour from your tank. Each plant needs 30 drops.</p>
-            <button id="start-button">Start Playing</button>
+            <section class="ui-panel">
+                <h1>Water</h1>
+                <p>Use different objects to direct water from the tap to the plants. Try a six-drop test, adjust the ramps, then pour from your tank. Each plant needs 30 drops.</p>
+                <button id="start-button" class="ui-primary">Start Playing</button>
+            </section>
         </div>
     </div>
 
@@ -257,7 +264,7 @@
             
             function resizeCanvas() {
                 canvas.width = window.innerWidth;
-                canvas.height = window.innerHeight;
+                canvas.height = canvas.parentElement.clientHeight;
             }
             
             function loadLevel(level) {
@@ -758,10 +765,11 @@
                     }
                 }
                 
-                if (allPlantsWatered) {
-                    // Level complete
+                const result = document.getElementById('level-complete');
+                if (allPlantsWatered && result.style.display !== 'block') {
+                    celebrateWin();
                     stopWaterFlow();
-                    document.getElementById('level-complete').style.display = 'block';
+                    result.style.display = 'block';
                 }
             }
             
