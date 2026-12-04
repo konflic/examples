@@ -85,6 +85,11 @@
             line-height: 1;
         }
 
+        [data-symbol-type="emoji"] .card-content {
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+            font-weight: normal;
+        }
+
         [data-symbol-type="shapes"] .card-content {
             font-size: 90cqw;
         }
@@ -147,10 +152,11 @@
         </div>
 
         <div style="margin: 15px 0;">
-            <label for="symbol-type">Symbol Type:</label>
+            <label for="symbol-type">Card theme</label>
             <select id="symbol-type">
+                <option value="emoji">Emojis</option>
                 <option value="ru">Russian Letters (А-Я)</option>
-                <option value="numbers">Numbers (0-9)</option>
+                <option value="numbers">Numbers (0–99)</option>
                 <option value="shapes">Shapes (●■▲◆)</option>
             </select>
         </div>
@@ -213,13 +219,25 @@
             startGameBtn.addEventListener('click', startGame);
             newGameBtn.addEventListener('click', resetGame);
 
+            // Spaces separate whole emoji, including variation selectors and joined sequences.
+            const emojiThemes = {
+                animals: '🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐧 🐢 🐬 🦒 🦓 🐘 🦋 🦀 🐌 🦔',
+                food: '🍎 🍌 🍉 🍓 🍒 🍍 🥝 🍇 🍋 🥕 🌽 🥦 🍄 🥐 🥨 🥞 🍕 🍔 🍿 🧁 🍩 🍪 🧀 🧃',
+                travel: '🚗 🚕 🚌 🚓 🚑 🚒 🚜 🏍️ 🚲 🛴 🚂 🚊 🚁 ✈️ 🚀 🛸 🚤 ⛵ 🛶 🚠 🎡 🗼 🗽 🏰',
+                nature: '🌞 🌙 ⭐ 🌈 ☁️ ⚡ ❄️ 💧 🌊 🔥 🌋 🏝️ 🏔️ 🌵 🌴 🌲 🌻 🌷 🌹 🍁 🍀 🌾 🪨 🪵',
+                play: '⚽ 🏀 🏈 ⚾ 🎾 🏐 🎱 🏓 🏸 🥊 🛹 🎿 🛷 🎯 🪁 🧩 🎨 🎸 🎹 🥁 🎺 🎻 🪕 🎤',
+                objects: '💡 🔑 🔔 🔎 🕯️ 📚 ✏️ ✂️ 🖌️ 📎 📏 📌 🖍️ 🧮 📷 📞 ⌚ 📻 🧭 🔋 🔦 💻 💌 📦',
+                clothes: '👕 👖 👗 🥻 👘 🩱 👔 🧥 🧣 🧤 🧦 👟 🥾 👠 🩰 🩴 👑 🎩 🧢 👒 🎓 🎒 👜 👓',
+                home: '🪑 🛋️ 🛏️ 🚪 🪞 🛁 🧼 🧽 🧹 🧻 🧺 🕰️ 🖼️ 🪴 🧸 🧵 🧶 🪣 🧯 🛒 🪜 🧲 🔨 🪚',
+                faces: '😀 😂 😇 🥰 😎 🤩 🥳 🤔 🤫 😴 😮 😢 😡 🥶 🥵 🤢 🤠 🥸 🤓 😷 🤖 👻 👽 🤡'
+            };
             function startGame() {
-                const rows = parseInt(document.getElementById('rows').value);
-                const cols = parseInt(document.getElementById('cols').value);
+                const rows = rowsInput.valueAsNumber;
+                const cols = colsInput.valueAsNumber;
                 const symbolType = document.getElementById('symbol-type').value;
 
                 // Validate input
-                if (rows < 2 || rows > maxDim || cols < 2 || cols > maxDim) {
+                if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || rows > maxDim || cols < 2 || cols > maxDim) {
                     alert('Please enter values between 2 and ' + maxDim + ' for both rows and columns.');
                     return;
                 }
@@ -243,6 +261,11 @@
 
             function getSymbolSet(symbolType) {
                 switch(symbolType) {
+                    case 'emoji': {
+                        // Deal across categories so even a small board has a mix of pictures.
+                        const groups = shuffle(Object.values(emojiThemes)).map(group => shuffle(group.split(' ')));
+                        return groups[0].flatMap((_, index) => groups.map(group => group[index]));
+                    }
                     case 'ru':
                         // Russian alphabet А-Я
                         return 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.split('');
@@ -328,7 +351,7 @@
 
                     const cardContent = document.createElement('div');
                     cardContent.className = 'card-content';
-                    if (symbols[i].length === 2) cardContent.classList.add('two-digits');
+                    if (symbolType === 'numbers' && symbols[i].length === 2) cardContent.classList.add('two-digits');
                     cardContent.textContent = symbols[i];
 
                     card.appendChild(cardContent);

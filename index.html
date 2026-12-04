@@ -39,6 +39,7 @@
         .card-copy .device { color: var(--accent); font-size: .74rem; }
         .arrow { color: var(--muted); font-size: 1.15rem; }
         .mini { display: flex; align-items: center; justify-content: center; height: 60px; overflow: hidden; border-radius: 9px; background: var(--cover); color: var(--ink); }
+        .mini img { display: block; width: 100%; height: 100%; object-fit: contain; }
         .mini i { display: grid; place-items: center; width: 23px; height: 30px; background: var(--tile); box-shadow: 0 3px 0 var(--ink); border: 1px solid var(--ink); border-radius: 4px; font: 800 17px/1 system-ui,sans-serif; }
         .mini i:first-child { transform: translate(3px,4px) rotate(-12deg); }
         .mini i:last-child { transform: translate(-3px,-4px) rotate(10deg); }
@@ -88,6 +89,7 @@
             ['numorder.html', 'Number Order', 'Catch numbers in ascending order.', '357', 'Larger screen recommended']
         ]],
         ['logic', 'Memory & logic', [
+            ['parking.html', 'Parking Escape', 'Free the star car from a 3D parking lot.', {src:'pictures/parking.webp'}],
             ['memory.html', 'Memory Game', 'Turn over cards to find every pair.', '◆?◆'],
             ['learning.html?game=patterns', 'Pattern Detective', 'Find the missing shape in a pattern.', '●▲●'],
             ['picture.html', 'Picture Puzzle', 'Reveal tiles and guess the picture.', '▦▨▧'],
@@ -96,7 +98,7 @@
             ['visibility-towers.html', 'Visibility Towers', 'Place towers to match the skyline clues.', '▂▆▄'],
             ['truth-tellers.html', 'Truth-Tellers', 'Work out who is telling the truth.', '?✓?'],
             ['tile-toggle.html', 'Tile Toggle', 'Flip neighboring tiles to solve the board.', '□▣□'],
-            ['labyrinth.html', 'Labyrinth', 'Collect the key and find your way out.', '┏╋┛', 'Keyboard required']
+            ['labyrinth.html', 'Labyrinth', 'Guide the robot through a 3D maze to the key and exit.', {src:'pictures/labyrinth.webp'}]
         ]],
         ['studio', 'Arcade & workshop', [
             ['bricks.html', 'Bricks', 'Stack shapes into a stable tower.', '▦◆▤', 'Mouse recommended'],
@@ -107,12 +109,19 @@
         ]]
     ];
     const mobile = matchMedia('(pointer: coarse)'), showAll = document.getElementById('show-all');
-    function card([url,name,description,symbols,device]) {
+    function card([url,name,description,art,device]) {
         const a = document.createElement('a');
         a.className = 'game-card'; a.href = url;
         a.innerHTML = '<span class="mini" aria-hidden="true"></span><span class="card-copy"><strong></strong><small></small></span><span class="arrow" aria-hidden="true">→</span>';
-        for (const symbol of symbols) {
-            const tile=document.createElement('i'); tile.textContent=symbol; a.firstElementChild.append(tile);
+        if (typeof art === 'string') {
+            for (const symbol of art) {
+                const tile=document.createElement('i'); tile.textContent=symbol; a.firstElementChild.append(tile);
+            }
+        } else {
+            const image = document.createElement('img');
+            image.src = art.src;
+            image.alt = '';
+            a.firstElementChild.append(image);
         }
         a.querySelector('strong').textContent=name; a.querySelector('small').textContent=description;
         if (device) {

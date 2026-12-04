@@ -6,50 +6,19 @@
     const directions = {up: [0,-1], down: [0,1], left: [-1,0], right: [1,0]};
     const keys = {ArrowUp:'up', w:'up', ArrowDown:'down', s:'down', ArrowLeft:'left', a:'left', ArrowRight:'right', d:'right'};
     // Coordinates are cell indices with a one-cell void border.
-    let level = 0, stride, rows, player, pushes, history, crates, floors, goals, tiles, solved;
-    let facing = 'down', motion = null, frame = 0, swipe = null;
+    let stride, rows, player, pushes, history, crates, floors, goals, tiles, solved;
+    let facing = 'down', motion = null, frame = 0;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const point = cell => [cell % stride, Math.floor(cell / stride)];
 
-    const picker = byId('level-picker');
-    const storageKey = 'sokoban-campaign-v1';
-    let saved;
-    try {
-        saved = JSON.parse(localStorage.getItem(storageKey)) || {};
-    } catch {
-        saved = {};
-    }
-    const validLevel = n => Number.isInteger(n) && n >= 0 && n < warehouseLevels.length;
-    level = validLevel(saved.level) ? saved.level : 0;
-    const cleared = new Set(Array.isArray(saved.cleared) ? saved.cleared.filter(validLevel) : []);
-
-    function saveCampaign() {
-        try {
-            localStorage.setItem(storageKey, JSON.stringify({level, cleared: [...cleared]}));
-        } catch { /* The campaign can be played with browser storage disabled. */ }
-    }
-
-    function optionName(i) {
-        return (i + 1) + '. ' + warehouseLevels[i].title + (cleared.has(i) ? ' ✓' : '');
-    }
-
-    let group;
-    warehouseLevels.forEach((layout, i) => {
-        if (layout.chapter) {
-            group = document.createElement('optgroup');
-            group.label = layout.chapter;
-            picker.append(group);
-        }
-        group.append(new Option(optionName(i), String(i)));
-    });
-    picker.addEventListener('change', () => {
-        level = Number(picker.value);
-        loadLevel();
-        canvas.focus({preventScroll: true});
+    const campaign = createPuzzleCampaign({
+        levels: warehouseLevels,
+        storageKey: 'sokoban-campaign-v1',
+        loadLevel, undo,
+        focusBoard: () => canvas.focus({preventScroll: true})
     });
 
-    function loadLevel() {
-        const layout = warehouseLevels[level];
+    function loadLevel(layout) {
         stride = Math.max(...layout.rows.map(row => row.length)) + 2;
         rows = layout.rows.length;
         crates = []; floors = new Set(); goals = new Set(); tiles = [];
@@ -67,28 +36,16 @@
             if (wall || floors.has(cell)) tiles.push({x:x + 1, y:y + 1, wall, goal:goals.has(cell)});
         }));
         pushes = 0; history = []; solved = false; facing = 'down'; motion = null;
-        picker.value = String(level);
-        saveCampaign();
         update(); redraw();
     }
 
     function update() {
         const filled = crates.filter(cell => goals.has(cell)).length;
         solved = filled === goals.size;
-        if (solved && !cleared.has(level)) {
-            cleared.add(level);
-            picker.options[level].textContent = optionName(level);
-            saveCampaign();
-        }
-        byId('campaign-progress').textContent = cleared.size + ' of ' + warehouseLevels.length + ' levels cleared';
+        const allCleared = campaign.update(history.length > 0, solved);
         byId('moves').textContent = history.length;
         byId('pushes').textContent = pushes;
         byId('filled').textContent = filled + ' / ' + goals.size;
-        byId('undo').disabled = !history.length;
-        byId('next-level').hidden = !solved;
-        const last = level === warehouseLevels.length - 1;
-        const allCleared = cleared.size === warehouseLevels.length;
-        byId('next-level').textContent = last ? (allCleared ? 'Play again' : 'Next unsolved level') : 'Next level';
         byId('room').textContent = solved ? (allCleared ? 'All deliveries complete!' : 'Delivery complete!') : '';
     }
 
@@ -114,44 +71,12 @@
         player = last.player; facing = last.facing; update(); redraw();
     }
 
-    function next() {
-        if (!solved) return;
-        if (level < warehouseLevels.length - 1) {
-            level++;
-        } else {
-            const remaining = warehouseLevels.findIndex((_, i) => !cleared.has(i));
-            level = remaining < 0 ? 0 : remaining;
-        }
-        loadLevel();
-    }
-
     // Orthographic projection. Each solid is built from its top and two visible faces.
     function draw(now) {
         frame = 0;
-        const w = canvas.clientWidth, h = canvas.clientHeight;
-        if (!w || !h) return;
-        const dpr = Math.min(devicePixelRatio || 1, 2);
-        if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
-            canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
-        }
-        ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
-        const cols = stride - 2;
-        const size = Math.min(w * .86 / (cols + rows * .58), h * .82 / (cols * .34 + rows * .59 + 1.2));
-        const cx = (cols + 1) / 2, cy = (rows + 1) / 2;
-        function project(x,y,z) {
-            return [w/2 + size * ((x-cx) - (y-cy)*.58), h*.52 + size * ((x-cx)*.34 + (y-cy)*.59 - z*.92)];
-        }
-        function face(color, vertices) {
-            ctx.fillStyle = color; ctx.beginPath();
-            vertices.forEach(([x,y,z],i) => {const [u,v] = project(x,y,z); if (i) ctx.lineTo(u,v); else ctx.moveTo(u,v);});
-            ctx.closePath(); ctx.fill();
-        }
-        function box(x,y,z,a,b,height,colors) {
-            const l=x-a/2, r=x+a/2, back=y-b/2, front=y+b/2, top=z+height;
-            face(colors[1], [[l,front,z],[r,front,z],[r,front,top],[l,front,top]]);
-            face(colors[2], [[r,front,z],[r,back,z],[r,back,top],[r,front,top]]);
-            face(colors[0], [[l,back,top],[r,back,top],[r,front,top],[l,front,top]]);
-        }
+        const view = isometricBoard(canvas, stride - 2, rows);
+        if (!view) return;
+        const {box, project, scale: size} = view;
         function ring(x,y,r,z,color,width) {
             ctx.beginPath();
             for (let i=0; i<=40; i++) {
@@ -170,10 +95,10 @@
         const objects = tiles.map(tile => ({...tile,kind:'tile'}));
         crates.forEach((c,i) => objects.push({...position(c,i===motion?.crate ? motion.crateFrom : undefined),kind:'crate',parked:goals.has(c)}));
         objects.push({...position(player,motion?.from),kind:'robot'});
-        const depth = o => o.x*.58 + o.y;
+        const depth = o => view.depth(o.x, o.y);
         objects.sort((a,b) => depth(a)-depth(b) || (a.kind==='tile' ? -1 : 1));
-        const wall=['#65748c','#46536b','#344158'], robot=['#c5b7ff','#9988d3','#7463ad'];
-        const ink=['#344055','#293347','#20283a'], lamp=['#bcfff0','#9bedda','#6ab9a8'];
+        const wall=['#65748c','#46536b','#344158'];
+        const ink=['#344055','#293347','#20283a'];
         for (const o of objects) {
             const {x,y}=o;
             if (o.kind==='tile') {
@@ -188,14 +113,7 @@
                 for (const side of [-.23,.23]) box(x+side,y,.715,.06,.65,.025,ink);
                 if (o.parked) ring(x,y,.13,.745,'#244e47',.045);
             } else {
-                box(x-.17,y,.01,.20,.43,.14,ink); box(x+.17,y,.01,.20,.43,.14,ink);
-                box(x,y,.14,.53,.45,.32,robot); box(x,y,.46,.60,.53,.33,robot);
-                const [dx,dy]=directions[facing];
-                box(x+dx*.27,y+dy*.245,.54,dx ? .08 : .42,dy ? .08 : .40,.16,ink);
-                for (const side of [-.11,.11]) {
-                    box(x+dx*.307+(dy?side:0),y+dy*.285+(dx?side:0),.59,.055,.055,.05,lamp);
-                }
-                box(x,y,.79,.19,.16,.045,lamp);
+                drawBoardRobot(view, x, y, directions[facing]);
             }
         }
         if (t<1) redraw(); else motion=null;
@@ -206,27 +124,10 @@
         if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('.collection-bar, details, select')) return;
         const key=e.key.length===1 ? e.key.toLowerCase() : e.key;
         if (keys[key]) move(keys[key]);
-        else if (key==='z') undo();
-        else if (key==='r') loadLevel();
-        else if (key==='Enter' && solved && !e.target.closest('button')) next();
         else return;
         e.preventDefault();
     });
-    byId('undo').onclick=undo; byId('restart').onclick=loadLevel; byId('next-level').onclick=next;
-    document.querySelectorAll('[data-dir]').forEach(b => b.onclick=() => move(b.dataset.dir));
-    // Consume a board swipe so the browser does not treat the next tap as a fling stop.
-    canvas.addEventListener('touchstart', event => event.preventDefault(), {passive: false});
-    canvas.addEventListener('pointerdown', e => {
-        if (!e.isPrimary || e.button !== 0) return;
-        canvas.setPointerCapture(e.pointerId); swipe={x:e.clientX,y:e.clientY};
-    });
-    canvas.addEventListener('pointercancel', () => { swipe=null; });
-    canvas.addEventListener('pointerup', e => {
-        if (!e.isPrimary || !swipe) return;
-        const x=e.clientX-swipe.x, y=e.clientY-swipe.y; swipe=null;
-        if (Math.max(Math.abs(x),Math.abs(y))<14) return;
-        move(Math.abs(x)>Math.abs(y) ? (x>0?'right':'left') : (y>0?'down':'up'));
-    });
+    enableBoardDirections(canvas, move);
     new ResizeObserver(redraw).observe(canvas);
-    loadLevel();
+    campaign.restart();
 })();

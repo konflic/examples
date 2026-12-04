@@ -5,78 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sokoban 3D</title>
     <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="board-puzzle.css">
     <script src="ui.js"></script>
+    <script defer src="puzzle-campaign.js"></script>
+    <script defer src="isometric-board.js"></script>
     <script defer src="sokoban-levels.js"></script>
     <script defer src="sokoban.js"></script>
     <style>
-        body { margin: 0; }
-        .warehouse { display: grid; grid-template-columns: minmax(210px, 260px) minmax(0, 1fr); gap: 24px; width: min(1180px, 96%); margin: 0 auto; align-items: start; }
-        .warehouse h1 { font-size: clamp(26px, 3vw, 42px); margin: 0 0 8px; }
-        .level-picker { display: grid; gap: 6px; font-size: .88rem; font-weight: 650; }
-        .level-picker select { width: 100%; min-height: 44px; font-weight: 650; }
-        #campaign-progress { display: block; margin-top: 6px; color: var(--muted); font-size: .85rem; }
-        .warehouse p { color: var(--muted); line-height: 1.5; margin: 0 0 16px; }
-        .warehouse .ui-panel { padding: 18px; }
-        .warehouse .stats { width: 100%; gap: 6px; margin: 12px 0; }
-        .warehouse .stat { min-height: 52px; border-radius: 10px; gap: 4px; }
-        .warehouse-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-        #room { min-height: 2em; margin: 12px 0 0; color: var(--accent2); font-weight: 650; }
-        .warehouse-stage { position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, var(--surface), var(--stage) 75%); border: 1px solid var(--border); border-radius: 20px; }
         #warehouse-board { display: block; width: 100%; height: clamp(310px, 74vh, 750px); touch-action: none; }
         #warehouse-board:focus-visible { outline-offset: -4px; border-radius: 20px; }
-        .dpad { display: grid; grid-template-columns: repeat(3, 44px); justify-content: center; gap: 4px; margin: 10px; }
-        .dpad button { height: 44px; font-size: 18px; touch-action: manipulation; }
-        .dpad :first-child { grid-column: 2; }
-        .dpad :nth-child(2) { grid-column: 1; }
-        .warehouse details { margin: 16px 0; font-size: .83rem; color: var(--muted); line-height: 1.5; }
-        .warehouse details a { color: var(--accent); }
-        .warehouse summary { cursor: pointer; }
-        @media (pointer: fine) { .dpad { display: none; } }
-        @media (max-width: 900px), (max-height: 520px) {
-            .warehouse { padding-top: 12px; }
-            .warehouse-stage { margin-top: 38px; }
-        }
-        @media (max-width: 650px) {
-            .warehouse { display: flex; flex-direction: column; width: min(95%, 460px); gap: 10px; }
-            .warehouse > * { width: 100%; }
-            .warehouse-stage { margin: 0; }
-            .warehouse .ui-panel { padding: 12px; }
-            .warehouse h1 { padding-right: 42px; }
-            .warehouse p { margin-bottom: 6px; }
-            #warehouse-board { height: clamp(220px, 37vh, 365px); }
-            .warehouse details { margin: 4px 0; }
-            .warehouse .stats { margin: 6px 0; }
-        }
+        @media (max-width: 650px) { #warehouse-board { height: clamp(220px, 37vh, 365px); } }
     </style>
 </head>
 <body class="game-page">
-    <main class="warehouse">
+    <main class="board-puzzle">
         <section>
             <h1>Sokoban 3D</h1>
             <p>Push each crate onto a mint ring. You can push one crate at a time.</p>
-            <div class="ui-panel">
-                <label class="level-picker">Level
-                    <select id="level-picker"></select>
-                </label>
-                <span id="campaign-progress"></span>
+            <div id="campaign-panel" class="ui-panel">
                 <div class="stats">
                     <div class="stat"><span class="stat-label">Moves</span><strong id="moves">0</strong></div>
                     <div class="stat"><span class="stat-label">Pushes</span><strong id="pushes">0</strong></div>
                     <div class="stat"><span class="stat-label">On target</span><strong id="filled"></strong></div>
                 </div>
-                <div class="warehouse-actions">
-                    <button id="undo" title="Undo move (Z)">Undo</button>
-                    <button id="restart" title="Restart level (R)">Restart</button>
-                    <button class="ui-primary" id="next-level" hidden>Next level</button>
-                </div>
-                <p id="room" role="status"></p>
             </div>
             <details><summary>Controls and level credits</summary>
                 <p>Move with the arrow keys, WASD, swipes or the direction buttons. Z undoes a move, R restarts and Enter advances after a win.</p>
                 <p>Levels 4–8 are from Guez et al., <a href="https://github.com/google-deepmind/boxoban-levels">Boxoban levels (2018)</a>, under the <a href="licenses/boxoban.txt">Apache 2.0 license</a>.</p>
             </details>
         </section>
-        <div class="warehouse-stage">
+        <div class="board-stage">
             <canvas id="warehouse-board" tabindex="0" aria-label="Warehouse board. Use arrow keys or WASD to move."></canvas>
             <div class="dpad" role="group" aria-label="Move the robot">
                 <button data-dir="up" aria-label="Move up">↑</button>

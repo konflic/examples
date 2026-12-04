@@ -218,11 +218,15 @@
     <div class="upload-container ui-panel">
         <h2>Choose a picture</h2>
         <button id="mystery-start" class="ui-primary">Play a mystery picture</button>
-        <p>Reveal tiles and guess early to earn up to three stars.</p>
+        <p>Reveal tiles and guess early to earn up to three stars. There are 43 mystery pictures to discover.</p>
         <div class="picture-sources">
             <button id="fetch-spacex">Random SpaceX photo</button>
             <label class="upload-label ui-button">Upload a photo<input type="file" id="file-upload" accept="image/*"></label>
         </div>
+        <details><summary>Image credits</summary>
+            <p>Illustrations by Google, adapted from <a href="https://github.com/googlefonts/noto-emoji/tree/v2.047">Noto Emoji</a> under the <a href="licenses/noto-emoji.txt">Apache 2.0 license</a>.
+            Photographs by Stefan van der Walt, Rachel Michetti and SpaceX, via <a href="https://scikit-image.org/docs/stable/api/skimage.data.html">scikit-image</a>.</p>
+        </details>
         <div id="loading" style="display: none; margin-top: 15px; color: var(--accent);">Loading SpaceX image...</div>
 
         <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
@@ -304,7 +308,15 @@
 
             // Photos from scikit-image: Chelsea (Stefan van der Walt, CC0),
             // coffee (Rachel Michetti, CC0), and Falcon 9 (SpaceX, public domain).
-            const pictures = ['Cat', 'Cup', 'Rocket'];
+            const photos = ['Cat', 'Cup', 'Rocket'];
+            const illustrations = [
+                'Apple', 'Banana', 'Bee', 'Bicycle', 'Broccoli', 'Butterfly', 'Carrot', 'Corn', 'Crab', 'Crown',
+                'Dog', 'Dolphin', 'Drum', 'Elephant', 'Frog', 'Giraffe', 'Guitar', 'Hammer', 'Hedgehog', 'Helicopter',
+                'Kangaroo', 'Octopus', 'Owl', 'Pear', 'Penguin', 'Pineapple', 'Pizza', 'Rhinoceros', 'Sailboat', 'Scissors',
+                'Snail', 'Strawberry', 'Tractor', 'Train', 'Trumpet', 'Turtle', 'Umbrella', 'Violin', 'Watermelon', 'Zebra'
+            ];
+            const pictures = [...photos, ...illustrations];
+            let deck = [];
             const mysteryPanel = document.getElementById('mystery-panel');
             const guessChoices = document.getElementById('guess-choices');
             const mysteryStatus = document.getElementById('mystery-status');
@@ -321,7 +333,7 @@
                 return Math.max(0, (revealed <= 0.25 ? 3 : revealed <= 0.6 ? 2 : 1) - wrongGuesses);
             }
             function finishMystery(guessed) {
-                mysteryStatus.textContent = (guessed ? 'Correct! ' : '') + 'It was a ' + answer.toLowerCase() +
+                mysteryStatus.textContent = (guessed ? 'Correct! ' : '') + 'The picture was ' + answer.toLowerCase() +
                     '. Stars earned: ' + (guessed ? stars() : 0) + ' of 3.';
                 guessChoices.replaceChildren();
                 blockOverlay.replaceChildren();
@@ -330,8 +342,13 @@
                 if (guessed) celebrateWin();
             }
             document.getElementById('mystery-start').addEventListener('click', () => {
-                const pool = pictures.filter(name => name !== answer);
-                answer = pool[Math.floor(Math.random() * pool.length)];
+                if (!deck.length) {
+                    deck = shuffle(pictures);
+                    const last = deck.length - 1;
+                    if (deck[last] === answer) [deck[0], deck[last]] = [deck[last], deck[0]];
+                }
+                answer = deck.pop();
+                const alternatives = shuffle(pictures.filter(name => name !== answer)).slice(0, 2);
                 changeSource('mystery');
                 wrongGuesses = 0;
                 targetImage.alt = 'Mystery picture';
@@ -340,7 +357,7 @@
                     mysteryPanel.hidden = false;
                     mysteryStatus.textContent = 'What is hidden? Reveal a tile or guess now.';
                     guessChoices.replaceChildren();
-                    for (const name of pictures) {
+                    for (const name of shuffle([answer, ...alternatives])) {
                         const button = document.createElement('button');
                         button.textContent = name;
                         button.onclick = () => {
@@ -352,7 +369,8 @@
                         guessChoices.append(button);
                     }
                 };
-                targetImage.src = 'pictures/' + answer.toLowerCase() + '.jpg';
+                targetImage.src = photos.includes(answer) ? 'pictures/' + answer.toLowerCase() + '.jpg' :
+                    'pictures/mystery/' + answer.toLowerCase() + '.webp';
             });
 
             let currentImageSource = null;

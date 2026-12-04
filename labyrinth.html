@@ -5,93 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Labyrinth</title>
     <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="board-puzzle.css">
     <script src="ui.js"></script>
+    <script defer src="isometric-board.js"></script>
+    <script defer src="labyrinth-scene.js"></script>
     <style>
-        #game { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-        .game-area {
-            flex: 1;
-            min-height: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 4px;
-        }
-        #maze {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-        }
-        .message { margin-top: 2px; }
-        #level-input {
-            width: 70px;
-            padding: 5px;
-            border: 1px solid var(--border);
-            border-radius: 5px;
-            background: var(--btn-bg-alt);
-            color: var(--text);
-            text-align: center;
-        }
-        #mobile-guard {
-            display: none;
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: var(--bg);
-            justify-content: center;
-            align-items: center;
-            z-index: 2000;
-            padding: 20px;
-        }
-        .guard-box {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 30px 36px;
-            max-width: 420px;
-        }
-        .guard-box h2 { color: var(--accent); margin: 0 0 10px; }
-        .guard-box p { color: var(--text); font-size: 15px; margin: 0; }
-        @media (max-width: 600px) {
-            h1 { font-size: 1.1rem; margin: 6px 0 2px; }
-            .stat { padding: 2px 6px; font-size: 11px; }
-        }
+        #maze { display: block; width: 100%; height: clamp(310px, 66vh, 690px); touch-action: none; }
+        .maze-stage .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; }
+        .maze-stage .stats span { color: var(--muted); font-size: .85rem; }
+        .maze-stage .stats strong { color: var(--text); }
+        .maze-stage #message { color: var(--text); padding: 0 12px; text-align: center; }
+        @media (max-width: 650px) { #maze { height: clamp(225px, 68vw, 350px); } }
     </style>
 </head>
-<body class="puzzle-page">
-    <div id="mobile-guard">
-        <div class="guard-box">
-            <h2>Keyboard required</h2>
-            <p>Connect a keyboard and press an arrow key or WASD to play.</p>
-        </div>
-    </div>
-    <div id="game">
-        <h1>Labyrinth</h1>
-        <div class="controls">
-            <div class="field">
-                <label for="level-input">Level:</label>
-                <button id="prev-btn" title="Previous level">‹</button>
-                <input id="level-input" type="number" min="1" max="120" value="1">
-                <button id="next-btn" title="Next level">›</button>
+<body class="game-page">
+    <main class="board-puzzle compact-board">
+        <header class="board-heading">
+            <h1>Labyrinth</h1>
+            <p>Guide the robot to the gold key, then walk to the exit gate. Use arrow keys, WASD or swipes.</p>
+        </header>
+        <aside id="campaign-panel" class="ui-panel" aria-label="Maze levels">
+            <label class="level-picker">Level <select id="level-input"></select></label>
+            <button id="restart-btn">Restart</button>
+        </aside>
+        <section class="board-stage maze-stage" aria-label="Maze">
+            <canvas id="maze" tabindex="0" aria-label="Isometric maze. Use arrow keys or WASD to move the robot."></canvas>
+            <div class="dpad" role="group" aria-label="Move the robot">
+                <button data-dir="up" aria-label="Move up">↗</button>
+                <button data-dir="left" aria-label="Move left">↖</button>
+                <button data-dir="down" aria-label="Move down">↙</button>
+                <button data-dir="right" aria-label="Move right">↘</button>
             </div>
-            <div class="btns">
-                <button id="restart-btn">Restart</button>
-                <button id="rules-btn">?</button>
+            <p id="message" role="status"></p>
+            <div class="stats">
+                <span>Moves <strong id="moves">0</strong></span>
+                <span>Time <strong id="timer">0:00</strong></span>
+                <span>Best <strong id="best">–</strong></span>
+                <span>Solved <strong id="solved">0/120</strong></span>
             </div>
-        </div>
-        <div class="stats">
-            <div class="stat"><span class="stat-label">Level</span><span class="stat-value" id="level-display">1/120</span></div>
-            <div class="stat"><span class="stat-label">Moves</span><span class="stat-value" id="moves">0</span></div>
-            <div class="stat"><span class="stat-label">Time</span><span class="stat-value" id="timer">0:00</span></div>
-            <div class="stat"><span class="stat-label">Best</span><span class="stat-value" id="best">–</span></div>
-            <div class="stat"><span class="stat-label">Solved</span><span class="stat-value" id="solved">0/120</span></div>
-        </div>
-        <div class="game-area" id="game-area">
-            <canvas id="maze"></canvas>
-        </div>
-        <div id="message" class="message" role="status">Use the arrow keys to collect the key, then reach the exit.</div>
-    </div>
+        </section>
+    </main>
 
-    <div id="modal" class="modal">
+    <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="maze-result">
         <div class="modal-content" id="modal-content"></div>
     </div>
 
@@ -103,35 +58,17 @@
         const errorSound = uiAudio.error;
 
         // ─────────────────────── DOM refs ───────────────────────
-        const gameEl = document.getElementById('game');
-        const guardEl = document.getElementById('mobile-guard');
-        const gameArea = document.getElementById('game-area');
         const canvas = document.getElementById('maze');
         const ctx = canvas.getContext('2d');
         const levelInput = document.getElementById('level-input');
-        const prevBtn = document.getElementById('prev-btn');
-        const nextBtn = document.getElementById('next-btn');
         const restartBtn = document.getElementById('restart-btn');
-        const rulesBtn = document.getElementById('rules-btn');
         const messageEl = document.getElementById('message');
-        const levelDisplayEl = document.getElementById('level-display');
         const movesEl = document.getElementById('moves');
         const timerEl = document.getElementById('timer');
         const bestEl = document.getElementById('best');
         const solvedEl = document.getElementById('solved');
         const modal = document.getElementById('modal');
         const modalContent = document.getElementById('modal-content');
-
-        // ─────────────────────── Desktop-only guard ───────────────────────
-        const coarseQuery = window.matchMedia('(pointer: coarse)');
-        let keyboardDetected = false;
-        function applyGuard() {
-            const blocked = coarseQuery.matches && !keyboardDetected;
-            guardEl.style.display = blocked ? 'flex' : 'none';
-            gameEl.style.display = blocked ? 'none' : '';
-        }
-        applyGuard();
-        coarseQuery.addEventListener('change', () => { applyGuard(); fitCanvas(); });
 
         // ─────────────────────── Constants ───────────────────────
         const LEVELS = 120;
@@ -154,9 +91,11 @@
         let keyCell = -1, hasKey = false, shortcut = null;
         let player = { x: 0, y: 0 }, px = 0, py = 0, anim = null;
         let moves = 0, won = false, startTime = 0, elapsed = 0, timerId = null;
-        let cell = 20, pad = 8, cssW = 0, cssH = 0;
+        const terrain = document.createElement('canvas');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+        let view, facing = [0,1], frame = 0;
         let keysHeld = [], lastBump = 0;
-        let colors = {};
+
 
         // ─────────────────────── Maze generation ───────────────────────
         // Perfect maze via iterative recursive backtracker; walls are bitmasks
@@ -259,6 +198,7 @@
             shortcut = level >= 11 ? findShortcut() : null;
             keysHeld = [];
             message(locked ? 'Level locked. Solve this maze first.' : 'Collect the key, then reach the exit.');
+            facing = [0,1];
             player.x = 0; player.y = 0; px = 0; py = 0; anim = null;
             moves = 0; won = false; startTime = 0; elapsed = 0;
             clearInterval(timerId); timerId = null;
@@ -269,12 +209,14 @@
         }
 
         function updateStats() {
-            levelDisplayEl.textContent = level + '/' + LEVELS;
+            for (const option of levelInput.options) {
+                const n = Number(option.value);
+                option.disabled = n > progress.unlocked;
+                option.textContent = 'Level ' + n + (progress.best[n] ? ' ✓' : '');
+            }
             const b = keyedRecord();
             bestEl.textContent = b ? b[0] + ' / ' + fmtTime(b[1]) : '–';
             solvedEl.textContent = Object.keys(progress.best).length + '/' + LEVELS;
-            prevBtn.disabled = level <= 1;
-            nextBtn.disabled = level >= Math.min(LEVELS, progress.unlocked);
         }
 
         function keyedRecord() {
@@ -302,18 +244,20 @@
         function tryMove(d, held) {
             if (won || anim) return;
             const [dx, dy] = d;
+            facing = d;
             const w = walls[player.y * cols + player.x];
             const blocked = dx === 1 ? (w & 2) : dx === -1 ? (w & 8) : dy === 1 ? (w & 4) : (w & 1);
             if (blocked) {
-                if (!held) bump();
+                if (!held) { bump(); draw(); }
                 return;
             }
             anim = {
                 fx: player.x, fy: player.y,
                 tx: player.x + dx, ty: player.y + dy,
                 t0: performance.now(),
-                dur: Math.max(50, Math.min(120, cell * 3))
+                dur: Math.max(50, Math.min(120, (view?.scale || 20) * 3))
             };
+            scheduleFrame();
             moves++;
             movesEl.textContent = moves;
             if (!startTime) {
@@ -332,12 +276,17 @@
             }
         }
 
+        function scheduleFrame() {
+            if (!frame) frame = requestAnimationFrame(tick);
+        }
         function tick(now) {
+            frame = 0;
             if (!won) {
                 if (anim) {
                     const k = Math.min(1, (now - anim.t0) / anim.dur);
-                    px = anim.fx + (anim.tx - anim.fx) * k;
-                    py = anim.fy + (anim.ty - anim.fy) * k;
+                    const t = reduced.matches ? 1 : k;
+                    px = anim.fx + (anim.tx - anim.fx) * t;
+                    py = anim.fy + (anim.ty - anim.fy) * t;
                     if (k >= 1) {
                         player.x = anim.tx; player.y = anim.ty;
                         px = anim.tx; py = anim.ty;
@@ -350,6 +299,7 @@
                                 walls[shortcut.a] &= ~shortcut.wall;
                                 walls[shortcut.b] &= ~shortcut.opposite;
                             }
+                            fitCanvas();
                             message(shortcut ? 'Key collected! The gold shortcut and exit are open.' : 'Key collected! The exit is open.');
                             uiAudio.success();
                         }
@@ -364,105 +314,32 @@
                 }
             }
             draw();
-            requestAnimationFrame(tick);
+            if (anim) scheduleFrame();
         }
 
         // ─────────────────────── Rendering ───────────────────────
-        function refreshColors() {
-            const cs = getComputedStyle(document.documentElement);
-            colors = {
-                wall: cs.getPropertyValue('--text').trim(),
-                player: cs.getPropertyValue('--accent').trim(),
-                exit: cs.getPropertyValue('--accent2').trim(),
-                locked: cs.getPropertyValue('--danger').trim(),
-                key: document.documentElement.dataset.theme === 'light' ? '#956300' : '#ffd166'
-            };
-        }
-
         function fitCanvas() {
-            const availW = gameArea.clientWidth - 16;
-            const availH = gameArea.clientHeight - 16;
-            cell = Math.max(8, Math.floor(Math.min(availW / (cols + 1), availH / rows)));
-            pad = Math.max(6, Math.round(cell * 0.35));
-            cssW = cols * cell + pad * 2 + cell;
-            cssH = rows * cell + pad * 2;
-            const dpr = window.devicePixelRatio || 1;
-            canvas.width = Math.round(cssW * dpr);
-            canvas.height = Math.round(cssH * dpr);
-            canvas.style.width = cssW + 'px';
-            canvas.style.height = cssH + 'px';
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-
-        function draw() {
             if (!walls) return;
-            ctx.clearRect(0, 0, cssW, cssH);
-            const ex = pad + (cols - 1) * cell, ey = pad + (rows - 1) * cell;
-            const doorColor = hasKey ? colors.exit : colors.locked;
-            ctx.fillStyle = doorColor + '40';
-            ctx.fillRect(ex, ey, cell, cell);
-            const ms = Math.max(6, cell * 0.5);
-            const doorX = pad + (cols + 0.5) * cell;
-            ctx.fillStyle = doorColor;
-            ctx.fillRect(doorX - ms / 2, ey + (cell - ms) / 2, ms, ms);
-            if (!hasKey) {
-                ctx.strokeStyle = doorColor;
-                ctx.lineWidth = Math.max(1.5, cell * 0.07);
-                ctx.beginPath();
-                ctx.arc(doorX, ey + cell * 0.3, ms * 0.32, Math.PI, 2 * Math.PI);
-                ctx.stroke();
-
-                const kx = pad + (keyCell % cols + 0.5) * cell;
-                const ky = pad + (Math.floor(keyCell / cols) + 0.5) * cell;
-                ctx.strokeStyle = colors.key;
-                ctx.beginPath();
-                ctx.arc(kx - cell * 0.17, ky, cell * 0.13, 0, 2 * Math.PI);
-                ctx.moveTo(kx - cell * 0.04, ky);
-                ctx.lineTo(kx + cell * 0.26, ky);
-                ctx.lineTo(kx + cell * 0.26, ky + cell * 0.13);
-                ctx.stroke();
-            }
-
-            ctx.strokeStyle = colors.wall;
-            ctx.lineWidth = Math.max(2, Math.min(5, Math.round(cell * 0.12)));
-            ctx.lineCap = 'square';
-            ctx.beginPath();
-            for (let y = 0; y < rows; y++) {
-                for (let x = 0; x < cols; x++) {
-                    const w = walls[y * cols + x];
-                    const X = pad + x * cell, Y = pad + y * cell;
-                    if (w & 1) { ctx.moveTo(X, Y); ctx.lineTo(X + cell, Y); }
-                    if (w & 8) { ctx.moveTo(X, Y); ctx.lineTo(X, Y + cell); }
-                    if ((w & 4) && y === rows - 1) { ctx.moveTo(X, Y + cell); ctx.lineTo(X + cell, Y + cell); }
-                    if ((w & 2) && x === cols - 1) { ctx.moveTo(X + cell, Y); ctx.lineTo(X + cell, Y + cell); }
-                }
-            }
-            ctx.stroke();
-
-            if (shortcut) {
-                const x = pad + (shortcut.a % cols) * cell;
-                const y = pad + Math.floor(shortcut.a / cols) * cell;
-                const vertical = shortcut.wall === 2;
-                ctx.strokeStyle = colors.key;
-                ctx.lineWidth = Math.max(1, cell * 0.1);
-                ctx.setLineDash(hasKey ? [1, cell * 0.35] : [cell * 0.2, cell * 0.1]);
-                ctx.beginPath();
-                ctx.moveTo(x + (vertical ? 1 : 0.1) * cell, y + (vertical ? 0.1 : 1) * cell);
-                ctx.lineTo(x + (vertical ? 1 : 0.9) * cell, y + (vertical ? 0.9 : 1) * cell);
-                ctx.stroke();
-                ctx.setLineDash([]);
-            }
-            const inset = Math.max(1.5, cell * 0.16);
-            ctx.fillStyle = colors.player;
-            ctx.fillRect(pad + px * cell + inset, pad + py * cell + inset,
-                cell - 2 * inset, cell - 2 * inset);
+            view = isometricBoard(canvas, cols, rows, cols/2, rows/2, .93);
+            if (!view) return;
+            drawMazeTerrain(view, cols, rows, walls, keyCell, hasKey, shortcut);
+            terrain.width = canvas.width;
+            terrain.height = canvas.height;
+            terrain.getContext('2d').drawImage(canvas, 0, 0);
+            draw();
+        }
+        function draw() {
+            if (!view) return;
+            ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+            ctx.drawImage(terrain, 0, 0, canvas.clientWidth, canvas.clientHeight);
+            drawBoardRobot(view, px+.5, py+.5, facing);
         }
 
         // ─────────────────────── Modal ───────────────────────
         function showWinModal(isRecord) {
             const isLast = level >= LEVELS;
             modalContent.innerHTML =
-                '<h2>' + (isLast ? 'All 120 levels complete!' : 'Level ' + level + ' complete!') + '</h2>' +
+                '<h2 id="maze-result">' + (isLast ? 'All 120 levels complete!' : 'Level ' + level + ' complete!') + '</h2>' +
                 '<p>Moves: ' + moves + ' · Time: ' + fmtTime(elapsed) + '</p>' +
                 (isRecord ? '<p class="record">New record!</p>' : '') +
                 '<div class="controls">' +
@@ -478,20 +355,6 @@
             }
         }
 
-        function showRules() {
-            modalContent.innerHTML =
-                '<h2>How to play</h2>' +
-                '<p>Move the square with the arrow keys (or WASD).</p>' +
-                '<p>Walk over the gold key to unlock the exit. Then reach the open exit at the bottom right. From level 11, watch for a gold shortcut that opens with the key.</p>' +
-                '<p>There are ' + LEVELS + ' levels — each one is bigger and trickier. ' +
-                'Solving a level unlocks the next one.</p>' +
-                '<div class="controls"><button id="modal-close">Close</button></div>';
-            modal.classList.add('show');
-            const close = document.getElementById('modal-close');
-            close.addEventListener('click', closeModal);
-            close.focus();
-        }
-
         function closeModal() { modal.classList.remove('show'); }
 
         // ─────────────────────── Helpers ───────────────────────
@@ -504,7 +367,7 @@
 
         // ─────────────────────── Events ───────────────────────
         window.addEventListener('keydown', (e) => {
-            if (e.target.tagName === 'INPUT') return;
+            if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('select, .collection-bar')) return;
             if (modal.classList.contains('show')) {
                 if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
                 if (e.key === 'Enter') {
@@ -516,11 +379,6 @@
             }
             const d = KEY_DIRS[e.key];
             if (!d) return;
-            if (coarseQuery.matches && !keyboardDetected) {
-                keyboardDetected = true;
-                applyGuard();
-                fitCanvas();
-            }
             e.preventDefault();
             if (!keysHeld.includes(e.key)) keysHeld.push(e.key);
             tryMove(d, false);
@@ -531,27 +389,21 @@
         });
 
         window.addEventListener('blur', () => { keysHeld = []; });
-        window.addEventListener('resize', () => {
-            if (!coarseQuery.matches || keyboardDetected) fitCanvas();
+        new ResizeObserver(fitCanvas).observe(canvas);
+        enableBoardDirections(canvas, direction => {
+            if (!modal.classList.contains('show')) {
+                const key = {up:'w', down:'s', left:'a', right:'d'}[direction];
+                tryMove(KEY_DIRS[key], false);
+            }
         });
-
-        prevBtn.addEventListener('click', () => loadLevel(level - 1));
-        nextBtn.addEventListener('click', () => loadLevel(level + 1));
+        for (let n=1; n<=LEVELS; n++) levelInput.add(new Option('Level ' + n, String(n)));
         restartBtn.addEventListener('click', () => loadLevel(level));
-        rulesBtn.addEventListener('click', showRules);
         levelInput.addEventListener('change', () => {
             const v = parseInt(levelInput.value, 10);
-            if (!isNaN(v)) loadLevel(v);
+            if (!isNaN(v)) { loadLevel(v); canvas.focus({preventScroll:true}); }
             else levelInput.value = level;
         });
-        document.getElementById('theme-toggle').addEventListener('click', () => {
-            setTimeout(refreshColors, 0);
-        });
-
-        // ─────────────────────── Init ───────────────────────
-        refreshColors();
         loadLevel(Math.min(LEVELS, progress.unlocked));
-        requestAnimationFrame(tick);
     });
     </script>
 </body>
