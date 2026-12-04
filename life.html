@@ -178,7 +178,7 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 10px;
-            padding: 12px 16px;
+            padding: 12px max(56px, calc(env(safe-area-inset-right) + 52px)) 12px 16px;
             background: rgba(26, 26, 40, 0.85);
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
@@ -376,7 +376,8 @@
 
             .topbar {
                 gap: 8px;
-                padding: 10px;
+                padding-block: 10px;
+                padding-inline-start: 10px;
             }
 
             .speed-group input {

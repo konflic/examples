@@ -15,7 +15,7 @@
     --btn-bg:     #3a3a3a;
     --btn-bg-alt: #2a2a2a;
     --btn-hover:  #4a4a4a;
-    --muted:      #666;
+    --muted:      #aaa;
 }
 
 /* ── Light theme tokens ──────────────────────────────────── */
@@ -30,7 +30,7 @@
     --btn-bg:     #e8e8e8;
     --btn-bg-alt: #f0f0f0;
     --btn-hover:  #d8d8d8;
-    --muted:      #888;
+    --muted:      #595959;
 }
 
 /* ── Reset & base ────────────────────────────────────────── */
@@ -76,6 +76,11 @@ button:hover:not(:disabled) {
 button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+}
+
+:is(a, button, select, input, [tabindex]):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
 }
 
 /* ── Layout primitives ───────────────────────────────────── */
@@ -245,14 +250,15 @@ body > .controls .btns button {
     margin-top: 2px;
 }
 
-/* ── Theme toggle button ─────────────────────────────────── */
+/* ── Hub and game navigation ─────────────────────────────── */
 .theme-toggle {
     position: fixed;
-    top: 8px;
-    right: 8px;
+    top: max(4px, env(safe-area-inset-top));
+    right: max(4px, env(safe-area-inset-right));
     z-index: 9999;
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
+    margin: 0;
     padding: 0;
     border-radius: 5px;
     font-size: 16px;
@@ -260,11 +266,55 @@ body > .controls .btns button {
     display: flex;
     align-items: center;
     justify-content: center;
-    opacity: 0.7;
 }
 
-.theme-toggle:hover:not(:disabled) {
-    opacity: 1;
+#game-menu {
+    position: fixed;
+    inset: max(52px, calc(env(safe-area-inset-top) + 48px)) max(4px, env(safe-area-inset-right)) auto auto;
+    margin: 0;
+    padding: 5px;
+    min-width: 10rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 6px 24px #0005;
+}
+
+#game-menu:popover-open {
+    display: grid;
+}
+
+#game-menu :is(a, button) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: 500 1rem system-ui, sans-serif;
+    text-decoration: none;
+}
+
+#game-menu :is(a, button):is(:hover, :focus-visible) {
+    background: var(--btn-hover);
+}
+
+@media (pointer: coarse) {
+    .theme-toggle { width: 44px; height: 44px; }
+}
+
+@media (max-width: 900px) {
+    body > h1:has(+ .controls) {
+        min-height: 44px;
+        padding-inline: 44px;
+    }
+}
+
+@media (pointer: coarse) and (min-height: 480px) {
+    body > .controls .btns button, body > .tools .tool { min-height: 44px; }
 }
 
 /* ── Animations (canonical shared versions) ──────────────── */

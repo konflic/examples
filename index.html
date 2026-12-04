@@ -13,14 +13,23 @@
             --secondary: #a29bfe;
             --dark: #1a1a2e;
             --darker: #16213e;
-            --light: #e2e2e2;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --card-hover: rgba(255, 255, 255, 0.1);
+        }
+
+        [data-theme="light"] {
+            --dark: #f5f2ff;
+            --darker: #e7eefb;
+            --secondary: #5b47bb;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --card-hover: #fff;
         }
 
         * { margin: 0; padding: 0; }
 
         body {
             background: linear-gradient(135deg, var(--dark), var(--darker));
-            color: var(--light);
+            color: var(--text);
             min-height: 100vh;
             padding: 2rem;
         }
@@ -49,7 +58,7 @@
         }
 
         .game-card {
-            background: rgba(255, 255, 255, 0.05);
+            background: var(--card-bg);
             border-radius: 12px;
             padding: 1.5rem;
             transition: all 0.3s ease;
@@ -58,15 +67,15 @@
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
         }
 
-        .game-card:hover {
+        .game-card:is(:hover, :focus-visible) {
             transform: translateY(-5px);
-            background: rgba(255, 255, 255, 0.1);
+            background: var(--card-hover);
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
         }
 
-        .game-card a {
+        a.game-card {
             text-decoration: none;
-            color: var(--light);
+            color: var(--text);
             font-weight: 500;
             font-size: 1.2rem;
             display: flex;
@@ -84,7 +93,7 @@
         footer {
             margin-top: 3rem;
             text-align: center;
-            color: rgba(255, 255, 255, 0.6);
+            color: var(--muted);
             font-size: 0.9rem;
         }
 
@@ -140,7 +149,7 @@
             var isMobile = mobileQuery.matches;
             var visible = GAMES.filter(function(g) { return !(isMobile && g.desktopOnly); });
             grid.innerHTML = visible.map(function(g) {
-                return '<div class="game-card"><a href="' + g.href + '"><i class="' + g.icon + '"></i><span>' + g.name + '</span></a></div>';
+                return '<a class="game-card" href="' + g.href + '"><i class="' + g.icon + '" aria-hidden="true"></i><span>' + g.name + '</span></a>';
             }).join("");
         }
 

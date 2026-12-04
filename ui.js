@@ -4,18 +4,50 @@
    before the game's own inline script.
    ============================================================ */
 
-// initThemeToggle — apply saved theme and wire the #theme-toggle button
-function initThemeToggle() {
-    let t = localStorage.getItem('ui-theme') || 'dark';
-    document.documentElement.dataset.theme = t;
+function initGameControls() {
     const btn = document.getElementById('theme-toggle');
     if (!btn) return;
-    btn.textContent = t === 'dark' ? '☀' : '☾';
+
+    const onHub = Boolean(document.getElementById('games-grid'));
+    if (!onHub) {
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = btn.className;
+        trigger.setAttribute('popovertarget', 'game-menu');
+        trigger.setAttribute('aria-label', 'Game menu');
+        trigger.title = 'Game menu';
+        trigger.textContent = '☰';
+
+        const menu = document.createElement('nav');
+        menu.id = 'game-menu';
+        menu.setAttribute('popover', 'auto');
+        menu.setAttribute('aria-label', 'Game menu');
+        const home = document.createElement('a');
+        home.href = 'index.html';
+        home.textContent = 'All games';
+        home.setAttribute('autofocus', '');
+        btn.before(trigger, menu);
+        btn.className = '';
+        menu.append(home, btn);
+        // Keep keyboard shortcuts in the game from intercepting menu commands.
+        menu.addEventListener('keydown', event => event.stopPropagation());
+        trigger.addEventListener('keydown', event => {
+            if (event.key === ' ') event.stopPropagation();
+        });
+    }
+
+    function showTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        const label = theme === 'dark' ? 'Use light theme' : 'Use dark theme';
+        btn.textContent = onHub ? (theme === 'dark' ? '☀' : '☾') : label;
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+    }
+    showTheme(localStorage.getItem('ui-theme') || 'dark');
     btn.addEventListener('click', () => {
-        t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = t;
-        localStorage.setItem('ui-theme', t);
-        btn.textContent = t === 'dark' ? '☀' : '☾';
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        showTheme(theme);
+        localStorage.setItem('ui-theme', theme);
     });
 }
 
@@ -64,9 +96,8 @@ function shuffle(arr, rand) {
     return a;
 }
 
-// Apply the saved theme as early as possible (runs immediately if DOM is already parsed)
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initThemeToggle);
+    document.addEventListener('DOMContentLoaded', initGameControls);
 } else {
-    initThemeToggle();
+    initGameControls();
 }
