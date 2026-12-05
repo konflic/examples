@@ -67,7 +67,7 @@
         advance.onclick = () => { showLevel(next); field.focus({preventScroll:true}); };
         bank.replaceChildren(advance);
         advance.focus({preventScroll:true});
-        if (finished) celebrateWin(labels.complete);
+        celebrateWin(finished ? labels.complete : '');
     }
     function showLevel(index) {
         level = index;
