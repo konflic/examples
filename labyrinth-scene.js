@@ -39,7 +39,15 @@ function drawMazeTerrain(view, cols, rows, walls, keyCell, hasKey, shortcut) {
     pieces.sort((a,b) => view.depth(a.x,a.y)-view.depth(b.x,b.y));
     for (const p of pieces) box(p.x,p.y,p.base,p.w,p.h,p.top,p.color);
     if (!hasKey) {
-        const [u,v] = project(keyCell%cols+.5, Math.floor(keyCell/cols)+.5,.20);
+        const x = keyCell%cols+.5, y = Math.floor(keyCell/cols)+.5;
+        if (view.ring) {
+            view.ring(x-.17,y,.13,.195,gold[0],.075);
+            box(x+.09,y,.15,.37,.075,.075,gold);
+            box(x+.245,y+.07,.15,.075,.19,.075,gold);
+            box(x+.12,y+.05,.15,.065,.13,.075,gold);
+            return;
+        }
+        const [u,v] = project(x,y,.20);
         // Keep the key's cutout legible on a phone even on the last 28×28 maze.
         const unit = Math.max(12,scale);
         ctx.save();

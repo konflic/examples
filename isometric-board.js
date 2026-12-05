@@ -1,7 +1,50 @@
 'use strict';
 
+// Phones use the existing Canvas board. Fetch the 3D library only for the desktop layout.
+function useDesktopBoard(load, change) {
+    if (location.protocol === 'file:') return;
+    let loading, revision = 0;
+    function sync() {
+        const request = ++revision;
+        if (!desktopGameLayout.matches) { change(null); return; }
+        loading ??= load();
+        loading.then(module => {
+            if (request === revision) change(module);
+        }).catch(error => console.warn('Using the Canvas board.', error));
+    }
+    desktopGameLayout.addEventListener('change', sync);
+    sync();
+}
+
+const threeGridViews = new WeakMap();
+function enableThreeGrid(canvas, redraw) {
+    let scene, unavailable = false;
+    useDesktopBoard(() => import('./three-grid.js'), module => {
+        if (module && !scene && !unavailable) {
+            scene = module.createThreeGrid(canvas, () => {
+                unavailable = true;
+                threeGridViews.delete(canvas);
+                scene.surface.remove();
+                redraw();
+            });
+            unavailable = !scene;
+        }
+        if (!scene || unavailable) return;
+        scene.surface.hidden = !module;
+        if (module) {
+            canvas.width = canvas.width; // Clear the fallback's last frame.
+            threeGridViews.set(canvas, scene);
+        } else {
+            threeGridViews.delete(canvas);
+        }
+        redraw();
+    });
+}
+
 // One orthographic camera for the grid puzzle games. World Z is height.
 function isometricBoard(canvas, columns, rows, centerX = (columns + 1) / 2, centerY = (rows + 1) / 2, fit = .86) {
+    const three = threeGridViews.get(canvas);
+    if (three) return three.begin(columns, rows, centerX, centerY, fit);
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return null;
     const ctx = canvas.getContext('2d');

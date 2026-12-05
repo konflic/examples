@@ -9,12 +9,13 @@
         ['#e1ba95','#c0987a','#9a7661']
     ];
     const lot = document.getElementById('lot');
-    const canvas = document.getElementById('parking-scene');
+    const flatCanvas = document.getElementById('parking-scene');
+    let canvas = flatCanvas, threeScene, pendingScene;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let view, frame = 0, exitStart = 0;
     const backward = document.getElementById('backward');
     const forward = document.getElementById('forward');
-    let cars, selected, history, spaces, solved, drag, level;
+    let cars, selected, history, spaces, solved, drag, level, groundTap;
     const campaign = createPuzzleCampaign({
         levels: parkingLevels,
         storageKey: 'parking-escape-campaign-v1',
@@ -24,6 +25,8 @@
 
     function loadLevel(layout) {
         cancelDrag();
+        view = null;
+        groundTap = false;
         lot.querySelectorAll('.vehicle').forEach(button => button.remove());
         level = layout;
         columns = layout.rows[0].length;
@@ -53,7 +56,6 @@
             car.paint = id === 'X' ? ['#ef7667','#dc594d','#b34743'] : paint[(id.charCodeAt(0) - 65) % paint.length];
             button.addEventListener('focus', () => select(car));
             button.addEventListener('click', () => select(car));
-            button.addEventListener('pointerdown', event => beginDrag(event, car));
             cars.push(car);
             lot.append(button);
         }));
@@ -63,9 +65,16 @@
 
     function draw(now) {
         frame = 0;
+        if (pendingScene && !drag) {
+            switchCanvas(pendingScene.canvas, pendingScene.scene);
+            pendingScene = null;
+        }
         const departure = solved ? (reduced.matches ? 1 : Math.max(0, Math.min(1, (now - exitStart) / 480))) : null;
-        view = drawParkingLot(canvas, columns, rows, exitRow, cars, selected, travelRange(selected), drag, departure);
-        if (departure !== null && departure < 1) redraw();
+        const range = travelRange(selected);
+        view = threeScene
+            ? threeScene.draw(columns, rows, exitRow, cars, selected, range, drag, departure, now, reduced.matches)
+            : drawParkingLot(canvas, columns, rows, exitRow, cars, selected, range, drag, departure);
+        if (view?.animating || (departure !== null && departure < 1)) redraw();
     }
     function redraw() {
         if (!frame) frame = requestAnimationFrame(draw);
@@ -73,6 +82,11 @@
     function groundAt(event) {
         const bounds = canvas.getBoundingClientRect();
         return view.ground(event.clientX - bounds.left, event.clientY - bounds.top);
+    }
+    function carAt(event) {
+        if (!view?.pick) return cars.find(item => item.button === event.target);
+        const bounds = canvas.getBoundingClientRect();
+        return view.pick(event.clientX - bounds.left, event.clientY - bounds.top);
     }
 
     // Only the two ends of the vehicle can enter a new square.
@@ -167,14 +181,17 @@
         if (!drag) return;
         const {car, pointerId} = drag;
         drag = null;
+        lot.style.cursor = '';
         if (car.button.hasPointerCapture(pointerId)) car.button.releasePointerCapture(pointerId);
         redraw();
     }
     function beginDrag(event, car) {
         if (!view || solved || drag || !event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
         select(car);
         car.button.focus({preventScroll: true});
         car.button.setPointerCapture(event.pointerId);
+        if (threeScene) lot.style.cursor = 'grabbing';
         drag = {
             car, pointerId: event.pointerId, pos: car.pos,
             start: groundAt(event)[car.horizontal ? 0 : 1], range: travelRange(car)
@@ -186,11 +203,20 @@
         return Math.max(range.min, Math.min(range.max, car.pos + distance));
     }
 
+    lot.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0 || drag) return;
+        const car = carAt(event);
+        groundTap = !car;
+        if (car) beginDrag(event, car);
+    });
     // A drag is handled by the vehicle. Keep the next tap available for Undo or another car.
     lot.addEventListener('touchstart', event => {
         if (event.target.closest('.vehicle') && event.touches.length === 1) event.preventDefault();
     }, {passive: false});
     lot.addEventListener('pointermove', event => {
+        if (threeScene && !drag && event.pointerType === 'mouse') {
+            lot.style.cursor = !solved && carAt(event) ? 'grab' : '';
+        }
         if (drag?.pointerId !== event.pointerId) return;
         drag.pos = pointerPosition(event);
         redraw();
@@ -199,6 +225,7 @@
         if (drag?.pointerId !== event.pointerId) return;
         const car = drag.car, pos = Math.round(pointerPosition(event));
         drag = null;
+        lot.style.cursor = '';
         slide(car, pos);
     });
     for (const type of ['pointercancel', 'lostpointercapture']) {
@@ -207,7 +234,7 @@
         });
     }
     lot.addEventListener('click', event => {
-        if (event.target !== lot || !view || solved || drag) return;
+        if (event.target !== lot || !groundTap || !view || solved || drag) return;
         const [x,y] = groundAt(event).map(Math.floor);
         if (x < 0 || y < 0 || y >= rows || x >= columns) return;
         if ((selected.horizontal ? y : x) !== selected.lane) return;
@@ -226,6 +253,42 @@
     });
     backward.addEventListener('click', () => slide(selected, selected.pos - 1));
     forward.addEventListener('click', () => slide(selected, selected.pos + 1));
-    new ResizeObserver(redraw).observe(canvas);
+    const resize = new ResizeObserver(redraw);
+    resize.observe(lot);
     campaign.restart();
+
+    // Keep the playable Canvas board while the local Three.js module loads.
+    function switchCanvas(next, scene) {
+        cancelDrag();
+        canvas.replaceWith(next);
+        canvas = next;
+        threeScene = scene;
+        view = null;
+        groundTap = false;
+        lot.classList.toggle('three-lot', !!scene);
+        for (const car of cars) car.button.removeAttribute('style');
+        redraw();
+    }
+    let desktopScene, unavailable = false;
+    useDesktopBoard(() => import('./parking-three.js'), module => {
+        if (!module) {
+            pendingScene = null;
+            if (threeScene) switchCanvas(flatCanvas, null);
+            return;
+        }
+        if (unavailable) return;
+        if (!desktopScene) {
+            const next = flatCanvas.cloneNode(false);
+            const scene = module.createParkingScene(next);
+            if (!scene) { unavailable = true; return; }
+            next.addEventListener('webglcontextlost', () => {
+                unavailable = true;
+                pendingScene = null;
+                if (threeScene) switchCanvas(flatCanvas, null);
+            }, {once: true});
+            desktopScene = {canvas: next, scene};
+        }
+        pendingScene = desktopScene;
+        redraw();
+    });
 })();

@@ -11,6 +11,8 @@ body { margin: 0; }
 .board-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #room { min-height: 2em; margin: 12px 0 0; color: var(--accent2); font-weight: 650; }
 .board-stage { position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, var(--surface), var(--stage) 75%); border: 1px solid var(--border); border-radius: 20px; }
+.board-stage .three-board-layer { position: absolute; pointer-events: none; }
+.board-stage .three-board-layer[hidden] { display: none; }
 .board-puzzle details { margin: 16px 0; font-size: .83rem; color: var(--muted); line-height: 1.5; }
 .board-puzzle details a { color: var(--accent); }
 .board-puzzle summary { cursor: pointer; }

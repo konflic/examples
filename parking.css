@@ -15,6 +15,13 @@
     cursor: grab;
 }
 #lot .vehicle:active { cursor: grabbing; }
+#lot.three-lot { touch-action: none; }
+#lot.three-lot .vehicle {
+    width: 28px;
+    height: 28px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
 .steering { display: flex; align-items: center; justify-content: center; gap: 7px; }
 .steering span { margin-right: 7px; color: var(--text); font-weight: 650; }
 .steering button { min-width: 46px; min-height: 44px; font-size: 19px; line-height: 1; }

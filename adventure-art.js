@@ -13,6 +13,7 @@ const adventureColors = {
 };
 
 function adventurePrism(v,x,y,z,base,top,height,colors,sides=8) {
+    if (v.prism) { v.prism(x,y,z,base,top,height,colors,sides); return; }
     const bottom=[], lid=[];
     for (let i=0;i<sides;i++) {
         const a=i*2*Math.PI/sides;
@@ -120,6 +121,7 @@ function drawAdventureExhibit(v,x,y,z,exhibit) {
 }
 
 function adventureBadge(v,x,y,z,text,active=false) {
+    if (v.badge) return v.badge(x,y,z,text,active);
     const {ctx}=v, [u,w]=v.project(x,y,z), size=Math.max(11,Math.min(18,v.scale*.29));
     ctx.font='750 '+size+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     const width=ctx.measureText(text).width+size*.86, height=size*1.35;
@@ -136,5 +138,9 @@ function drawCarriedExhibit(view,x,y,exhibit) {
         box:(u,v,z,w,l,h,col)=>view.box(x+u*scale,y+v*scale,.35+z*scale,w*scale,l*scale,h*scale,col),
         face:(col,points)=>view.face(col,points.map(([u,v,z])=>[x+u*scale,y+v*scale,.35+z*scale]))
     };
+    if (view.prism) {
+        miniature.prism=(u,v,z,base,top,h,col,sides)=>view.prism(x+u*scale,y+v*scale,.35+z*scale,
+            base*scale,top*scale,h*scale,col,sides);
+    }
     drawAdventureExhibit(miniature,0,0,0,exhibit);
 }

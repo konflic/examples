@@ -152,7 +152,9 @@
         objects.sort((a,b)=>view.depth(a.x,a.y)-view.depth(b.x,b.y) || Number(a.art==='robot')-Number(b.art==='robot'));
         hitBoxes=[];
         for (const o of objects) {
-            if (o.art!=='gallery') {
+            if (o.art!=='gallery' && view.shadow) {
+                view.shadow(o.x+.54,o.y+.57);
+            } else if (o.art!=='gallery') {
                 const [sx,sy]=view.project(o.x+.54,o.y+.57,.015), ctx=view.ctx;
                 ctx.beginPath();ctx.ellipse(sx,sy,view.scale*.31,view.scale*.12,.16,0,Math.PI*2);
                 ctx.fillStyle='#283c4628';ctx.fill();
@@ -182,6 +184,7 @@
                 hitBoxes.push({id:o.id,u,v,w:w+5,h:h+5});
             }
         }
+        view.finish?.();
         if (motion) requestDraw();
     }
     function requestDraw() { if (!frame) frame=requestAnimationFrame(draw); }
@@ -219,4 +222,5 @@
     });
     new ResizeObserver(requestDraw).observe(canvas);
     campaign.restart();
+    enableThreeGrid(canvas, requestDraw);
 })();

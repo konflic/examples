@@ -321,16 +321,25 @@
             view = isometricBoard(canvas, cols, rows, cols/2, rows/2, .93);
             if (!view) return;
             drawMazeTerrain(view, cols, rows, walls, keyCell, hasKey, shortcut);
-            terrain.width = canvas.width;
-            terrain.height = canvas.height;
-            terrain.getContext('2d').drawImage(canvas, 0, 0);
+            if (view.saveTerrain) {
+                view.saveTerrain();
+            } else {
+                terrain.width = canvas.width;
+                terrain.height = canvas.height;
+                terrain.getContext('2d').drawImage(canvas, 0, 0);
+            }
             draw();
         }
         function draw() {
             if (!view) return;
-            ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-            ctx.drawImage(terrain, 0, 0, canvas.clientWidth, canvas.clientHeight);
+            if (view.beginActors) {
+                view.beginActors();
+            } else {
+                ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+                ctx.drawImage(terrain, 0, 0, canvas.clientWidth, canvas.clientHeight);
+            }
             drawBoardRobot(view, px+.5, py+.5, facing);
+            view.finish?.();
         }
 
         // ─────────────────────── Modal ───────────────────────
@@ -402,6 +411,7 @@
             else levelInput.value = level;
         });
         loadLevel(Math.min(LEVELS, progress.unlocked));
+        enableThreeGrid(canvas, fitCanvas);
     });
     </script>
 </body>

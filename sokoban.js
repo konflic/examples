@@ -71,13 +71,13 @@
         player = last.player; facing = last.facing; update(); redraw();
     }
 
-    // Orthographic projection. Each solid is built from its top and two visible faces.
     function draw(now) {
         frame = 0;
         const view = isometricBoard(canvas, stride - 2, rows);
         if (!view) return;
         const {box, project, scale: size} = view;
         function ring(x,y,r,z,color,width) {
+            if (view.ring) { view.ring(x,y,r,z,color,width); return; }
             ctx.beginPath();
             for (let i=0; i<=40; i++) {
                 const a=i*Math.PI/20, [u,v]=project(x+Math.cos(a)*r, y+Math.sin(a)*r,z);
@@ -116,6 +116,7 @@
                 drawBoardRobot(view, x, y, directions[facing]);
             }
         }
+        view.finish?.();
         if (t<1) redraw(); else motion=null;
     }
     function redraw() { if (!frame) frame=requestAnimationFrame(draw); }
@@ -130,4 +131,5 @@
     enableBoardDirections(canvas, move);
     new ResizeObserver(redraw).observe(canvas);
     campaign.restart();
+    enableThreeGrid(canvas, redraw);
 })();

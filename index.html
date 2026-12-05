@@ -62,16 +62,16 @@
             ['cryptograms.html', 'Cryptograms', 'Decode a secret message.', 'A?Z']
         ]],
         ['numbers', 'Numbers & counting', [
-            ['board-adventures.html?game=planks', 'Plank Patrol', 'Count planks and build a way across the river.', {src:'pictures/plank-patrol.webp'}],
+            ['board-adventures.html?game=planks', 'Plank Patrol', 'Count planks and build a way across the river.', {src:'pictures/plank-patrol.webp', board3D:true}],
             ['learning.html?game=frames', 'Flash Count', 'Remember the dots in a ten-frame.', '●●○'],
             ['counting.html', 'Counting Game', 'Count the objects on the board.', '123'],
             ['arithmetic.html', 'Arithmetic Trainer', 'Choose the answer to each equation.', '2+3'],
             ['numorder.html', 'Number Order', 'Catch numbers in ascending order.', '357', 'Larger screen recommended']
         ]],
         ['logic', 'Memory & logic', [
-            ['board-adventures.html?game=museum', 'Museum Mix-Up', 'Remember a gallery and put its treasures back.', {src:'pictures/museum-mixup.webp'}],
-            ['sokoban.html', 'Sokoban 3D', 'Push crates onto their targets in 48 warehouse puzzles.', {src:'pictures/sokoban.webp'}],
-            ['parking.html', 'Parking Escape', 'Free the star car from a 3D parking lot.', {src:'pictures/parking.webp'}],
+            ['board-adventures.html?game=museum', 'Museum Mix-Up', 'Remember a gallery and put its treasures back.', {src:'pictures/museum-mixup.webp', board3D:true}],
+            ['sokoban.html', 'Sokoban 3D', 'Push crates onto their targets in 48 warehouse puzzles.', {src:'pictures/sokoban.webp', board3D:true}],
+            ['parking.html', 'Parking Escape', 'Free the star car from a 3D parking lot.', {src:'pictures/parking.webp', board3D:true}],
             ['memory.html', 'Memory Game', 'Turn over cards to find every pair.', '◆?◆'],
             ['learning.html?game=patterns', 'Pattern Detective', 'Find the missing shape in a pattern.', '●▲●'],
             ['picture.html', 'Picture Puzzle', 'Reveal tiles and guess the picture.', '▦▨▧'],
@@ -80,7 +80,7 @@
             ['visibility-towers.html', 'Visibility Towers', 'Place towers to match the skyline clues.', '▂▆▄'],
             ['truth-tellers.html', 'Truth-Tellers', 'Work out who is telling the truth.', '?✓?'],
             ['tile-toggle.html', 'Tile Toggle', 'Flip neighboring tiles to solve the board.', '□▣□'],
-            ['labyrinth.html', 'Labyrinth', 'Guide the robot through a 3D maze to the key and exit.', {src:'pictures/labyrinth.webp'}]
+            ['labyrinth.html', 'Labyrinth', 'Guide the robot through a 3D maze to the key and exit.', {src:'pictures/labyrinth.webp', board3D:true}]
         ]],
         ['studio', 'Arcade & workshop', [
             ['bricks.html', 'Bricks', 'Stack shapes into a stable tower.', '▦◆▤', 'Mouse recommended'],
@@ -116,6 +116,7 @@
         const sections=[];
         for (const [family,title,games] of shelves) {
             const visible = games.filter(g => !mobile.matches || showAll.checked || !g[4]);
+            if (mobile.matches) visible.sort((a,b) => Number(Boolean(a[3].board3D)) - Number(Boolean(b[3].board3D)));
             if (!visible.length) continue;
             const section=document.createElement('section'), heading=document.createElement('h2'), list=document.createElement('div');
             section.id=family; section.className='shelf '+family; heading.textContent=title; list.className='shelf-list';
