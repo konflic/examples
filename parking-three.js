@@ -2,7 +2,7 @@ import {
     BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute,
     Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial, SRGBColorSpace
 } from './vendor/three-0.187.0/three.module.js';
-import {createThreeBoard} from './three-board.js';
+import {createThreeBoard} from './three-board.js?v=top-view-1';
 
 // A beveled footprint with a narrower roof gives the bodywork and windows sloping sides.
 function bodyGeometry(length, width, topLength, topWidth) {

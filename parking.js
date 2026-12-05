@@ -279,7 +279,7 @@
         redraw();
     }
     let desktopScene, unavailable = false;
-    useDesktopBoard(() => import('./parking-three.js'), module => {
+    useDesktopBoard(() => import('./parking-three.js?v=top-view-1'), module => {
         if (!module) {
             pendingScene = null;
             if (threeScene) switchCanvas(flatCanvas, null);
