@@ -223,13 +223,13 @@
             <button id="fetch-spacex">Random SpaceX photo</button>
             <label class="upload-label ui-button">Upload a photo<input type="file" id="file-upload" accept="image/*"></label>
         </div>
-        <details><summary>Image credits</summary>
+        <details data-game-menu><summary>Image credits</summary>
             <p>Illustrations by Google, adapted from <a href="https://github.com/googlefonts/noto-emoji/tree/v2.047">Noto Emoji</a> under the <a href="licenses/noto-emoji.txt">Apache 2.0 license</a>.
             Photographs by Stefan van der Walt, Rachel Michetti and SpaceX, via <a href="https://scikit-image.org/docs/stable/api/skimage.data.html">scikit-image</a>.</p>
         </details>
         <div id="loading" style="display: none; margin-top: 15px; color: var(--accent);">Loading SpaceX image...</div>
 
-        <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
+        <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;" data-game-menu data-menu-owner=".upload-container">
             <h3 style="margin-bottom: 10px; color: var(--accent);">Grid Settings</h3>
             <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
                 <div>
@@ -272,8 +272,8 @@
     <div class="stats">
         <div>Blocks left: <span id="blocks-left">36</span></div>
         <a id="download-link" href="#" download="spacex-image.jpg"
-            style="display: none; color: var(--accent); text-decoration: none; font-size: 14px;">📥 Download Image</a>
-        <button id="new-game">New Game</button>
+            style="display: none; color: var(--accent); text-decoration: none; font-size: 14px;" data-game-menu data-menu-owner=".picture-page > .stats">📥 Download Image</a>
+        <button id="new-game" data-game-menu data-menu-owner=".picture-page > .stats">New Game</button>
     </div>
 
     <audio id="sound1" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-216.mp3"
@@ -693,6 +693,7 @@
 
             function initializeGame() {
                 const aspectRatio = targetImage.naturalWidth / targetImage.naturalHeight;
+                imageWrapper.style.setProperty('--picture-ratio', aspectRatio);
                 const dimensions = getGridDimensions();
 
                 // Adjust grid dimensions based on aspect ratio

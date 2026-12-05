@@ -344,7 +344,7 @@
             as fast as you can!
         </p>
 
-        <div class="alphabet-select">
+        <div class="alphabet-select" data-game-menu data-menu-owner="#setupPanel">
             <label class="alphabet-option selected" id="optionEn">
                 <input type="radio" name="alphabet" value="en" checked>
                 <span class="radio"></span>
@@ -375,7 +375,7 @@
                 </div>
             </div>
 
-            <button class="restart-btn" id="restartBtn">Restart</button>
+            <button class="restart-btn" id="restartBtn" data-game-menu data-menu-owner="#gameContainer">Restart</button>
         </div>
 
         <div class="game-board" id="gameBoard"></div>
@@ -448,9 +448,12 @@
 
         function calculateOptimalGridSize() {
             const compact = window.innerWidth <= 900;
-            const side = Math.max(30, Math.min(80, Math.floor(Math.min(
-                (window.innerWidth - (compact ? 45 : 360)) / gridSize - 6,
-                (window.innerHeight - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-height')) - (compact ? 210 : 70)) / gridSize - 6
+            const boardWidth = desktopGameLayout.matches
+                ? gameContainer.clientWidth - gameContainer.querySelector('.game-left-panel').offsetWidth - 88
+                : window.innerWidth - (compact ? 45 : 360);
+            const side = Math.max(30, Math.min(desktopGameLayout.matches ? 146 : 80, Math.floor(Math.min(
+                boardWidth / gridSize - 6,
+                (window.innerHeight - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-height')) - (desktopGameLayout.matches ? 100 : compact ? 210 : 70)) / gridSize - 6
             ))));
             gameBoard.style.setProperty('--cell-size', side + 'px');
             gameBoard.style.gridTemplateColumns = 'repeat(' + gridSize + ', var(--cell-size))';
@@ -587,7 +590,7 @@
         playAgainBtn.addEventListener('click', resetGame);
         
         // Recalculate grid size on window resize
-        window.addEventListener('resize', () => {
+        onGameFieldResize(() => {
             if (document.body.classList.contains('game-active')) {
                 setTimeout(calculateOptimalGridSize, 100);
             }

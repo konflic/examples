@@ -4,6 +4,142 @@
    before the game's own inline script.
    ============================================================ */
 
+const desktopGameLayout = matchMedia('(min-width: 901px) and (min-height: 521px) and (pointer: fine)');
+
+// Canvas and grid games use this when measuring the space available for play.
+function onGameFieldResize(callback) {
+    window.addEventListener('resize', callback);
+    window.addEventListener('gamesidebarchange', callback);
+}
+
+function addFullscreenToggle(menu) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'fullscreen-toggle';
+    button.innerHTML = '<span aria-hidden="true">⛶</span><span class="fullscreen-label"></span>';
+    const root = document.documentElement;
+    const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+    const leave = document.exitFullscreen || document.webkitExitFullscreen;
+    const available = enter && leave && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true);
+    const active = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const status = document.createElement('small');
+    status.setAttribute('role', 'status');
+    function update() {
+        const label = available ? (active() ? 'Exit fullscreen' : 'Enter fullscreen') : 'Fullscreen unavailable';
+        button.lastElementChild.textContent = label;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.disabled = !available;
+        button.setAttribute('aria-pressed', String(active()));
+    }
+    button.addEventListener('click', async event => {
+        status.textContent = '';
+        try {
+            if (active()) await leave.call(document);
+            else await enter.call(root);
+            if (menu.matches(':popover-open')) menu.hidePopover();
+            if (desktopGameLayout.matches && event.detail) button.blur();
+        } catch {
+            status.textContent = 'The browser could not switch fullscreen.';
+            if (menu.hasAttribute('popover') && !menu.matches(':popover-open')) menu.showPopover();
+        }
+        update();
+    });
+    document.addEventListener('fullscreenchange', update);
+    document.addEventListener('webkitfullscreenchange', update);
+    menu.append(button, status);
+    update();
+    return button;
+}
+
+// Preserve each control's listeners, values and original mobile position.
+function mountGameSidebar(header, menu, trigger, fullscreen, theme, home) {
+    const root = document.documentElement;
+    const settings = document.createElement('div');
+    settings.className = 'game-menu-settings';
+    menu.prepend(settings);
+    const items = Array.from(document.querySelectorAll('[data-game-menu]'), node => {
+        const marker = document.createComment('game menu');
+        node.before(marker);
+        const wrapper = document.createElement('div');
+        const owner = node.dataset.menuOwner && document.querySelector(node.dataset.menuOwner);
+        if (owner) {
+            const sync = () => { wrapper.hidden = !owner.getClientRects().length; };
+            new MutationObserver(sync).observe(owner, {attributes:true, attributeFilter:['class','style','hidden']});
+            sync();
+        }
+        return {node, marker, wrapper, originalLabel:node.dataset.menuLabel ? node.textContent : null};
+    });
+    let expanded = true;
+    try { expanded = localStorage.getItem('game-sidebar') !== 'closed'; } catch { /* Optional preference. */ }
+    function showDock() {
+        root.dataset.gameSidebar = expanded ? 'open' : 'closed';
+        menu.hidden = !expanded;
+        trigger.setAttribute('aria-expanded', String(expanded));
+        trigger.title = expanded ? 'Collapse game menu' : 'Expand game menu';
+        trigger.setAttribute('aria-label', trigger.title);
+    }
+    const wideScreen = matchMedia('(min-width: 901px) and (min-height: 521px)');
+    let layout;
+    function arrange() {
+        const nextLayout = desktopGameLayout.matches ? 'sidebar' : wideScreen.matches ? 'topbar' : 'popover';
+        if (layout === nextLayout) return;
+        layout = nextLayout;
+        header.classList.toggle('compact', layout !== 'topbar');
+        trigger.hidden = layout === 'topbar';
+        menu.append(theme, home);
+        if (menu.matches(':popover-open')) menu.hidePopover();
+        if (desktopGameLayout.matches) {
+            menu.removeAttribute('popover');
+            trigger.removeAttribute('popovertarget');
+            trigger.setAttribute('aria-controls', menu.id);
+            header.insertBefore(fullscreen, menu);
+            showDock();
+        } else {
+            delete root.dataset.gameSidebar;
+            menu.hidden = false;
+            menu.setAttribute('popover', 'auto');
+            trigger.setAttribute('popovertarget', menu.id);
+            trigger.removeAttribute('aria-expanded');
+            trigger.title = 'Game menu';
+            trigger.setAttribute('aria-label', 'Game menu');
+            if (layout === 'topbar') header.append(theme, fullscreen);
+            else menu.insertBefore(fullscreen, settings.nextSibling);
+        }
+        for (const {node, marker, wrapper, originalLabel} of items) {
+            if (desktopGameLayout.matches) {
+                settings.append(wrapper);
+                wrapper.append(node);
+                if (originalLabel !== null) node.textContent = node.dataset.menuLabel;
+            } else if (node.parentNode === wrapper) {
+                marker.after(node);
+                wrapper.remove();
+                if (originalLabel !== null) node.textContent = originalLabel;
+            }
+        }
+        if (desktopGameLayout.matches) requestAnimationFrame(() => window.dispatchEvent(new Event('gamesidebarchange')));
+    }
+    function toggleDock() {
+        expanded = !expanded;
+        showDock();
+        window.dispatchEvent(new Event('gamesidebarchange'));
+        try { localStorage.setItem('game-sidebar', expanded ? 'open' : 'closed'); } catch { /* Optional preference. */ }
+    }
+    trigger.addEventListener('click', event => {
+        if (!desktopGameLayout.matches) return;
+        toggleDock();
+        if (!expanded && event.detail) trigger.blur();
+    });
+    header.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && desktopGameLayout.matches && expanded && !document.fullscreenElement) {
+            toggleDock(); trigger.focus();
+        }
+    });
+    arrange();
+    desktopGameLayout.addEventListener('change', arrange);
+    wideScreen.addEventListener('change', arrange);
+}
+
 function initGameControls() {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -23,7 +159,6 @@ function initGameControls() {
     header.append(crumb);
     document.body.prepend(header);
 
-    const compact = matchMedia('(max-width: 900px), (max-height: 520px)');
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'collection-trigger';
@@ -41,12 +176,12 @@ function initGameControls() {
     header.append(trigger, menu);
     header.addEventListener('keydown', event => event.stopPropagation());
 
-    function layout() {
-        const small = !onHub && compact.matches;
-        if (menu.matches(':popover-open')) menu.hidePopover();
-        header.classList.toggle('compact', small);
-        trigger.hidden = !small;
-        (small ? menu : header).append(btn);
+    trigger.hidden = onHub;
+    if (onHub) {
+        header.append(btn);
+    } else {
+        const fullscreen = addFullscreenToggle(menu);
+        mountGameSidebar(header, menu, trigger, fullscreen, btn, home);
     }
 
     function showTheme(theme) {
@@ -59,8 +194,6 @@ function initGameControls() {
         btn.title = label;
         btn.setAttribute('aria-label', label);
     }
-    layout();
-    compact.addEventListener('change', layout);
     showTheme(localStorage.getItem('ui-theme') || 'dark');
     btn.addEventListener('click', () => {
         const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';

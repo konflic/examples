@@ -111,7 +111,7 @@
 <body class="puzzle-page">
     <h1>Visibility Towers</h1>
     <div class="controls">
-        <div class="field">
+        <div class="field" data-game-menu>
             <label for="diff-select">Difficulty:</label>
             <select id="diff-select">
                 <option value="easy">Easy · 4×4</option>
@@ -120,30 +120,30 @@
             </select>
         </div>
         <div class="btns">
-            <button id="new-btn">New Puzzle</button>
-            <button id="restart-btn">Restart</button>
+            <button data-game-menu id="new-btn">New Puzzle</button>
+            <button id="restart-btn" data-game-menu>Restart</button>
             <button id="check-btn" class="ui-primary">Check</button>
             <button id="hint-btn">Hint</button>
-            <button id="rules-btn">?</button>
+            <button id="rules-btn" data-game-menu data-menu-label="How to play">?</button>
         </div>
     </div>
     <div class="stats">
         <div class="stat"><span class="stat-label">Time</span><span class="stat-value" id="timer">0:00</span></div>
         <div class="stat"><span class="stat-label">Moves</span><span class="stat-value" id="moves">0</span></div>
         <div class="stat"><span class="stat-label">Hints</span><span class="stat-value" id="hint-count">0</span></div>
-        <div class="stat"><span class="stat-label">Seed</span><span class="stat-value" id="seed-display">–</span></div>
+        <div class="stat" data-game-menu><span class="stat-label">Seed</span><span class="stat-value" id="seed-display">–</span></div>
     </div>
     <div class="game-area">
         <div id="board-wrap" class="board-wrap"></div>
     </div>
     <div id="keypad" class="keypad"></div>
     <div class="controls" style="margin-top:2px">
-        <div class="field">
+        <div class="field" data-game-menu>
             <label for="seed-input">Seed:</label>
             <input id="seed-input" type="number" style="width:90px;padding:5px;border:1px solid var(--border);border-radius:5px;background:var(--btn-bg-alt);color:var(--text)">
         </div>
         <div class="btns">
-            <button id="seed-btn">Load</button>
+            <button id="seed-btn" data-game-menu>Load</button>
             <button id="notes-btn">Notes</button>
         </div>
     </div>
@@ -379,17 +379,24 @@
             const availW = area.clientWidth - 48;
             const availH = Math.max(180, area.clientHeight - 40);
             const cell = Math.floor(Math.min(availW / (N + 2), availH / (N + 2)));
-            return Math.max(30, Math.min(88, cell));
+            return Math.max(30, Math.min(desktopGameLayout.matches ? 160 : 88, cell));
         }
+
+        function fitBoard() {
+            const cell = boardSize();
+            boardWrap.style.setProperty('--cell', cell + 'px');
+            boardWrap.style.setProperty('--clue', Math.max(22, Math.floor(cell * 0.65)) + 'px');
+        }
+
+        onGameFieldResize(fitBoard);
 
         function renderBoard() {
             boardWrap.innerHTML = '';
-            const cell = boardSize();
-            const clueW = Math.max(22, Math.floor(cell * 0.65));
+            fitBoard();
             const b = document.createElement('div');
             b.className = 'board';
-            b.style.gridTemplateColumns = `${clueW}px repeat(${N}, ${cell}px) ${clueW}px`;
-            b.style.gridTemplateRows = `${clueW}px repeat(${N}, ${cell}px) ${clueW}px`;
+            b.style.gridTemplateColumns = `var(--clue) repeat(${N}, var(--cell)) var(--clue)`;
+            b.style.gridTemplateRows = `var(--clue) repeat(${N}, var(--cell)) var(--clue)`;
             b.style.gap = '2px';
             boardWrap.appendChild(b);
             cellEls = [];
@@ -418,8 +425,8 @@
                     d.className = 'grid-cell' + (givens.has(r * N + c) ? ' given' : '');
                     d.style.gridColumn = (c + 2);
                     d.style.gridRow = (r + 2);
-                    d.style.width = cell + 'px';
-                    d.style.height = cell + 'px';
+                    d.style.width = 'var(--cell)';
+                    d.style.height = 'var(--cell)';
                     d.dataset.r = r; d.dataset.c = c;
                     d.setAttribute('role', 'button');
                     d.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}`);

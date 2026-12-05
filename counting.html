@@ -232,6 +232,7 @@
         .counting-page .setup-container { width: min(94vw, 430px); }
         .counting-page :is(.stats,.emoji-area,.game-left-panel) { background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }
         .counting-page .option-btn:not(.wrong,.correct) { color: var(--text); background: var(--btn-bg); }
+        .count-limit { display: contents; }
     </style>
 </head>
 <body class="game-page counting-page">
@@ -240,8 +241,10 @@
     <div class="ui-panel setup-container" id="setup">
         <h2>Set up a round</h2>
 
-        <label for="max-count">Maximum Count:</label>
-        <input type="number" id="max-count" min="5" max="100" value="10">
+        <div data-game-menu data-menu-owner="#setup" class="count-limit">
+            <label for="max-count">Maximum Count:</label>
+            <input type="number" id="max-count" min="5" max="100" value="10">
+        </div>
 
         <p style="margin-top: 20px; font-size: 0.9em; color: var(--muted);">
             Count the objects, then choose the matching number.

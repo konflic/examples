@@ -370,7 +370,7 @@
             Press P to pause. Survive as long as you can!
         </p>
 
-        <div class="difficulty-options">
+        <div class="difficulty-options" data-game-menu data-menu-owner="#setupContainer">
             <div class="difficulty-option selected" data-difficulty="easy">Easy (Slow obstacles)</div>
             <div class="difficulty-option" data-difficulty="medium">Medium (Normal speed)</div>
             <div class="difficulty-option" data-difficulty="hard">Hard (Fast obstacles)</div>
@@ -396,7 +396,7 @@
         
         <div class="player-ball" id="playerBall"></div>
         
-        <div class="controls-info">↑↓ move • SPACE shoot • P pause</div>
+        <div class="controls-info" data-game-menu data-menu-owner="#gameContainer">↑↓ move • SPACE shoot • P pause</div>
         
         <div class="reload-bar" id="reloadBar" style="display: none;">
             <div class="reload-progress" id="reloadProgress"></div>
@@ -519,6 +519,13 @@
                 document.getElementById('highScore').textContent = highScore;
             }
             
+            new ResizeObserver(() => {
+                if (!gameActive || !gameContainer.clientWidth) return;
+                GAME_WIDTH = gameContainer.clientWidth;
+                GAME_HEIGHT = gameContainer.clientHeight;
+                updatePlayerPosition();
+            }).observe(gameContainer);
+
             startBtn.addEventListener('click', startGame);
             playAgainBtn.addEventListener('click', resetGame);
             menuBtn.addEventListener('click', backToMenu);

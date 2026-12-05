@@ -406,7 +406,7 @@
             <h1>Life Simulator</h1>
             <p class="subtitle">A multi-species cellular automaton — every creature follows its own rules.</p>
 
-            <div class="opt">
+            <div class="opt" data-game-menu data-menu-owner="#setup">
                 <label>Cell size</label>
                 <div class="size-row" id="size-row">
                     <button class="size-btn" data-cell="4"><span class="px-preview" style="width:8px;height:8px"></span>4px</button>
@@ -416,7 +416,7 @@
                 </div>
             </div>
 
-            <div class="opt">
+            <div class="opt" data-game-menu data-menu-owner="#setup">
                 <label>Initial density: <span id="density-val">20%</span></label>
                 <input type="range" id="density" min="5" max="40" value="20">
             </div>
@@ -426,7 +426,7 @@
                 <div id="legend"></div>
             </div>
 
-            <label><input id="pond-mode" type="checkbox"> Pond challenge · keep fish and algae alive for 30 generations</label>
+            <label data-game-menu data-menu-owner="#setup"><input id="pond-mode" type="checkbox"> Pond challenge · keep fish and algae alive for 30 generations</label>
             <button class="ui-primary btn accent" id="btn-start">Start simulation</button>
         </div>
     </div>
@@ -434,12 +434,12 @@
     <!-- Simulation -->
     <div id="sim">
         <div class="topbar">
-            <button class="btn" id="btn-setup">← Setup</button>
+            <button class="btn" id="btn-setup" data-game-menu data-menu-owner="#sim">← Setup</button>
             <button class="btn accent" id="btn-play">▶ Start</button>
             <button class="btn" id="btn-step" title="Advance one generation">Step ›</button>
             <button class="btn" id="btn-reset" title="New random seed">↻ Reset</button>
             <button class="btn warn" id="btn-clear" title="Clear the grid">✕ Clear</button>
-            <button class="btn" id="btn-settings" title="Adjust creature parameters">⚙</button>
+            <button class="btn" id="btn-settings" data-game-menu data-menu-owner="#sim" data-menu-label="Creature settings" title="Adjust creature parameters">⚙</button>
             <div class="spacer"></div>
             <div class="speed-group">
                 Speed
@@ -652,6 +652,19 @@
         });
 
         // ---- Grid / simulation --------------------------------------------------
+        function fitCanvas() {
+            if (!desktopGameLayout.matches) {
+                canvas.style.removeProperty('width');
+                canvas.style.removeProperty('height');
+                return;
+            }
+            if (!wrap.clientWidth || !wrap.clientHeight) return;
+            const scale = Math.min((wrap.clientWidth - 28) / canvas.width, (wrap.clientHeight - 28) / canvas.height);
+            canvas.style.width = canvas.width * scale + 'px';
+            canvas.style.height = canvas.height * scale + 'px';
+        }
+        new ResizeObserver(fitCanvas).observe(wrap);
+
         function computeDims() {
             const availW = wrap.clientWidth - 28;
             const availH = wrap.clientHeight - 28;
@@ -667,6 +680,7 @@
             n = cols * rows;
             canvas.width = cols * cell;
             canvas.height = rows * cell;
+            fitCanvas();
             state = new Uint8Array(n);
             next = new Uint8Array(n);
             hunger = new Uint8Array(n);
@@ -1089,8 +1103,8 @@
 
         function paintAt(e, withFood) {
             const rect = canvas.getBoundingClientRect();
-            const c = Math.floor((e.clientX - rect.left) / cell);
-            const r = Math.floor((e.clientY - rect.top) / cell);
+            const c = Math.floor((e.clientX - rect.left) * canvas.width / rect.width / cell);
+            const r = Math.floor((e.clientY - rect.top) * canvas.height / rect.height / cell);
             if (c < 0 || r < 0 || c >= cols || r >= rows) return;
             if (pond) {
                 if (pondStarted || !placements || state[r * cols + c]) return;

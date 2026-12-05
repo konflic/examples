@@ -18,6 +18,8 @@
 
         #canvas { display: block; }
 
+        #welcome-screen[hidden] { display: none; }
+
         #toolbox {
             position: absolute;
             top: max(54px, calc(env(safe-area-inset-top) + 52px));
@@ -33,6 +35,7 @@
         }
 
         .tool {
+            padding: 0;
             width: 52px;
             height: 52px;
             border-radius: 5px;
@@ -164,30 +167,30 @@
     <div id="game-container">
         <canvas id="canvas"></canvas>
         
-        <div id="toolbox">
-            <div class="tool selected" data-tool="ramp">
+        <div id="toolbox" data-game-menu>
+            <button type="button" class="tool selected" data-tool="ramp" aria-pressed="true">
                 <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTAgODAgTDkwIDgwIEw5MCAyMCBMMTAgODAiIGZpbGw9IiM5OTY2MzMiIHN0cm9rZT0iIzY2MzMwMCIgc3Ryb2tlLXdpZHRoPSIzIi8+PC9zdmc+" alt="Ramp">
-            </div>
-            <div class="tool" data-tool="platform">
+            </button>
+            <button type="button" class="tool" data-tool="platform" aria-pressed="false">
                 <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB4PSIxMCIgeT0iNDAiIHdpZHRoPSI4MCIgaGVpZ2h0PSIyMCIgZmlsbD0iIzk5NjYzMyIgc3Ryb2tlPSIjNjYzMzAwIiBzdHJva2Utd2lkdGg9IjMiLz48L3N2Zz4=" alt="Platform">
-            </div>
-            <div class="tool" data-tool="funnel">
+            </button>
+            <button type="button" class="tool" data-tool="funnel" aria-pressed="false">
                 <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMzAgMjAgTDcwIDIwIEw2MCA4MCBMNDAgODAgTDMwIDIwIiBmaWxsPSIjNjY5OWNjIiBzdHJva2U9IiMzMzY2OTkiIHN0cm9rZS13aWR0aD0iMyIvPjwvc3ZnPg==" alt="Funnel">
-            </div>
-            <div class="tool" data-tool="sponge">
+            </button>
+            <button type="button" class="tool" data-tool="sponge" aria-pressed="false">
                 <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB4PSIyMCIgeT0iMzAiIHdpZHRoPSI2MCIgaGVpZ2h0PSI0MCIgZmlsbD0iI2ZmY2MwMCIgc3Ryb2tlPSIjZmY5OTAwIiBzdHJva2Utd2lkdGg9IjMiIHJ4PSI1IiByeT0iNSIvPjxjaXJjbGUgY3g9IjMwIiBjeT0iNDAiIHI9IjMiIGZpbGw9IiNmZjk5MDAiLz48Y2lyY2xlIGN4PSI0MCIgY3k9IjUwIiByPSIzIiBmaWxsPSIjZmY5OTAwIi8+PGNpcmNsZSBjeD0iNjAiIGN5PSI0MCIgcj0iMyIgZmlsbD0iI2ZmOTkwMCIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iNjAiIHI9IjMiIGZpbGw9IiNmZjk5MDAiLz48Y2lyY2xlIGN4PSI3MCIgY3k9IjUwIiByPSIzIiBmaWxsPSIjZmY5OTAwIi8+PC9zdmc+" alt="Sponge">
-            </div>
-            <div class="tool" data-tool="bucket">
+            </button>
+            <button type="button" class="tool" data-tool="bucket" aria-pressed="false">
                 <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMzAgMjAgTDcwIDIwIEw3NSA4MCBMMjUgODAgTDMwIDIwIiBmaWxsPSIjZTZlNmU2IiBzdHJva2U9IiM5OTk5OTkiIHN0cm9rZS13aWR0aD0iMyIvPjxwYXRoIGQ9Ik0zMCA0MCBMIDI1IDgwIEw3NSA4MCBMNzAgNDAiIGZpbGw9IiM0ZGI4ZmYiLz48L3N2Zz4=" alt="Bucket">
-            </div>
+            </button>
         </div>
         
         <div id="controls">
-            <button id="reset-button">Reset Level</button>
+            <button id="reset-button" data-game-menu>Reset Level</button>
             <button id="water-button">Pour water</button>
             <button id="test-pour">Test 6 drops</button>
             <button id="delete-button">Delete Objects</button>
-            <button id="random-level-button">Random Level</button>
+            <button id="random-level-button" data-game-menu>Random Level</button>
         </div>
         
         <div id="level-info">
@@ -250,7 +253,8 @@
             // Initialize game
             function initGame() {
                 resizeCanvas();
-                window.addEventListener('resize', resizeCanvas);
+                // Keep the entire world visible when the desktop field changes size.
+                window.addEventListener('resize', () => { if (!desktopGameLayout.matches) resizeCanvas(); });
                 
                 // Setup input listeners
                 setupEventListeners();
@@ -263,7 +267,7 @@
             }
             
             function resizeCanvas() {
-                canvas.width = window.innerWidth;
+                canvas.width = canvas.parentElement.clientWidth;
                 canvas.height = canvas.parentElement.clientHeight;
             }
             
@@ -778,8 +782,10 @@
                 const tools = document.querySelectorAll('.tool');
                 tools.forEach(tool => {
                     tool.addEventListener('click', function() {
-                        tools.forEach(t => t.classList.remove('selected'));
-                        this.classList.add('selected');
+                        for (const option of tools) {
+                            option.classList.toggle('selected', option === this);
+                            option.setAttribute('aria-pressed', String(option === this));
+                        }
                         selectedTool = this.getAttribute('data-tool');
                         deleteMode = false;
                         
@@ -819,7 +825,7 @@
                 });
                 
                 document.getElementById('start-button').addEventListener('click', function() {
-                    document.getElementById('welcome-screen').style.display = 'none';
+                    document.getElementById('welcome-screen').hidden = true;
                 });
                 
                 document.getElementById('next-level-button').addEventListener('click', function() {
@@ -849,8 +855,8 @@
             
             function handleMouseDown(e) {
                 const rect = canvas.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
+                const x = (e.clientX - rect.left) * canvas.width / rect.width;
+                const y = (e.clientY - rect.top) * canvas.height / rect.height;
                 
                 // Prevent double-click issues
                 const now = Date.now();
@@ -909,8 +915,8 @@
             function handleMouseMove(e) {
                 if (isDragging && draggedObject) {
                     const rect = canvas.getBoundingClientRect();
-                    const x = e.clientX - rect.left;
-                    const y = e.clientY - rect.top;
+                    const x = (e.clientX - rect.left) * canvas.width / rect.width;
+                    const y = (e.clientY - rect.top) * canvas.height / rect.height;
                     
                     // Calculate the translation vector
                     const dx = x - draggedObject.x;

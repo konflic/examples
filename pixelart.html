@@ -273,7 +273,7 @@
 </head>
 <body class="game-page pixelart-page">
     <div class="app">
-        <aside class="sidebar">
+        <aside class="sidebar" data-game-menu>
             <div class="top-row">
                 <button class="icon-btn" id="grid-toggle" type="button" title="Switch to small squares">⊞</button>
             </div>
@@ -552,7 +552,7 @@
             saveDrawing();
         });
 
-        window.addEventListener('resize', layout);
+        onGameFieldResize(layout);
         document.addEventListener('DOMContentLoaded', layout);
         window.addEventListener('load', layout);
     </script>

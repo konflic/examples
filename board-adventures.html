@@ -18,11 +18,11 @@
 </head>
 <body class="game-page">
     <main class="board-puzzle compact-board adventure">
-        <header class="board-heading"><h1 id="title"></h1><p id="intro"></p></header>
-        <aside id="campaign-panel" class="ui-panel" aria-label="Levels"></aside>
+        <header class="board-heading"><h1 id="title"></h1><p id="intro" data-game-menu></p></header>
+        <aside id="campaign-panel" class="ui-panel" aria-label="Levels" data-game-menu></aside>
         <section class="board-stage" aria-labelledby="mission">
             <div class="mission-bar"><h2 id="mission"></h2>
-                <label id="language-field" hidden><span>Language</span>
+                <label id="language-field" hidden data-game-menu><span>Language</span>
                     <select id="language"><option value="en">English</option><option value="ru">Русский</option></select>
                 </label>
             </div>
@@ -31,7 +31,7 @@
                 <p id="room" role="status"></p>
                 <div id="objects" role="group" aria-label="Objects in the scene"></div>
                 <div class="game-footer"><div id="board-actions" class="board-actions"></div>
-                    <details id="controls"><summary>Controls</summary><p></p></details>
+                    <details id="controls" data-game-menu><summary>Controls</summary><p></p></details>
                 </div>
             </div>
         </section>

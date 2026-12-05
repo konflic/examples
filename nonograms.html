@@ -84,12 +84,12 @@
 <body class="puzzle-page">
     <h1>Nonograms</h1>
     <div class="controls">
-        <div class="field">
+        <div class="field" data-game-menu>
             <label for="level-select">Level:</label>
             <select id="level-select"></select>
         </div>
         <div class="btns">
-            <button id="new-btn" class="ui-primary">New Game</button>
+            <button data-game-menu id="new-btn" class="ui-primary">New Game</button>
             <button id="hint-btn">Hint</button>
         </div>
     </div>
@@ -293,7 +293,7 @@
         // ---------- Board rendering ----------
         enableGridKeys(boardEl, '.cell', () => cfg.c);
 
-        window.addEventListener('resize', () => {
+        onGameFieldResize(() => {
             if (!cellEls.length || !boardEl.childElementCount) return;
             const focused = document.activeElement;
             const position = focused.matches('#board .cell') ? focused.dataset : null;
@@ -309,13 +309,15 @@
             const area = boardEl.closest('.game-area');
             const availW = area.clientWidth - 36;
             const availH = Math.max(180, area.clientHeight - 36);
-            const cell = Math.max(18, Math.min(76, Math.floor(Math.min(availW / (cols + 1.5), availH / (rows + 1.5)))));
+            const cell = Math.max(18, Math.min(desktopGameLayout.matches ? 160 : 76, Math.floor(Math.min(availW / (cols + 1.5), availH / (rows + 1.5)))));
             const maxRowClueLen = Math.max(...rowClues.map(c => c.length));
             const maxColClueLen = Math.max(...colClues.map(c => c.length));
-            const rowClueW = Math.min(72, Math.max(34, maxRowClueLen * 9 + 8));
-            const colClueH = Math.min(72, Math.max(34, maxColClueLen * 9 + 8));
-            const clueFont = Math.min(11, Math.max(8, Math.floor(cell * 0.32)));
-            const clueFontTop = Math.min(11, Math.max(7, Math.floor(colClueH / Math.max(1, maxColClueLen))));
+            const clueStep = desktopGameLayout.matches ? Math.min(20, Math.max(9, Math.floor(cell * .24))) : 9;
+            const rowClueW = Math.min(72, Math.max(34, maxRowClueLen * clueStep + 8));
+            const colClueH = Math.min(72, Math.max(34, maxColClueLen * clueStep + 8));
+            const fontLimit = desktopGameLayout.matches ? 20 : 11;
+            const clueFont = Math.min(fontLimit, Math.max(8, Math.floor(cell * 0.32)));
+            const clueFontTop = Math.min(fontLimit, Math.max(7, Math.floor(colClueH / Math.max(1, maxColClueLen))));
 
             boardEl.style.gridTemplateColumns = rowClueW + 'px ' + ('repeat(' + cols + ',' + cell + 'px)');
             boardEl.style.gridTemplateRows = colClueH + 'px ' + ('repeat(' + rows + ',' + cell + 'px)');

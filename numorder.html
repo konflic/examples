@@ -131,20 +131,20 @@
 </head>
 <body class="game-page numorder-page">
     <h1>Number Order</h1>
-    <p>Click on the numbers in increasing order!</p>
+    <p data-game-menu>Click on the numbers in increasing order!</p>
 
     <div id="overlay">
         <div id="setup-panel" class="ui-panel">
             <h2>Game Setup</h2>
-            <div class="setup-row">
+            <div class="setup-row" data-game-menu data-menu-owner="#overlay">
                 <label for="min-number">Minimum number:</label>
                 <input type="number" id="min-number" min="0" max="99" value="1">
             </div>
-            <div class="setup-row">
+            <div class="setup-row" data-game-menu data-menu-owner="#overlay">
                 <label for="max-number">Maximum number:</label>
                 <input type="number" id="max-number" min="1" max="100" value="10">
             </div>
-            <div class="setup-row">
+            <div class="setup-row" data-game-menu data-menu-owner="#overlay">
                 <label for="count-number">How many numbers?</label>
                 <input type="number" id="count-number" min="3" max="15" value="5">
             </div>
@@ -154,7 +154,7 @@
 
     <div id="game-container"></div>
     <div id="next-number" style="display: none;">Find: <span id="target-number"></span></div>
-    <button id="restart-game" style="display: none;">Play Again</button>
+    <button id="restart-game" style="display: none;" data-game-menu>Play Again</button>
 
 
     <script>
@@ -328,8 +328,15 @@
                 // Apply styles based on shape
                 applyShape(element, shape);
                 element.style.backgroundColor = backgroundColor;
-                element.style.left = `${left}px`;
-                element.style.top = `${top}px`;
+                if (desktopGameLayout.matches) {
+                    const x = left / (containerWidth - itemSize);
+                    const y = top / (containerHeight - itemSize);
+                    element.style.left = `calc(${x * 100}% - ${x * itemSize}px)`;
+                    element.style.top = `calc(${y * 100}% - ${y * itemSize}px)`;
+                } else {
+                    element.style.left = `${left}px`;
+                    element.style.top = `${top}px`;
+                }
 
                 // Add click event
                 element.addEventListener('click', handleNumberClick);

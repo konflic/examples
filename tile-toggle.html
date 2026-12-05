@@ -85,7 +85,7 @@
 <body class="puzzle-page">
     <h1>Tile Toggle</h1>
     <div class="controls">
-        <div class="field">
+        <div class="field" data-game-menu>
             <label for="diff-select">Difficulty:</label>
             <select id="diff-select">
                 <option value="easy">Easy · 3×3</option>
@@ -94,11 +94,11 @@
             </select>
         </div>
         <div class="btns">
-            <button id="new-btn" class="ui-primary">New Puzzle</button>
+            <button data-game-menu id="new-btn" class="ui-primary">New Puzzle</button>
             <button id="undo-btn">Undo</button>
-            <button id="restart-btn">Restart</button>
+            <button id="restart-btn" data-game-menu>Restart</button>
             <button id="hint-btn">Hint</button>
-            <button id="rules-btn">?</button>
+            <button id="rules-btn" data-game-menu data-menu-label="How to play">?</button>
         </div>
     </div>
     <div class="stats">
@@ -106,18 +106,18 @@
         <div class="stat"><span class="stat-label">Moves</span><span class="stat-value" id="moves">0</span></div>
         <div class="stat"><span class="stat-label">Min</span><span class="stat-value" id="min-moves">–</span></div>
         <div class="stat"><span class="stat-label">Hints</span><span class="stat-value" id="hint-count">0</span></div>
-        <div class="stat"><span class="stat-label">Seed</span><span class="stat-value" id="seed-display">–</span></div>
+        <div class="stat" data-game-menu><span class="stat-label">Seed</span><span class="stat-value" id="seed-display">–</span></div>
     </div>
     <div class="game-area">
         <div id="board-wrap" class="board-wrap"></div>
     </div>
     <div class="controls" style="margin-top:2px">
-        <div class="field">
+        <div class="field" data-game-menu>
             <label for="seed-input">Seed:</label>
             <input id="seed-input" type="number" style="width:90px;padding:5px;border:1px solid var(--border);border-radius:5px;background:var(--btn-bg-alt);color:var(--text)">
         </div>
         <div class="btns">
-            <button id="seed-btn">Load</button>
+            <button id="seed-btn" data-game-menu>Load</button>
         </div>
     </div>
     <div id="message" class="message">Press New Puzzle to start.</div>
@@ -268,7 +268,7 @@
         // ─────────────────────── Rendering ───────────────────────
         function renderBoard() {
             const area = boardWrap.closest('.game-area');
-            const availW = Math.min(area.clientWidth, 900) * 0.94 - 22;
+            const availW = (desktopGameLayout.matches ? area.clientWidth : Math.min(area.clientWidth, 900)) * 0.94 - 22;
             const availH = area.clientHeight - 42;
             const gap = 5;
             const ts = Math.max(24, Math.floor(Math.min(
@@ -603,7 +603,7 @@
         });
 
         let resizeTimer = null;
-        window.addEventListener('resize', () => {
+        onGameFieldResize(() => {
             clearTimeout(resizeTimer);
             resizeTimer = setTimeout(renderBoard, 120);
         });

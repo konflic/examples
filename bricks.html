@@ -51,7 +51,7 @@
     </style>
 </head>
 <body class="game-page bricks-page">
-    <div class="controls">
+    <div class="controls" data-game-menu>
         <label for="build-mode">Mode</label>
         <select id="build-mode"><option value="free">Free build</option><option value="tower">Tower challenge</option></select>
         <span id="tower-tools" hidden><label for="piece">Piece</label>
@@ -134,7 +134,7 @@
 
             // Set canvas to full screen
             resizeCanvas();
-            window.addEventListener("resize", resizeCanvas);
+            onGameFieldResize(resizeCanvas);
 
             // Create Box2D world
             world = new b2World(
@@ -165,7 +165,7 @@
             requestAnimationFrame(update);
 
             function resizeCanvas() {
-                canvas.width = window.innerWidth;
+                canvas.width = desktopGameLayout.matches ? canvas.clientWidth : window.innerWidth;
                 canvas.height = window.innerHeight;
                 const ground = bodies.find(piece => piece.isGround);
                 if (ground) ground.body.SetPosition(new b2Vec2(canvas.width / 2 / SCALE, canvas.height / SCALE));
@@ -207,8 +207,8 @@
                     const i = pieceSelect.selectedIndex;
                     if (towerWon || !stock[i]) return;
                     const {w, h} = pieces[i];
-                    if (e.clientY + h / 2 > canvas.height - SCALE) return;
-                    if (createShape(e.clientX - w/2, e.clientY - h/2, e.clientX + w/2, e.clientY + h/2, 'box')) {
+                    if (e.offsetY + h / 2 > canvas.height - SCALE) return;
+                    if (createShape(e.offsetX - w/2, e.offsetY - h/2, e.offsetX + w/2, e.offsetY + h/2, 'box')) {
                         stock[i]--;
                         stableSince = null;
                         updateStock();
@@ -216,8 +216,8 @@
                     return;
                 }
                 isMouseDown = true;
-                startX = e.clientX;
-                startY = e.clientY;
+                startX = e.offsetX;
+                startY = e.offsetY;
                 currentX = startX;
                 currentY = startY;
                 isOverlapping = false;
@@ -226,8 +226,8 @@
 
             function handleMouseMove(e) {
                 if (isMouseDown) {
-                    currentX = e.clientX;
-                    currentY = e.clientY;
+                    currentX = e.offsetX;
+                    currentY = e.offsetY;
 
                     // Update the preview shape
                     previewShape = {
@@ -252,8 +252,8 @@
 
             function handleMouseUp(e) {
                 if (isMouseDown) {
-                    currentX = e.clientX;
-                    currentY = e.clientY;
+                    currentX = e.offsetX;
+                    currentY = e.offsetY;
 
                     // Only create shape if mouse has moved and there's no overlap
                     if ((Math.abs(startX - currentX) > 5 || Math.abs(startY - currentY) > 5) && !isOverlapping) {

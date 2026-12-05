@@ -19,8 +19,11 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, 
         panel.append(restartButton);
         boardActions.append(undoButton, nextButton);
     } else {
+        picker.parentElement.dataset.gameMenu = '';
+        restartButton.dataset.gameMenu = '';
         progress = document.createElement('span');
         progress.id = 'campaign-progress';
+        progress.dataset.gameMenu = '';
         picker.parentElement.after(progress);
         panel.append(actions);
         panel.insertAdjacentHTML('beforeend', '<p id="room" role="status"></p>');
