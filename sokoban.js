@@ -60,6 +60,7 @@
         if (crate >= 0) { crates[crate] = destination; pushes++; }
         motion = {from: player, crate, crateFrom: target, start: performance.now()};
         player = target; facing = direction; update(); redraw();
+        uiAudio.robotStep(crate >= 0);
         if (solved) celebrateWin(byId('room').textContent);
     }
 
@@ -69,6 +70,7 @@
         motion = {from: player, crate: last.crate, crateFrom: crates[last.crate], start: performance.now()};
         if (last.crate >= 0) { crates[last.crate] = player; pushes--; }
         player = last.player; facing = last.facing; update(); redraw();
+        uiAudio.robotStep(last.crate >= 0);
     }
 
     function draw(now) {

@@ -6,11 +6,16 @@
     <title>Labyrinth</title>
     <link rel="stylesheet" href="ui.css">
     <link rel="stylesheet" href="board-puzzle.css">
-    <script src="ui.js"></script>
+    <script src="ui.js?v=robot-bips"></script>
     <script defer src="isometric-board.js"></script>
-    <script defer src="labyrinth-scene.js"></script>
+    <script defer src="labyrinth-levels.js"></script>
+    <script defer src="labyrinth-scene.js?v=color-doors"></script>
     <style>
         #maze { display: block; width: 100%; height: clamp(310px, 66vh, 690px); touch-action: none; }
+        #maze-locks { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: .82rem; }
+        #maze-locks[hidden] { display: none; }
+        #maze-locks li { display: flex; align-items: center; gap: 6px; }
+        #maze-locks .key-mark { color: var(--key-color); background: #243342; border-radius: 4px; min-width: 1.5em; text-align: center; }
         @media (max-width: 650px) { #maze { height: clamp(225px, 68vw, 350px); } }
     </style>
 </head>
@@ -18,11 +23,12 @@
     <main class="board-puzzle compact-board">
         <header class="board-heading">
             <h1>Labyrinth</h1>
-            <p data-game-menu>Guide the robot to the gold key, then walk to the exit gate. Use arrow keys, WASD or swipes.</p>
+            <p data-game-menu>Match keys to doors by color and symbol. The gold star key opens the exit. Use arrow keys, WASD or swipes.</p>
         </header>
         <aside id="campaign-panel" class="ui-panel" aria-label="Maze levels" data-game-menu="all">
             <label class="level-picker">Level <select id="level-input"></select></label>
             <button id="restart-btn">Restart</button>
+            <ul id="maze-locks" aria-label="Keys and doors" hidden></ul>
             <p id="message" role="status"></p>
             <details><summary>Game stats</summary>
             <div class="stats">
@@ -70,7 +76,6 @@
 
         // ─────────────────────── Constants ───────────────────────
         const LEVELS = 120;
-        const MIN_CELLS = 6, SIZE_STEP = 2, LEVEL_BAND = 10;
         const STORE_KEY = 'labyrinth-progress';
         const KEY_DIRS = {
             ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
@@ -86,7 +91,7 @@
         } catch (e) { /* corrupted storage — start fresh */ }
 
         let level = 1, cols = 0, rows = 0, walls = null;
-        let keyCell = -1, hasKey = false, shortcut = null;
+        let locks = [], shortcut = null;
         let player = { x: 0, y: 0 }, px = 0, py = 0, anim = null;
         let moves = 0, won = false, startTime = 0, elapsed = 0, timerId = null;
         const terrain = document.createElement('canvas');
@@ -94,87 +99,6 @@
         let view, facing = [0,1], frame = 0;
         let keysHeld = [], lastBump = 0;
 
-
-        // ─────────────────────── Maze generation ───────────────────────
-        // Perfect maze via iterative recursive backtracker; walls are bitmasks
-        // (1=N, 2=E, 4=S, 8=W), so every level has exactly one solution path.
-        function genMaze(w, h, rand) {
-            const ws = new Uint8Array(w * h).fill(15);
-            const deadEnds = [];
-            let firstStep;
-            const visited = new Uint8Array(w * h);
-            const stack = [0];
-            visited[0] = 1;
-            const DIRS = [[1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2], [0, -1, 1, 4]];
-            while (stack.length) {
-                const cur = stack[stack.length - 1];
-                const cx = cur % w, cy = (cur / w) | 0;
-                const opts = [];
-                for (const [dx, dy, wa, wb] of DIRS) {
-                    const nx = cx + dx, ny = cy + dy;
-                    if (nx >= 0 && nx < w && ny >= 0 && ny < h && !visited[ny * w + nx]) {
-                        opts.push([nx, ny, wa, wb]);
-                    }
-                }
-                if (!opts.length) {
-                    // A leaf reached without crossing the exit makes a playable side trip.
-                    if (cur !== 0 && [7, 11, 13, 14].includes(ws[cur]) && !stack.includes(ws.length - 1)) {
-                        deadEnds.push({ cell: cur, distance: stack.length - 1 });
-                    }
-                    stack.pop();
-                    continue;
-                }
-                const [nx, ny, wa, wb] = opts[(rand() * opts.length) | 0];
-                ws[cur] &= ~wa;
-                ws[ny * w + nx] &= ~wb;
-                visited[ny * w + nx] = 1;
-                stack.push(ny * w + nx);
-                if (cur === 0) firstStep = ny * w + nx;
-            }
-            deadEnds.sort((a, b) => a.distance - b.distance);
-            const pick = level === 1 ? 0 : Math.floor(rand() * deadEnds.length);
-            return { walls: ws, keyCell: deadEnds[pick]?.cell ?? firstStep };
-        }
-
-        // Choose a closed internal wall that shortens the return from the key.
-        function findShortcut() {
-            const exit = walls.length - 1;
-            const directions = [[1, -cols], [2, 1], [4, cols], [8, -1]];
-            function distances(start) {
-                const distance = new Int32Array(walls.length).fill(-1);
-                const queue = [start];
-                distance[start] = 0;
-                for (const cell of queue) {
-                    for (const [wall, offset] of directions) {
-                        const next = cell + offset;
-                        if (!(walls[cell] & wall) && distance[next] === -1) {
-                            distance[next] = distance[cell] + 1;
-                            queue.push(next);
-                        }
-                    }
-                }
-                return distance;
-            }
-            const fromKey = distances(keyCell), fromExit = distances(exit);
-            let best = fromKey[exit], gate = null;
-            for (let a = 0; a < walls.length; a++) {
-                for (const [wall, offset, opposite] of [[2, 1, 8], [4, cols, 1]]) {
-                    const b = a + offset;
-                    if (b > exit || (wall === 2 && b % cols === 0) || !(walls[a] & wall)) continue;
-                    const length = 1 + Math.min(fromKey[a] + fromExit[b], fromKey[b] + fromExit[a]);
-                    if (length < best) {
-                        best = length;
-                        gate = { a, b, wall, opposite };
-                    }
-                }
-            }
-            return gate;
-        }
-
-        function levelDims(lvl) {
-            const size = MIN_CELLS + SIZE_STEP * Math.floor((lvl - 1) / LEVEL_BAND);
-            return [size, size];
-        }
 
         // ─────────────────────── Progress ───────────────────────
         function saveProgress() {
@@ -189,13 +113,11 @@
             lvl = Math.max(1, Math.min(LEVELS, lvl));
             level = lvl;
             levelInput.value = lvl;
-            [cols, rows] = levelDims(lvl);
-            const rand = makePRNG(lvl * 1013904223 + 7);
-            ({ walls, keyCell } = genMaze(cols, rows, rand));
-            hasKey = false;
-            shortcut = level >= 11 ? findShortcut() : null;
+            ({cols, rows, walls, locks, shortcut} = createLabyrinthLevel(lvl));
+            updateKeys();
             keysHeld = [];
-            message(locked ? 'Level locked. Solve this maze first.' : '');
+            message(locked ? 'Level locked. Solve this maze first.' :
+                locks.length>1 ? 'Find the blue ◆ key, then walk through its matching door.' : '');
             facing = [0,1];
             player.x = 0; player.y = 0; px = 0; py = 0; anim = null;
             moves = 0; won = false; startTime = 0; elapsed = 0;
@@ -205,6 +127,23 @@
             fitCanvas();
             updateStats();
         }
+
+        function updateKeys() {
+            const list=document.getElementById('maze-locks');
+            list.hidden=locks.length===1;
+            if (list.hidden) { list.replaceChildren(); return; }
+            list.replaceChildren(...locks.map(lock=>{
+                const {name,symbol,paint}=mazeKeyColors[lock.color];
+                const item=document.createElement('li'), mark=document.createElement('span');
+                mark.className='key-mark'; mark.textContent=symbol;
+                mark.style.setProperty('--key-color',paint[0]);
+                const status=lock.open ? 'open' : lock.collected ? 'key held' : 'locked';
+                item.append(mark, name+(lock.b===-1 ? ' exit' : ' door')+' · '+status);
+                return item;
+            }));
+        }
+
+        function recordTag() { return locks.length===1 ? 'key' : 'color-doors-v1'; }
 
         function updateStats() {
             for (const option of levelInput.options) {
@@ -219,7 +158,7 @@
 
         function keyedRecord() {
             const record = progress.best[level];
-            return record?.[2] === 'key' ? record : null;
+            return record?.[2] === recordTag() ? record : null;
         }
 
         function winLevel() {
@@ -231,7 +170,7 @@
             uiAudio.win();
             const prev = keyedRecord();
             const isRecord = !prev || moves < prev[0] || (moves === prev[0] && elapsed < prev[1]);
-            if (isRecord) progress.best[level] = [moves, elapsed, 'key'];
+            if (isRecord) progress.best[level] = [moves, elapsed, recordTag()];
             if (level < LEVELS) progress.unlocked = Math.max(progress.unlocked, level + 1);
             saveProgress();
             updateStats();
@@ -249,6 +188,19 @@
                 if (!held) { bump(); draw(); }
                 return;
             }
+            const cell=player.y*cols+player.x, next=cell+dx+dy*cols;
+            const door=locks.find(lock=>!lock.open && lock.b!==-1 &&
+                ((lock.a===cell && lock.b===next) || (lock.b===cell && lock.a===next)));
+            if (door) {
+                const {name,symbol}=mazeKeyColors[door.color];
+                if (!door.collected) {
+                    if (!held) { message('Locked. Find the '+name.toLowerCase()+' '+symbol+' key.'); bump(); draw(); }
+                    return;
+                }
+                door.open=true;
+                message(name+' '+symbol+' door opened.');
+                updateKeys(); fitCanvas();
+            }
             anim = {
                 fx: player.x, fy: player.y,
                 tx: player.x + dx, ty: player.y + dy,
@@ -256,6 +208,7 @@
                 dur: Math.max(50, Math.min(120, (view?.scale || 20) * 3))
             };
             scheduleFrame();
+            uiAudio.robotStep();
             moves++;
             movesEl.textContent = moves;
             if (!startTime) {
@@ -290,20 +243,26 @@
                         px = anim.tx; py = anim.ty;
                         anim = null;
                         const tile = player.y * cols + player.x;
-                        if (!hasKey && tile === keyCell) {
-                            hasKey = true;
-                            walls[walls.length - 1] &= ~2;
-                            if (shortcut) {
-                                walls[shortcut.a] &= ~shortcut.wall;
-                                walls[shortcut.b] &= ~shortcut.opposite;
+                        const key=locks.find(lock=>!lock.collected && lock.keyCell===tile);
+                        if (key) {
+                            key.collected=true;
+                            const {name,symbol}=mazeKeyColors[key.color];
+                            if (key.b===-1) {
+                                key.open=true;
+                                if (shortcut) {
+                                    walls[shortcut.a] &= ~shortcut.bit;
+                                    walls[shortcut.b] &= ~shortcut.opposite;
+                                }
+                                message(shortcut ? 'Key collected! The gold shortcut and exit are open.' :
+                                    'Gold ★ key collected! The exit is open.');
+                            } else {
+                                message(name+' '+symbol+' key collected! Walk through the matching door.');
                             }
-                            fitCanvas();
-                            message(shortcut ? 'Key collected! The gold shortcut and exit are open.' : 'Key collected! The exit is open.');
-                            uiAudio.success();
+                            updateKeys(); fitCanvas(); uiAudio.success();
                         }
-                        if (tile === walls.length - 1) {
-                            if (hasKey) winLevel();
-                            else message('The exit is locked. Find the key.');
+                        if (tile===walls.length-1) {
+                            if (locks[locks.length-1].open) winLevel();
+                            else message('The exit is locked. Find the gold ★ key.');
                         }
                     }
                 }
@@ -320,7 +279,7 @@
             if (!walls) return;
             view = isometricBoard(canvas, cols, rows, cols/2, rows/2, .93);
             if (!view) return;
-            drawMazeTerrain(view, cols, rows, walls, keyCell, hasKey, shortcut);
+            drawMazeTerrain(view, cols, rows, walls, locks, shortcut);
             if (view.saveTerrain) {
                 view.saveTerrain();
             } else {

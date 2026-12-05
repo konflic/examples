@@ -432,12 +432,17 @@ function enableGridKeys(board, selector, getColumns) {
 const uiAudio = (function () {
     let ctx = null;
     function ac() {
-        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-        if (ctx.state === 'suspended') ctx.resume();
+        if (!ctx) {
+            const Audio = window.AudioContext || window.webkitAudioContext;
+            if (!Audio) return null;
+            try { ctx = new Audio(); } catch { return null; }
+        }
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         return ctx;
     }
     function beep(freq = 700, dur = 0.1, vol = 0.25) {
         const c = ac();
+        if (!c) return;
         const o = c.createOscillator(), g = c.createGain();
         o.connect(g); g.connect(c.destination);
         o.type = 'sine'; o.frequency.value = freq;
@@ -445,10 +450,36 @@ const uiAudio = (function () {
         g.gain.exponentialRampToValueAtTime(0.01, c.currentTime + dur);
         o.start(); o.stop(c.currentTime + dur);
     }
+    // A quick “bip” and a sliding reply give each footstep two syllables.
+    const chirps = [[640, 810, 1050], [760, 580, 420], [535, 675, 880], [880, 710, 560]];
+    let step = 0, nextChirp = 0;
+    function robotStep(loaded = false) {
+        if (document.hidden) return;
+        const c = ac();
+        if (!c || c.currentTime < nextChirp) return;
+        const now = c.currentTime, reply = now + .046, end = reply + .043;
+        nextChirp = end; // Instant paths and fast key repeats share a single chirp.
+        const [bip, bwoop, finish] = chirps[step];
+        step = (step + 1) % chirps.length;
+        const pitch = loaded ? .68 : 1;
+        const voice = c.createOscillator(), envelope = c.createGain();
+        voice.type = 'triangle';
+        voice.frequency.setValueAtTime(bip * pitch, now);
+        voice.frequency.setValueAtTime(bwoop * pitch, reply);
+        voice.frequency.exponentialRampToValueAtTime(finish * pitch, end);
+        envelope.gain.setValueAtTime(0, now);
+        envelope.gain.linearRampToValueAtTime(.16, now + .005);
+        envelope.gain.exponentialRampToValueAtTime(.001, now + .035);
+        envelope.gain.setValueAtTime(.001, reply);
+        envelope.gain.linearRampToValueAtTime(.13, reply + .005);
+        envelope.gain.exponentialRampToValueAtTime(.001, end);
+        voice.connect(envelope); envelope.connect(c.destination);
+        voice.start(now); voice.stop(end);
+    }
     function success() { beep(600, 0.07, 0.25); setTimeout(() => beep(900, 0.07, 0.2), 80); }
     function error()   { beep(180, 0.14, 0.18); }
     function win()     { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.12, 0.25), i * 120)); }
-    return { beep, success, error, win, resume: ac };
+    return { beep, robotStep, success, error, win, resume: ac };
 })();
 
 // makePRNG — Mulberry32 seeded PRNG (deterministic from seed)

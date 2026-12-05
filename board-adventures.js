@@ -104,6 +104,7 @@
     }
     function advance(x,y) {
         player.facing=[x-player.x,y-player.y];player.x=x;player.y=y;
+        uiAudio.robotStep(state.held !== null);
     }
     function nextStep(now) {
         if (route.length) {
