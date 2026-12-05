@@ -15,6 +15,8 @@
     let view, frame = 0, exitStart = 0;
     const backward = document.getElementById('backward');
     const forward = document.getElementById('forward');
+    const topView = document.getElementById('top-view');
+    try { topView.checked = localStorage.getItem('parking-view') === 'top'; } catch { /* Optional preference. */ }
     let cars, selected, history, spaces, solved, drag, level, groundTap;
     const campaign = createPuzzleCampaign({
         levels: parkingLevels,
@@ -72,8 +74,8 @@
         const departure = solved ? (reduced.matches ? 1 : Math.max(0, Math.min(1, (now - exitStart) / 480))) : null;
         const range = travelRange(selected);
         view = threeScene
-            ? threeScene.draw(columns, rows, exitRow, cars, selected, range, drag, departure, now, reduced.matches)
-            : drawParkingLot(canvas, columns, rows, exitRow, cars, selected, range, drag, departure);
+            ? threeScene.draw(columns, rows, exitRow, cars, selected, range, drag, departure, now, reduced.matches, topView.checked)
+            : drawParkingLot(canvas, columns, rows, exitRow, cars, selected, range, drag, departure, topView.checked);
         if (view?.animating || (departure !== null && departure < 1)) redraw();
     }
     function redraw() {
@@ -110,9 +112,9 @@
         const {min, max} = travelRange(selected);
         const horizontal = selected.horizontal;
         const directions = horizontal ? ['left', 'right'] : ['up', 'down'];
-        backward.textContent = horizontal ? '↖' : '↗';
-        forward.textContent = horizontal ? '↘' : '↙';
+        const arrows = topView.checked ? ['←','→','↑','↓'] : ['↖','↘','↗','↙'];
         [backward, forward].forEach((button, i) => {
+            button.textContent = arrows[(horizontal ? 0 : 2) + i];
             button.setAttribute('aria-label', 'Move ' + selected.name + ' ' + directions[i]);
         });
         backward.disabled = solved || selected.pos === min;
@@ -253,6 +255,13 @@
     });
     backward.addEventListener('click', () => slide(selected, selected.pos - 1));
     forward.addEventListener('click', () => slide(selected, selected.pos + 1));
+    topView.addEventListener('change', () => {
+        cancelDrag();
+        view = null;
+        groundTap = false;
+        try { localStorage.setItem('parking-view', topView.checked ? 'top' : 'angled'); } catch { /* Optional preference. */ }
+        showSelection();
+    });
     const resize = new ResizeObserver(redraw);
     resize.observe(lot);
     campaign.restart();

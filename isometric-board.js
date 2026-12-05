@@ -45,6 +45,10 @@ function enableThreeGrid(canvas, redraw) {
 function isometricBoard(canvas, columns, rows, centerX = (columns + 1) / 2, centerY = (rows + 1) / 2, fit = .86) {
     const three = threeGridViews.get(canvas);
     if (three) return three.begin(columns, rows, centerX, centerY, fit);
+    return canvasBoardView(canvas, columns, rows, centerX, centerY, fit);
+}
+
+function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView = false) {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return null;
     const ctx = canvas.getContext('2d');
@@ -56,14 +60,16 @@ function isometricBoard(canvas, columns, rows, centerX = (columns + 1) / 2, cent
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const skew = .58, slopeX = .34, slopeY = .59, vertical = .92;
-    const scale = Math.min(width * fit / (columns + rows * skew),
-        height * .82 / (columns * slopeX + rows * slopeY + 1.2));
+    const scale = topView ? fit * Math.min(width / columns, height / rows) :
+        Math.min(width * fit / (columns + rows * skew), height * .82 / (columns * slopeX + rows * slopeY + 1.2));
 
     function project(x, y, z = 0) {
+        if (topView) return [width / 2 + scale * (x - centerX), height / 2 + scale * (y - centerY)];
         return [width / 2 + scale * ((x - centerX) - (y - centerY) * skew),
             height * .52 + scale * ((x - centerX) * slopeX + (y - centerY) * slopeY - z * vertical)];
     }
     function ground(px, py) {
+        if (topView) return [centerX + (px - width / 2) / scale, centerY + (py - height / 2) / scale];
         const u = (px - width / 2) / scale;
         const v = (py - height * .52) / scale;
         const dy = (v - slopeX * u) / (slopeY + slopeX * skew);
@@ -86,7 +92,7 @@ function isometricBoard(canvas, columns, rows, centerX = (columns + 1) / 2, cent
         face(colors[2], [[r,front,z],[r,back,z],[r,back,top],[r,front,top]]);
         face(colors[0], [[l,back,top],[r,back,top],[r,front,top],[l,front,top]]);
     }
-    return {ctx, scale, project, ground, face, box, depth: (x, y) => x * skew + y};
+    return {ctx, scale, project, ground, face, box, topView, depth: (x, y) => x * skew + y};
 }
 
 function drawBoardRobot({box}, x, y, [dx,dy]) {

@@ -1,8 +1,9 @@
 'use strict';
 
-function drawParkingLot(canvas, columns, rows, exitRow, cars, selected, range, drag, departure) {
+function drawParkingLot(canvas, columns, rows, exitRow, cars, selected, range, drag, departure, topView) {
     // The extra column frames the exit ramp. The viewing direction matches Sokoban.
-    const view = isometricBoard(canvas, columns + 1.35, rows, (columns + 1) / 2, rows / 2, .94);
+    const lotWidth = columns + 1.35;
+    const view = canvasBoardView(canvas, lotWidth, rows, topView ? lotWidth / 2 : (columns + 1) / 2, rows / 2, .94, topView);
     if (!view) return null;
     const {box, face, ctx, scale, project} = view;
     const ground = (x, y, w, h, z) => [[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]];
@@ -91,7 +92,7 @@ function drawParkingCar(view, car, cx, cy, selected, layer) {
         for (let i=0; i<base.length; i++) {
             const j=(i+1)%base.length;
             const nx=base[j][1]-base[i][1], ny=base[i][0]-base[j][0];
-            if (view.depth(nx,ny)>0) face(nx>ny ? colors[2] : colors[1], [base[i],base[j],top[j],top[i]]);
+            if (view.topView || view.depth(nx,ny)>0) face(nx>ny ? colors[2] : colors[1], [base[i],base[j],top[j],top[i]]);
         }
         face(colors[0],top);
         for (const point of [...base,...top]) hit.push(project(...point));

@@ -159,8 +159,9 @@ export function createParkingScene(canvas) {
         currentCars = cars;
     }
 
-    function draw(columns, rows, exitRow, cars, selected, range, drag, departure, now, reduced) {
-        if (!board.frame(columns+1.35, rows, (columns+1)/2, rows/2)) return null;
+    function draw(columns, rows, exitRow, cars, selected, range, drag, departure, now, reduced, topView) {
+        const lotWidth = columns + 1.35;
+        if (!board.frame(lotWidth, rows, topView ? lotWidth/2 : (columns+1)/2, rows/2, .94, topView)) return null;
         if (currentCars !== cars) buildLot(columns,rows,exitRow,cars);
         for (let z=0; z<rows; z++) for (let x=0; x<columns; x++) {
             const axis = selected.horizontal ? x : z;
@@ -194,6 +195,7 @@ export function createParkingScene(canvas) {
             model.visible = car.id !== 'X' || departure !== 1;
             state.pad.material = paint(selected === car && departure === null ? '#ffe19a' : '#374657');
             const badgeSize = Math.max(car.id === 'X' ? .43 : .34, 15 / board.pixelsPerUnit);
+            state.badge.center.y = topView ? .5 : .15;
             state.badge.scale.set(badgeSize, badgeSize, 1);
             // Keep the accessible button at the roof for keyboard and assistive touch navigation.
             const [px,py] = board.project(model.position.x,.85,model.position.z);

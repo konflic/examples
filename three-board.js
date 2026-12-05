@@ -19,7 +19,7 @@ export function createThreeBoard(canvas) {
     const floor = new Plane(new Vector3(0, 1, 0), 0);
     const pointer = new Vector2(), point = new Vector3();
     let width, height, ratio, pixelsPerUnit;
-    function frame(columns, rows, centerX, centerZ, fit = .94) {
+    function frame(columns, rows, centerX, centerZ, fit = .94, topView = false) {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         if (!w || !h) return false;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -28,14 +28,20 @@ export function createThreeBoard(canvas) {
             renderer.setDrawingBufferSize(w, h, dpr);
         }
         // Match the fixed viewing angle and margins of the hub's isometric boards.
-        const scale = Math.min(w * fit / (columns + rows * .58),
-            h * .82 / (columns * .34 + rows * .59 + 1.2)) / .865;
+        const scale = topView ? fit * Math.min(w / columns, h / rows) :
+            Math.min(w * fit / (columns + rows * .58), h * .82 / (columns * .34 + rows * .59 + 1.2)) / .865;
         pixelsPerUnit = scale;
         camera.left = -w / (2 * scale);
         camera.right = -camera.left;
-        camera.top = h * .52 / scale;
-        camera.bottom = -h * .48 / scale;
-        camera.position.set(centerX + 5.8, 8.6, centerZ + 10);
+        camera.top = h * (topView ? .5 : .52) / scale;
+        camera.bottom = camera.top - h / scale;
+        if (topView) {
+            camera.up.set(0, 0, -1);
+            camera.position.set(centerX, 15, centerZ);
+        } else {
+            camera.up.set(0, 1, 0);
+            camera.position.set(centerX + 5.8, 8.6, centerZ + 10);
+        }
         camera.lookAt(centerX, 0, centerZ);
         camera.updateProjectionMatrix();
         camera.updateMatrixWorld();
