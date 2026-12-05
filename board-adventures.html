@@ -12,28 +12,23 @@
     <script defer src="puzzle-campaign.js"></script>
     <script defer src="adventure-art.js"></script>
     <script defer src="plank-patrol.js"></script>
-    <script defer src="word-island.js"></script>
     <script defer src="museum-mixup.js"></script>
     <script defer src="board-adventures.js"></script>
 </head>
 <body class="game-page">
     <main class="board-puzzle compact-board adventure">
         <header class="board-heading"><h1 id="title"></h1><p id="intro" data-game-menu></p></header>
-        <aside id="campaign-panel" class="ui-panel" aria-label="Levels" data-game-menu></aside>
+        <aside id="campaign-panel" class="ui-panel" aria-label="Levels" data-game-menu="all">
+            <p id="room" role="status"></p>
+            <details><summary>Scene objects</summary>
+                <div id="objects" role="group" aria-label="Objects in the scene"></div>
+            </details>
+            <details><summary>Controls</summary><p>Tap an object or choose it from Scene objects. Arrow keys or WASD move the robot. Space uses a nearby object.</p></details>
+        </aside>
         <section class="board-stage" aria-labelledby="mission">
             <div class="mission-bar"><h2 id="mission"></h2>
-                <label id="language-field" hidden data-game-menu><span>Language</span>
-                    <select id="language"><option value="en">English</option><option value="ru">Русский</option></select>
-                </label>
             </div>
             <div id="world"><canvas id="board" tabindex="0"></canvas></div>
-            <div class="play-tools">
-                <p id="room" role="status"></p>
-                <div id="objects" role="group" aria-label="Objects in the scene"></div>
-                <div class="game-footer"><div id="board-actions" class="board-actions"></div>
-                    <details id="controls" data-game-menu><summary>Controls</summary><p></p></details>
-                </div>
-            </div>
         </section>
     </main>
 </body>

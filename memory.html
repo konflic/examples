@@ -66,7 +66,7 @@
             container-type: inline-size;
         }
 
-        .card.peeking, .card.flipped {
+        .card.flipped {
             background-color: #3700b3;
             transform: rotateY(0deg);
         }
@@ -99,7 +99,7 @@
             font-variant-numeric: tabular-nums;
         }
 
-        .peeking .card-content, .flipped .card-content, .matched .card-content {
+        .flipped .card-content, .matched .card-content {
             display: block;
         }
 
@@ -128,7 +128,7 @@
         .memory-page .setup-container { width: min(96%, 410px); padding: 26px; }
         .memory-page .size-inputs input { text-align: center; width: 5rem; }
         .memory-page .stats { background: var(--panel); border: 1px solid var(--border); }
-        .memory-page .card:not(.flipped,.peeking,.matched) {
+        .memory-page .card:not(.flipped,.matched) {
             background: repeating-linear-gradient(45deg, #7056a0 0 8px, #7960aa 8px 10px);
             border: 2px solid #aa90db;
         }
@@ -171,9 +171,7 @@
             <div>Pairs found: <span id="pairs-found">0</span>/<span id="total-pairs">0</span></div>
         </div>
         <div class="game-board" id="board"></div>
-        <button id="peek" aria-pressed="false">Peek at 2×2</button>
-        <span id="peek-status" role="status"></span>
-        <button id="new-game" data-game-menu data-menu-owner="#game">New Game</button>
+        <button id="new-game" data-game-menu="all" data-menu-owner="#game">New Game</button>
     </div>
 
     <script>
@@ -198,16 +196,8 @@
                 colsInput.value = Math.min(parseInt(colsInput.value, 10) || 4, 5);
             }
 
-            const peekBtn = document.getElementById('peek');
-            const peekStatus = document.getElementById('peek-status');
-            let colsInPlay, choosingPeek, peekUsed, pending;
+            let colsInPlay, pending;
             enableGridKeys(boardElement, '.card', () => colsInPlay);
-            peekBtn.addEventListener('click', () => {
-                choosingPeek = !choosingPeek;
-                peekBtn.setAttribute('aria-pressed', choosingPeek);
-                peekStatus.textContent = choosingPeek ? 'Choose a card to peek at its 2×2 patch.' : '';
-                if (choosingPeek) boardElement.querySelector('[tabindex="0"]').focus();
-            });
 
             let cards = [];
             let flippedCards = [];
@@ -309,10 +299,6 @@
                 boardElement.innerHTML = '';
                 boardElement.dataset.symbolType = symbolType;
                 colsInPlay = cols;
-                peekUsed = choosingPeek = false;
-                peekBtn.disabled = false;
-                peekBtn.setAttribute('aria-pressed', 'false');
-                peekStatus.textContent = '';
                 cards = [];
                 flippedCards = [];
                 matchedPairs = 0;
@@ -372,25 +358,6 @@
                 const index = parseInt(cardElement.dataset.index);
                 const card = cards[index];
 
-                if (choosingPeek) {
-                    const row = Math.min(Math.floor(index / colsInPlay), cards.length / colsInPlay - 2);
-                    const start = row * colsInPlay + Math.min(index % colsInPlay, colsInPlay - 2);
-                    const patch = [start, start + 1, start + colsInPlay, start + colsInPlay + 1];
-                    choosingPeek = false;
-                    peekUsed = true;
-                    canFlip = false;
-                    peekBtn.disabled = true;
-                    peekBtn.setAttribute('aria-pressed', 'false');
-                    peekStatus.textContent = 'Peek: ' + patch.map(i => cards[i].symbol).join(', ');
-                    for (const i of patch) cards[i].element.classList.add('peeking');
-                    pending = setTimeout(() => {
-                        for (const i of patch) cards[i].element.classList.remove('peeking');
-                        canFlip = true;
-                        peekStatus.textContent = 'Peek used.';
-                    }, 1800);
-                    return;
-                }
-
                 // Don't allow flipping already matched or flipped cards
                 if (card.matched || flippedCards.length === 2 || cardElement === flippedCards[0]?.element) {
                     return;
@@ -400,7 +367,6 @@
                 cardElement.classList.add('flipped');
                 cardElement.setAttribute('aria-label', card.symbol);
                 flippedCards.push(card);
-                peekBtn.disabled = true;
 
                 // Check for match when two cards are flipped
                 if (flippedCards.length === 2) {
@@ -414,7 +380,6 @@
                         flippedCards[0].element.classList.add('matched');
                         flippedCards[1].element.classList.add('matched');
 
-                        peekBtn.disabled = peekUsed || matchedPairs + 1 === totalPairs;
                         matchedPairs++;
                         pairsFoundElement.textContent = matchedPairs;
 
@@ -428,7 +393,6 @@
                         // No match
                         canFlip = false;
                         pending = setTimeout(() => {
-                            peekBtn.disabled = peekUsed;
                             for (const revealed of flippedCards) {
                                 revealed.element.setAttribute('aria-label', 'Hidden card ' + (Number(revealed.element.dataset.index) + 1));
                             }

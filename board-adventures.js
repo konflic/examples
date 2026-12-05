@@ -2,64 +2,38 @@
 
 (() => {
     const byId=id=>document.getElementById(id);
-    const query=new URLSearchParams(location.search);
-    const kind=['planks','words','museum'].includes(query.get('game')) ? query.get('game') : 'planks';
-    let lang=query.get('lang');
-    if (!lang) {
-        try { lang=localStorage.getItem('word-island-language'); } catch { /* Optional preference. */ }
+    const requested=new URLSearchParams(location.search).get('game');
+    if (requested === 'words') {
+        location.replace('index.html#words');
+        return;
     }
-    const game=kind==='words' ? makeWordIsland(lang==='ru'?'ru':'en') : kind==='museum' ? museumMixup : plankPatrol;
-    const ru=game.lang==='ru';
+    const kind=requested==='museum'?'museum':'planks';
+    const game=kind==='museum'?museumMixup:plankPatrol;
     const canvas=byId('board'), panel=byId('objects'), room=byId('room');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     document.title=byId('title').textContent=game.title;
     document.body.dataset.game=kind;
-    document.documentElement.lang=ru?'ru':'en';
     byId('intro').textContent=game.intro;
-    canvas.setAttribute('aria-label',ru?'Остров. Стрелки или WASD — ходить, пробел — использовать предмет.':
-        game.title+'. Tap an object to walk to it and use it. Arrow keys or WASD move. Space uses an adjacent object.');
-    const controls=byId('controls');
-    controls.querySelector('summary').textContent=ru?'Управление':'Controls';
-    controls.querySelector('p').textContent=ru?'Нажми на предмет, чтобы подойти и использовать его. Стрелки или WASD — ходить, пробел — использовать предмет рядом.':
-        'Tap an object or its button to walk over and use it. Arrow keys or WASD move. Space uses an object beside the robot.';
-    if (kind==='words') {
-        byId('language-field').hidden=false;
-        byId('language-field').firstElementChild.textContent=ru?'Язык':'Language';
-        byId('language').value=game.lang;
-        byId('language').onchange=event=>{
-            const url=new URL(location.href), value=event.target.value;
-            url.searchParams.set('lang',value);
-            try { localStorage.setItem('word-island-language',value); } catch { /* Optional preference. */ }
-            location.assign(url);
-        };
-    }
+    canvas.setAttribute('aria-label',game.title+'. Tap an object to walk to it and use it. Arrow keys or WASD move. Space uses an adjacent object.');
 
     let state, player, targets=[], hitBoxes=[], view, undoStack=[];
-    let frame=0, motion=null, route=[], arrival=null, queuedTarget=null, effect=null;
+    let frame=0, motion=null, route=[], arrival=null, queuedTarget=null;
     const directions=[[1,0],[0,1],[-1,0],[0,-1]];
     const campaign=createPuzzleCampaign({
-        levels:game.levels,storageKey:'board-adventure-'+kind+(game.lang?'-'+game.lang:'')+'-v1',
-        boardActions:byId('board-actions'),focusBoard:()=>canvas.focus({preventScroll:true}),
+        levels:game.levels,storageKey:'board-adventure-'+kind+'-v1',focusBoard:()=>canvas.focus({preventScroll:true}),
         loadLevel(level) {
             stop(); state=game.create(level); player={x:state.start[0],y:state.start[1],facing:[0,1]};
-            undoStack=[]; effect=null; byId('world').classList.remove('shuffle');
+            undoStack=[]; byId('world').classList.remove('shuffle');
             room.textContent=game.tip(state); refresh();
         },
         undo() {
             if (!undoStack.length) return;
-            stop(); effect=null; byId('world').classList.remove('shuffle');
-            ({state,player}=undoStack.pop()); room.textContent=ru?'Действие отменено.':'Last action undone.'; refresh();
+            stop(); byId('world').classList.remove('shuffle');
+            ({state,player}=undoStack.pop()); room.textContent='Last action undone.'; refresh();
         }
     });
-    if (ru) {
-        byId('level-picker').parentNode.firstChild.textContent='Уровень ';
-        byId('restart').textContent='Заново'; byId('undo').textContent='Отменить';
-        panel.setAttribute('aria-label','Предметы на острове');
-    }
-
     function refresh() {
         targets=game.objects(state);
-        byId('world').classList.toggle('night',kind==='words' && state.level.kind==='light' && !state.open);
         byId('mission').textContent=game.mission(state);
         const ids=new Set();
         for (const o of targets) {
@@ -76,13 +50,12 @@
         }
         for (const button of [...panel.children]) if (!ids.has(button.id.slice(7))) button.remove();
         campaign.update(undoStack.length>0,Boolean(state.won));
-        if (ru) byId('next-level').textContent=Number(byId('level-picker').value)===game.levels.length-1 ? 'Играть дальше' : 'Дальше';
         requestDraw();
     }
     function stop() { motion=null; route=[]; arrival=null; queuedTarget=null; }
     function traversable(x,y) {
         if (x<0 || y<0 || x>=state.width || y>=state.height) return false;
-        if (['ravine','water'].includes(game.tile(state,x,y))) return false;
+        if (game.tile(state,x,y)==='water') return false;
         return !targets.some(o=>o.art==='pedestal' && o.x===x && o.y===y);
     }
     function pathTo(test) {
@@ -117,7 +90,7 @@
             return;
         }
         stop();
-        const path=pathTo((x,y)=>Math.abs(x-o.x)+Math.abs(y-o.y)<=(o.stand?0:1) && (id!=='word' || x<=o.x));
+        const path=pathTo((x,y)=>Math.abs(x-o.x)+Math.abs(y-o.y)<=(o.stand?0:1));
         if (!path) { blocked();requestDraw();return; }
         travel(path,id);
     }
@@ -157,28 +130,13 @@
             byId('world').classList.remove('shuffle'); void byId('world').offsetWidth;
             byId('world').classList.add('shuffle');
         }
-        effect=result.effect && !reduced.matches ? {name:result.effect,start:performance.now()} : null;
         refresh();
-        if (state.won) celebrateWin();
-        if (result.effect==='open' && state.level.kind==='water') {
-            const trip=pathTo((x,y)=>x===5 && y===2);
-            if (trip) travel(trip);
-        }
+        if (state.won) celebrateWin(result.text);
     }
 
     function sceneDecor() {
         if (kind==='museum') return [1,3,5].map(x=>({x,y:-.42,art:'gallery'}));
-        const props=[{x:state.width-1.08,y:-.36,art:'tree'},{x:state.width-1.28,y:.36,art:'tree'}];
-        if (kind==='words') {
-            const scene=state.level.kind;
-            if (!['water','log','map','draw'].includes(scene)) props.push({x:4,y:2,art:'gate',open:state.open});
-            if (scene==='light') props.push({x:4.7,y:1.55,art:'lamp'});
-            if (scene==='wind') props.push({x:4.8,y:.7,art:'windmill',open:state.open});
-            if (scene==='music') props.push({x:4.85,y:1.1,art:'bell'});
-            if (!state.open && scene==='animal') props.push({x:4,y:2,art:'mouse'});
-            if (!state.open && scene==='garden') props.push({x:4,y:2,art:'reeds'});
-        }
-        return props;
+        return [{x:state.width-1.08,y:-.36,art:'tree'},{x:state.width-1.28,y:.36,art:'tree'}];
     }
     function draw(now) {
         frame=0;
@@ -190,15 +148,11 @@
         const t=motion ? Math.min(1,Math.max(0,(now-motion.start)/105)) : 1;
         const px=motion ? motion.fromX+(player.x-motion.fromX)*t : player.x;
         const py=motion ? motion.fromY+(player.y-motion.fromY)*t : player.y;
-        const decor=sceneDecor();
-        if (kind==='words' && state.open && state.level.kind==='water') {
-            decor.push({x:Math.min(4.65,Math.max(3.35,px)),y:2,art:'ferry',whale:ru});
-        }
-        const objects=[...decor,...targets,{x:px,y:py,art:'robot'}];
+        const objects=[...sceneDecor(),...targets,{x:px,y:py,art:'robot'}];
         objects.sort((a,b)=>view.depth(a.x,a.y)-view.depth(b.x,b.y) || Number(a.art==='robot')-Number(b.art==='robot'));
         hitBoxes=[];
         for (const o of objects) {
-            if (!['gallery','gate','ferry'].includes(o.art)) {
+            if (o.art!=='gallery') {
                 const [sx,sy]=view.project(o.x+.54,o.y+.57,.015), ctx=view.ctx;
                 ctx.beginPath();ctx.ellipse(sx,sy,view.scale*.31,view.scale*.12,.16,0,Math.PI*2);
                 ctx.fillStyle='#283c4628';ctx.fill();
@@ -220,28 +174,13 @@
             }
             drawAdventureProp(view,o);
             if (!o.id) continue;
-            const top=o.art==='word'?1.26:o.art==='pedestal'?1.28:o.art==='letter'?.44:.65;
+            const top=o.art==='pedestal'?1.28:.65;
             const [u,v]=view.project(o.x+.5,o.y+.5,top*.53);
             hitBoxes.push({id:o.id,u,v,w:view.scale*.8,h:Math.max(21,view.scale*top)});
             if (o.badge) {
                 const [u,v,w,h]=adventureBadge(view,o.x+.5,o.y+.5,top,o.badge,o.selected);
                 hitBoxes.push({id:o.id,u,v,w:w+5,h:h+5});
             }
-        }
-        if (effect && kind==='words') {
-            const age=(now-effect.start)/900;
-            if (age<1) {
-                const [u,v]=view.project(3.5,2.5,1.05);
-                view.ctx.strokeStyle=effect.name==='open'?'#ffeb9d':'#fff4d1';
-                view.ctx.globalAlpha=1-age; view.ctx.lineWidth=2;
-                view.ctx.beginPath();view.ctx.arc(u,v,view.scale*(.22+age*.70),0,2*Math.PI);view.ctx.stroke();
-                view.ctx.globalAlpha=1;
-                if (effect.name==='try' && state.level.forms[state.form][0]==='COAT') {
-                    const [cx,cy]=view.project(px+.5,py+.5,.4);
-                    view.ctx.font=Math.max(16,view.scale*.58)+'px sans-serif';view.ctx.fillText('🧥',cx,cy);
-                }
-                requestDraw();
-            } else effect=null;
         }
         if (motion) requestDraw();
     }
@@ -275,7 +214,7 @@
             const near=targets.find(o=>o.x===player.x+dx && o.y===player.y+dy) ||
                 targets.find(o=>o.x===player.x && o.y===player.y) ||
                 targets.find(o=>Math.abs(o.x-player.x)+Math.abs(o.y-player.y)===1);
-            if (near) approach(near.id); else room.textContent=ru?'Подойди к предмету.':'Walk up to an object to use it.';
+            if (near) approach(near.id); else room.textContent='Walk up to an object to use it.';
         }
     });
     new ResizeObserver(requestDraw).observe(canvas);

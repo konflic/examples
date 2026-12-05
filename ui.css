@@ -272,6 +272,7 @@ body > .controls .btns button {
 
 #game-menu:popover-open {
     display: grid;
+    max-width: calc(100vw - 12px); max-height: calc(100dvh - 60px); overflow: auto; overscroll-behavior: contain;
 }
 
 #game-menu > :is(a, button) {
@@ -505,7 +506,7 @@ body .ui-primary:hover:not(:disabled) { filter: brightness(1.09); background: va
 #fullscreen-toggle { gap: 8px; }
 #fullscreen-toggle > span:first-child { font: 24px/1 system-ui, sans-serif; }
 
-/* The desktop dock reserves space for itself. Mobile retains each game's original layout. */
+/* The desktop dock reserves space beside the board. */
 html[data-game-sidebar] { --bar-height: 0px; --dock-width: clamp(184px, 16vw, 224px); }
 html[data-game-sidebar="closed"] { --dock-width: 52px; }
 html[data-game-sidebar] body:is(.game-page,.puzzle-page) { margin: 0 0 0 var(--dock-width); padding: 8px; width: auto; }
@@ -537,7 +538,7 @@ html[data-game-sidebar] #game-menu {
 html[data-game-sidebar] #game-menu:not([hidden]) { display: flex; flex: 1; flex-direction: column; gap: 4px; }
 .game-menu-settings { display: grid; align-content: start; gap: 9px; margin: 6px 0 auto; padding: 8px 0; border-top: 1px solid var(--border); }
 .game-menu-settings > div:has(> [hidden]) { display: none; }
-.game-menu-settings :is(.field,.settings,.level-picker,#language-field,.alphabet-selector) { display: grid; gap: 5px; }
+.game-menu-settings :is(.field,.settings,.level-picker,.alphabet-selector) { display: grid; gap: 5px; }
 .game-menu-settings :is(label,summary,p,.controls-info) { font: inherit; color: var(--muted); line-height: 1.45; }
 .game-menu-settings :is(p,details) { margin: 0; }
 .game-menu-settings a { color: var(--accent); }
@@ -551,6 +552,22 @@ html[data-game-sidebar] #game-menu:not([hidden]) { display: flex; flex: 1; flex-
 .game-menu-settings .size-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 html[data-game-sidebar] .life-page:has(#pond-mode:checked) .game-menu-settings .opt:has(#size-row,#density) { display: none; }
 .game-menu-settings .stat { display: flex; flex-direction: row; gap: 8px; width: fit-content; }
+#game-menu .game-menu-settings :is(.controls,.btns,.tools,.keypad,.board-actions,.species-bar,.steering) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px;
+    min-width: 0; width: auto; margin: 0; padding: 0; background: transparent; border: 0;
+}
+#game-menu .game-menu-settings #controls { position: static; transform: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; width: auto; max-width: 100%; }
+#game-menu .game-menu-settings .controls { display: grid; grid-template-columns: minmax(0,1fr); }
+#game-menu .game-menu-settings .stats { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; padding: 6px 0; width: auto; box-shadow: none; border: 0; background: transparent; }
+#game-menu .game-menu-settings .stat { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; width: 100%; margin: 0; padding: 2px 0; min-height: 0; border: 0; background: none; }
+#game-menu .game-menu-settings :is(.stat-label,.stat-value) { font: inherit; }
+#game-menu .game-menu-settings :is(#room,.message,.hint) { min-height: 0; margin: 0; padding: 0; font: inherit; text-align: left; }
+#game-menu .game-menu-settings :is(#room,.message):empty { display: none; }
+#game-menu .game-menu-settings summary { cursor: pointer; }
+#game-menu .game-menu-settings summary + :is(.steering,#objects) { margin-top: 6px; }
+#game-menu .game-menu-settings .steering span { flex-basis: 100%; }
+#game-menu:popover-open .game-menu-settings:not(:empty) { max-width: min(250px, 85vw); }
+@media (pointer: coarse) { #game-menu .game-menu-settings button { min-height: 44px; } }
 html[data-game-sidebar] .board-puzzle {
     width: 100%; height: calc(100dvh - 16px); min-height: 460px; max-width: none; margin: 0;
     display: flex; flex-direction: column; align-items: stretch; padding: 0; gap: 0;
@@ -562,27 +579,8 @@ html[data-game-sidebar] .board-puzzle .board-stage {
 html[data-game-sidebar] .board-stage :is(#world,#lot) { flex: 1; min-height: 0; }
 html[data-game-sidebar] .board-stage :is(#warehouse-board,#maze) { flex: 1; height: 0; min-height: 0; width: 100%; }
 html[data-game-sidebar] .board-stage :is(#world,#lot) > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-html[data-game-sidebar] .board-stage .parking-footer { padding-block: 6px; }
-html[data-game-sidebar] .board-puzzle:not(.compact-board) > section { order: 1; }
-html[data-game-sidebar] .board-puzzle:not(.compact-board) #campaign-panel {
-    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; padding: 6px;
-}
-html[data-game-sidebar] .board-puzzle:not(.compact-board) #campaign-panel :is(.stats,#room) { width: auto; min-height: 0; margin: 0; }
-html[data-game-sidebar] .board-puzzle:not(.compact-board) #campaign-panel .stat { min-height: 32px; }
-html[data-game-sidebar] body.puzzle-page {
-    grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto auto auto;
-    gap: 6px 12px; align-items: center; height: 100dvh;
-}
-html[data-game-sidebar] .puzzle-page :is(.game-area,.cards-area) { grid-area: 1 / 1 / 2 / -1; width: 100%; height: 100%; min-height: 0; padding: 10px; }
-html[data-game-sidebar] body.puzzle-page > .controls:not(.modal-content .controls) {
-    grid-area: 2 / 1; display: flex; flex-flow: row wrap; justify-content: center; width: 100%; padding: 5px;
-}
-html[data-game-sidebar] body.puzzle-page > .controls ~ .controls:not(.modal-content .controls) { grid-area: 3 / 1; }
-html[data-game-sidebar] body.puzzle-page > .controls:not(:has(button, select, input)) { display: none !important; }
-html[data-game-sidebar] .puzzle-page > .stats { grid-area: 2 / 2; display: flex; align-items: stretch; width: 100%; }
-html[data-game-sidebar] .puzzle-page > .stats .stat { min-width: 0; padding: 5px 8px; }
-html[data-game-sidebar] .puzzle-page > :is(.keypad,.tools) { grid-area: 3 / 2; width: auto; justify-self: center; }
-html[data-game-sidebar] .puzzle-page > .message { grid-area: 4 / 1 / 5 / -1; text-align: center; }
+html[data-game-sidebar] body.puzzle-page { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); gap: 0; height: 100dvh; }
+html[data-game-sidebar] .puzzle-page :is(.game-area,.cards-area) { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; padding: 10px; }
 html[data-game-sidebar] .puzzle-page .cards-area .card { width: clamp(235px, 24%, 360px); padding: 16px; }
 html[data-game-sidebar] .puzzle-page :is(.cipher-display,.mapping-panel,.freq-panel,.alpha-keyboard) { width: min(94%, 1050px); max-width: 100%; }
 html[data-game-sidebar] .puzzle-page .game-area:has(.cipher-display) { justify-content: safe center; }
@@ -616,7 +614,7 @@ html[data-game-sidebar] .pixelart-page .idot { min-height: 18px; }
 html[data-game-sidebar] .pixelart-page .app, html[data-game-sidebar] .water-page #game-container { width: 100%; height: calc(100dvh - 16px); }
 html[data-game-sidebar] .water-page #canvas { width: 100%; height: 100%; }
 html[data-game-sidebar] .water-page #toolbox { position: static; flex-flow: row wrap; gap: 5px; padding: 0; border: 0; }
-html[data-game-sidebar] .water-page:has(#welcome-screen:not([hidden])) .game-menu-settings { display: none; }
+.water-page:has(#welcome-screen:not([hidden])) .game-menu-settings { display: none; }
 html[data-game-sidebar] .life-page { height: 100dvh; }
 html[data-game-sidebar] .numorder-page #overlay, html[data-game-sidebar] .life-page :is(#setup,#settings-overlay) { left: var(--dock-width); width: auto; }
 html[data-game-sidebar] .avoid-collision-page #gameContainer { width: 100%; height: calc(100dvh - 16px); max-height: none; }

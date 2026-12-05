@@ -185,20 +185,6 @@
             }
         }
 
-        .stats {
-            background-color: var(--panel);
-            padding: 15px 25px;
-            border-radius: 10px;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
-            width: 95%;
-            max-width: min(1400px, 95vw);
-            text-align: center;
-            border: 1px solid var(--border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
         .upload-label { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
         .upload-label input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
         .upload-label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -218,7 +204,7 @@
     <div class="upload-container ui-panel">
         <h2>Choose a picture</h2>
         <button id="mystery-start" class="ui-primary">Play a mystery picture</button>
-        <p>Reveal tiles and guess early to earn up to three stars. There are 43 mystery pictures to discover.</p>
+        <p>Reveal tiles and choose your guess in the game menu. Guess early to earn up to three stars. There are 43 mystery pictures to discover.</p>
         <div class="picture-sources">
             <button id="fetch-spacex">Random SpaceX photo</button>
             <label class="upload-label ui-button">Upload a photo<input type="file" id="file-upload" accept="image/*"></label>
@@ -265,16 +251,11 @@
         </div>
     </div>
 
-    <section id="mystery-panel" hidden aria-label="Guess the picture">
+    <section id="mystery-panel" data-game-menu="all" hidden aria-label="Guess the picture">
         <p id="mystery-status" role="status"></p>
         <div id="guess-choices"></div>
     </section>
-    <div class="stats">
-        <div>Blocks left: <span id="blocks-left">36</span></div>
-        <a id="download-link" href="#" download="spacex-image.jpg"
-            style="display: none; color: var(--accent); text-decoration: none; font-size: 14px;" data-game-menu data-menu-owner=".picture-page > .stats">📥 Download Image</a>
-        <button id="new-game" data-game-menu data-menu-owner=".picture-page > .stats">New Game</button>
-    </div>
+    <button id="new-game" data-game-menu="all" data-menu-owner=".game-container">New Game</button>
 
     <audio id="sound1" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-216.mp3"
         preload="auto"></audio>
@@ -296,11 +277,8 @@
             const imageWrapper = document.getElementById('image-wrapper');
             const blockOverlay = document.getElementById('block-overlay');
             const newGameBtn = document.getElementById('new-game');
-            const blocksLeftSpan = document.getElementById('blocks-left');
-            const statsContainer = document.querySelector('.stats');
             const fetchSpaceXBtn = document.getElementById('fetch-spacex');
             const loadingDiv = document.getElementById('loading');
-            const downloadLink = document.getElementById('download-link');
             const gridSizeSelect = document.getElementById('grid-size');
             const customGridContainer = document.getElementById('custom-grid-container');
             const customColsInput = document.getElementById('custom-cols');
@@ -337,9 +315,8 @@
                     '. Stars earned: ' + (guessed ? stars() : 0) + ' of 3.';
                 guessChoices.replaceChildren();
                 blockOverlay.replaceChildren();
-                blocksLeftSpan.textContent = '0';
                 targetImage.alt = answer;
-                if (guessed) celebrateWin();
+                if (guessed) celebrateWin(mysteryStatus.textContent);
             }
             document.getElementById('mystery-start').addEventListener('click', () => {
                 if (!deck.length) {
@@ -575,7 +552,6 @@
 
                             block.disabled = true;
                             remainingBlocks--;
-                            blocksLeftSpan.textContent = remainingBlocks;
 
                             if (currentImageSource === 'mystery') {
                                 mysteryStatus.textContent = 'Stars available: ' + stars();
@@ -638,12 +614,6 @@
                     targetImage.onload = function () {
                         loadingDiv.style.display = 'none';
                         fetchSpaceXBtn.disabled = false;
-
-                        // Set up download link
-                        downloadLink.href = randomImage;
-                        downloadLink.download = `spacex-${Date.now()}.jpg`;
-                        downloadLink.style.display = 'inline-block';
-
                         initializeGame();
                     };
 
@@ -679,14 +649,7 @@
                     if (version !== sourceVersion) return;
                     targetImage.src = e.target.result;
 
-                    targetImage.onload = function () {
-                        // Set up download link for uploaded file
-                        downloadLink.href = e.target.result;
-                        downloadLink.download = file.name;
-                        downloadLink.style.display = 'inline-block';
-
-                        initializeGame();
-                    };
+                    targetImage.onload = initializeGame;
                 };
                 reader.readAsDataURL(file);
             }
@@ -711,18 +674,15 @@
 
                 totalBlocks = gridColumns * gridRows;
                 remainingBlocks = totalBlocks;
-                blocksLeftSpan.textContent = remainingBlocks;
 
                 createBlockGrid();
 
                 uploadContainer.style.display = 'none';
                 gameContainer.style.display = 'block';
-                statsContainer.style.display = 'flex';
             }
 
             function resetGame() {
                 gameContainer.style.display = 'none';
-                statsContainer.style.display = 'none';
                 uploadContainer.style.display = 'block';
                 targetImage.onload = targetImage.onerror = null;
                 targetImage.removeAttribute('src');
@@ -730,7 +690,6 @@
                 mysteryPanel.hidden = true;
                 fileUpload.value = '';
                 changeSource(null);
-                downloadLink.style.display = 'none';
             }
 
             // Grid size controls event listeners
@@ -754,8 +713,6 @@
             fetchSpaceXBtn.addEventListener('click', fetchSpaceXImage);
             fileUpload.addEventListener('change', handleFileUpload);
 
-            // Initialize with stats hidden
-            statsContainer.style.display = 'none';
         });
     </script>
 

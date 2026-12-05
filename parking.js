@@ -19,7 +19,6 @@
         levels: parkingLevels,
         storageKey: 'parking-escape-campaign-v1',
         loadLevel, undo,
-        boardActions: document.getElementById('board-actions'),
         focusBoard: () => selected.button.focus({preventScroll: true})
     });
 
@@ -149,7 +148,7 @@
         refresh();
         if (solved) {
             exitStart = performance.now();
-            celebrateWin();
+            celebrateWin(document.getElementById('room').textContent);
         }
     }
 

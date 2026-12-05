@@ -60,7 +60,7 @@
         if (crate >= 0) { crates[crate] = destination; pushes++; }
         motion = {from: player, crate, crateFrom: target, start: performance.now()};
         player = target; facing = direction; update(); redraw();
-        if (solved) celebrateWin();
+        if (solved) celebrateWin(byId('room').textContent);
     }
 
     function undo() {

@@ -1,7 +1,7 @@
 'use strict';
 
-// A game can put its play actions next to the board, keeping its side panel compact.
-function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, boardActions}) {
+// Shared level selector and campaign actions in the game menu.
+function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard}) {
     const panel = document.getElementById('campaign-panel');
     panel.insertAdjacentHTML('afterbegin', '<label class="level-picker">Level <select id="level-picker"></select></label>');
     const picker = panel.querySelector('#level-picker');
@@ -14,20 +14,8 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, 
     const nextButton = actions.querySelector('#next-level');
     const undoButton = actions.querySelector('#undo');
     const restartButton = actions.querySelector('#restart');
-    let progress;
-    if (boardActions) {
-        panel.append(restartButton);
-        boardActions.append(undoButton, nextButton);
-    } else {
-        picker.parentElement.dataset.gameMenu = '';
-        restartButton.dataset.gameMenu = '';
-        progress = document.createElement('span');
-        progress.id = 'campaign-progress';
-        progress.dataset.gameMenu = '';
-        picker.parentElement.after(progress);
-        panel.append(actions);
-        panel.insertAdjacentHTML('beforeend', '<p id="room" role="status"></p>');
-    }
+    const progress = panel.querySelector('#campaign-progress');
+    picker.parentElement.after(actions);
     const valid = index => Number.isInteger(index) && index >= 0 && index < levels.length;
     let saved;
     try {

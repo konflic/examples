@@ -13,21 +13,8 @@
         .library-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
         #catalog-filter { cursor: pointer; font-size: .9rem; color: var(--muted); }
         .game-card { color: var(--text); text-decoration: none; }
-        .feature {
-            display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 20px; overflow: hidden;
-            padding: 16px clamp(22px, 5vw, 66px); min-height: 228px; position: relative; isolation: isolate;
-            background: #d3caf9; color: #24213b; border-radius: 22px;
-        }
-        .feature::before {
-            content: ''; position: absolute; inset: 0; z-index: -1;
-            background: radial-gradient(at 86% 30%, #b1e0e1, transparent 41%),
-                        repeating-linear-gradient(130deg, transparent 0 32px, #ffffff35 33px, transparent 34px);
-        }
-        .feature h2 { font-size: clamp(30px, 5vw, 58px); margin: 0 0 6px; letter-spacing: -.065em; line-height: 1.03; }
-        .feature p { max-width: 30ch; margin: 10px 0 18px; line-height: 1.45; color: #3e3854; }
-        .feature .play-link { display: inline-flex; gap: 16px; background: #302944; color: white; border-radius: 11px; padding: 10px 16px; font-size: .93rem; font-weight: 700; }
-        .feature img { justify-self: center; width: min(100%, 400px); height: 224px; object-fit: contain; filter: drop-shadow(0 13px 10px #3b365634); }
-        .shelves { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 28px 30px; margin-top: 30px; }
+        .shelves { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 28px 30px; }
+        .shelf { scroll-margin-top: 72px; }
         .shelf h2 { margin: 0 0 12px; font-size: 1.45rem; line-height: 1.2; letter-spacing: -.035em; }
         .shelf-list { display: grid; gap: 7px; }
         .shelf .game-card { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 16px; padding: 8px 14px 8px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
@@ -52,10 +39,7 @@
             body { padding: 72px 14px 34px; }
             .collection-bar { height: 52px; }
             .library-heading { align-items: center; margin-bottom: 15px; }
-            .shelves { grid-template-columns: 1fr; gap: 24px; margin-top: 24px; }
-            .feature { min-height: 170px; padding: 20px 15px; gap: 4px; grid-template-columns: 1.1fr 1fr; }
-            .feature img { height: auto; max-height: 180px; }
-            .feature p { margin: 6px 0 12px; font-size: .88rem; }
+            .shelves { grid-template-columns: 1fr; gap: 24px; }
         }
         @media (min-width: 721px) and (max-width: 900px), (min-width: 721px) and (max-height: 520px) { .collection-bar { height: 52px; } }
     </style>
@@ -66,18 +50,12 @@
             <h1>Game library</h1>
             <label id="catalog-filter" hidden><input type="checkbox" id="show-all"> Show all games</label>
         </div>
-        <div id="games-grid">
-            <a class="game-card feature" href="sokoban.html">
-                <div><h2>Sokoban 3D</h2><p>Guide a warehouse robot through 48 crate-pushing puzzles.</p><span class="play-link">Play Sokoban <span aria-hidden="true">→</span></span></div>
-                <img src="pictures/sokoban.webp" width="480" height="320" alt="">
-            </a>
-            <div class="shelves"></div>
-        </div>
+        <div id="games-grid" class="shelves"></div>
     </main>
     <script>
     const shelves = [
         ['words', 'Letters & reading', [
-            ['board-adventures.html?game=words', 'Word Island', 'Change one letter to transform the island.', {src:'pictures/word-island.webp'}],
+            ['missing-letter.html', 'Missing Letter', 'Complete picture words in English or Russian.', {src:'pictures/mystery/fox.webp'}],
             ['learning.html?game=words', 'Word Match', 'Match a picture to its word.', 'CAT'],
             ['findletter.html', 'Find Letter', 'Find the target letter in the grid.', 'ABC'],
             ['flyletters.html', 'Fly Letters', 'Catch the letters as they fly past.', 'XYZ', 'Larger screen recommended'],
@@ -92,6 +70,7 @@
         ]],
         ['logic', 'Memory & logic', [
             ['board-adventures.html?game=museum', 'Museum Mix-Up', 'Remember a gallery and put its treasures back.', {src:'pictures/museum-mixup.webp'}],
+            ['sokoban.html', 'Sokoban 3D', 'Push crates onto their targets in 48 warehouse puzzles.', {src:'pictures/sokoban.webp'}],
             ['parking.html', 'Parking Escape', 'Free the star car from a 3D parking lot.', {src:'pictures/parking.webp'}],
             ['memory.html', 'Memory Game', 'Turn over cards to find every pair.', '◆?◆'],
             ['learning.html?game=patterns', 'Pattern Detective', 'Find the missing shape in a pattern.', '●▲●'],
@@ -139,7 +118,7 @@
             const visible = games.filter(g => !mobile.matches || showAll.checked || !g[4]);
             if (!visible.length) continue;
             const section=document.createElement('section'), heading=document.createElement('h2'), list=document.createElement('div');
-            section.className='shelf '+family; heading.textContent=title; list.className='shelf-list';
+            section.id=family; section.className='shelf '+family; heading.textContent=title; list.className='shelf-list';
             list.append(...visible.map(card)); section.append(heading,list); sections.push(section);
         }
         document.querySelector('.shelves').replaceChildren(...sections);

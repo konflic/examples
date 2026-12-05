@@ -122,8 +122,8 @@
 </head>
 <body class="puzzle-page">
     <h1>Cryptograms</h1>
-    <div class="controls">
-        <div class="field" data-game-menu>
+    <div class="controls" data-game-menu>
+        <div class="field">
             <label for="diff-select">Difficulty:</label>
             <select id="diff-select">
                 <option value="easy">Easy</option>
@@ -132,19 +132,19 @@
             </select>
         </div>
         <div class="btns">
-            <button data-game-menu id="new-btn">New Puzzle</button>
-            <button id="restart-btn" data-game-menu>Restart</button>
+            <button id="new-btn">New Puzzle</button>
+            <button id="restart-btn">Restart</button>
             <button id="check-btn" class="ui-primary">Check</button>
             <button id="hint-btn">Hint</button>
             <button id="clear-btn">Clear Letter</button>
-            <button id="rules-btn" data-game-menu data-menu-label="How to play">?</button>
+            <button id="rules-btn">How to play</button>
         </div>
     </div>
-    <div class="stats">
+    <div class="stats" data-game-menu data-menu-summary="Game stats">
         <div class="stat"><span class="stat-label">Time</span><span class="stat-value" id="timer">0:00</span></div>
         <div class="stat"><span class="stat-label">Hints</span><span class="stat-value" id="hint-count">0</span></div>
         <div class="stat"><span class="stat-label">Checks</span><span class="stat-value" id="check-count">0</span></div>
-        <div class="stat" data-game-menu><span class="stat-label">Seed</span><span class="stat-value" id="seed-display">–</span></div>
+        <div class="stat"><span class="stat-label">Seed</span><span class="stat-value" id="seed-display">–</span></div>
     </div>
     <div class="game-area">
         <div class="cipher-display" id="cipher-display" role="group" aria-label="Encrypted text"></div>
@@ -152,17 +152,17 @@
         <div class="mapping-panel" id="mapping-panel"></div>
         <div class="freq-panel" id="freq-panel"></div>
     </div>
-    <div class="controls" style="margin-top:2px">
-        <div class="field" data-game-menu>
+    <div class="controls" data-game-menu="all">
+        <div class="field">
             <label for="seed-input">Seed:</label>
             <input id="seed-input" type="number" style="width:90px;padding:5px;border:1px solid var(--border);border-radius:5px;background:var(--btn-bg-alt);color:var(--text)">
         </div>
         <div class="btns">
-            <button id="seed-btn" data-game-menu>Load</button>
+            <button id="seed-btn">Load</button>
             <button id="freq-btn">Frequency</button>
         </div>
     </div>
-    <div id="message" class="message">Press New Puzzle to start.</div>
+    <div id="message" class="message" role="status" data-game-menu="all"></div>
     <div id="live" aria-live="polite"></div>
 
     <div id="modal" class="modal">

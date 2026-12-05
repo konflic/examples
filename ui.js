@@ -52,7 +52,7 @@ function addFullscreenToggle(menu) {
     return button;
 }
 
-// Preserve each control's listeners, values and original mobile position.
+// Move the original controls so their values and game listeners survive layout changes.
 function mountGameSidebar(header, menu, trigger, fullscreen, theme, home) {
     const root = document.documentElement;
     const settings = document.createElement('div');
@@ -61,7 +61,12 @@ function mountGameSidebar(header, menu, trigger, fullscreen, theme, home) {
     const items = Array.from(document.querySelectorAll('[data-game-menu]'), node => {
         const marker = document.createComment('game menu');
         node.before(marker);
-        const wrapper = document.createElement('div');
+        const wrapper = document.createElement(node.dataset.menuSummary ? 'details' : 'div');
+        if (node.dataset.menuSummary) {
+            const summary = document.createElement('summary');
+            summary.textContent = node.dataset.menuSummary;
+            wrapper.append(summary);
+        }
         const owner = node.dataset.menuOwner && document.querySelector(node.dataset.menuOwner);
         if (owner) {
             const sync = () => { wrapper.hidden = !owner.getClientRects().length; };
@@ -86,7 +91,7 @@ function mountGameSidebar(header, menu, trigger, fullscreen, theme, home) {
         if (layout === nextLayout) return;
         layout = nextLayout;
         header.classList.toggle('compact', layout !== 'topbar');
-        trigger.hidden = layout === 'topbar';
+        trigger.hidden = layout === 'topbar' && !items.some(({node}) => node.dataset.gameMenu === 'all');
         menu.append(theme, home);
         if (menu.matches(':popover-open')) menu.hidePopover();
         if (desktopGameLayout.matches) {
@@ -107,7 +112,7 @@ function mountGameSidebar(header, menu, trigger, fullscreen, theme, home) {
             else menu.insertBefore(fullscreen, settings.nextSibling);
         }
         for (const {node, marker, wrapper, originalLabel} of items) {
-            if (desktopGameLayout.matches) {
+            if (layout === 'sidebar' || node.dataset.gameMenu === 'all') {
                 settings.append(wrapper);
                 wrapper.append(node);
                 if (originalLabel !== null) node.textContent = node.dataset.menuLabel;

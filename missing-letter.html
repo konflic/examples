@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Missing Letter</title>
+    <link rel="stylesheet" href="ui.css">
+    <script src="ui.js"></script>
+    <script defer src="missing-letter-levels.js"></script>
+    <script defer src="missing-letter.js"></script>
+    <style>
+        .letter-page { min-height: 100dvh; padding: 10px; }
+        .letter-page > h1 { margin: 0 52px 10px 4px; }
+        .letter-page main {
+            min-height: calc(100dvh - 70px); display: grid; align-content: center; justify-items: center;
+            gap: clamp(16px, 3vh, 30px); padding: clamp(14px, 3vw, 40px); border: 1px solid var(--border);
+            background: var(--stage); border-radius: 16px; text-align: center;
+        }
+        html[data-game-sidebar] .letter-page main { min-height: calc(100dvh - 16px); }
+        .letter-page main:focus { outline: none; }
+        #picture-clue {
+            display: block; width: min(100%, 34dvh, 370px); height: auto; aspect-ratio: 1;
+            background: #f4f0e5; border-radius: 20%; padding: 3%; box-shadow: var(--shadow);
+        }
+        #spelling { display: flex; gap: .07em; align-items: baseline; justify-content: center; margin: 0;
+            font-size: min(8vw, 7dvh, 64px); font-weight: 750; line-height: 1.3; }
+        #blank { display: inline-grid; place-items: center; min-width: 1.05em; border-bottom: .07em solid var(--accent);
+            background: var(--surface); color: var(--accent); border-radius: .12em .12em 0 0; }
+        #spelling.receiving #blank { outline: 3px dashed var(--accent); outline-offset: 3px; }
+        #blank.filled { border-color: var(--accent2); color: var(--accent2); }
+        #letters { display: flex; gap: clamp(8px, 2vw, 18px); justify-content: center; }
+        #letters button { min-width: clamp(54px, 7vw, 86px); min-height: clamp(54px, 7vw, 80px);
+            padding: 5px 12px; font-size: clamp(24px, 4vw, 40px); font-weight: 750; }
+        #letters .ui-primary { font-size: clamp(16px, 2.5vw, 24px); }
+        #letters button:disabled { text-decoration: line-through; }
+        #instruction { min-height: 1.45em; margin: 0; color: var(--muted); line-height: 1.45; }
+        .letter-options { display: grid; gap: 8px; }
+        .letter-options label { display: grid; gap: 4px; }
+        @media (max-height: 520px) and (orientation: landscape) {
+            .letter-page main { grid-template-columns: minmax(100px, 1fr) 2fr; align-items: center; gap: 8px 16px; }
+            #picture-clue { grid-row: 1 / 4; width: min(100%, 54dvh); }
+            #spelling { font-size: min(5vw, 10dvh); }
+        }
+    </style>
+</head>
+<body class="game-page letter-page">
+    <h1 id="game-title">Missing Letter</h1>
+    <div class="letter-options" data-game-menu="all">
+        <label><span id="language-label">Language</span><select id="language">
+            <option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option>
+        </select></label>
+        <label><span id="level-label">Level</span><select id="level"></select></label>
+        <span id="progress"></span>
+        <details><summary id="credits">Picture credits</summary><a href="licenses/noto-emoji.txt">Google Noto Emoji · Apache 2.0</a></details>
+    </div>
+    <main id="playfield" tabindex="-1" aria-labelledby="game-title">
+        <img id="picture-clue" width="384" height="384" alt="">
+        <p id="spelling" role="img"></p>
+        <p id="instruction" role="status"></p>
+        <div id="letters" role="group"></div>
+    </main>
+</body>
+</html>

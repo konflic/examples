@@ -25,7 +25,9 @@
         #choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
         #choices button { font-size: clamp(20px, 5vw, 32px); font-weight: bold; min-height: 60px; padding: 4px; }
         button, select { min-height: 44px; }
-        #feedback { min-height: 1.5em; margin: 12px 0 4px; }
+        #feedback { margin: 4px 0; }
+        #feedback:empty, .actions:not(:has(button:not([hidden]))), .play:has(.actions button:not([hidden])) #choices { display: none; }
+        .actions { justify-content: center; }
         @media (max-width: 480px) {
             .word-game #choices { grid-template-columns: 1fr; }
             .word-game #choices button { min-height: 44px; }
@@ -50,9 +52,9 @@
         <div class="round"><span id="round"></span><span id="score"></span></div>
         <section class="play ui-panel">
             <h2 id="prompt"></h2>
+            <p id="feedback" role="status"></p>
             <div id="clue"></div>
             <div id="choices"></div>
-            <p id="feedback" role="status"></p>
             <div class="actions">
                 <button id="ready" hidden class="ui-primary">Hide the frame</button>
                 <button id="next" hidden class="ui-primary">Next round</button>

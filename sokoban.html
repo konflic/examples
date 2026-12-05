@@ -18,25 +18,27 @@
     </style>
 </head>
 <body class="game-page">
-    <main class="board-puzzle">
-        <section>
-            <h1>Sokoban 3D</h1>
-            <p data-game-menu>Push each crate onto a mint ring. You can push one crate at a time.</p>
-            <div id="campaign-panel" class="ui-panel">
+    <main class="board-puzzle compact-board">
+        <header class="board-heading"><h1>Sokoban 3D</h1></header>
+        <aside id="campaign-panel" class="ui-panel" aria-label="Warehouse levels" data-game-menu="all">
+            <details><summary>Game stats</summary>
+                <span id="campaign-progress"></span>
                 <div class="stats">
                     <div class="stat"><span class="stat-label">Moves</span><strong id="moves">0</strong></div>
                     <div class="stat"><span class="stat-label">Pushes</span><strong id="pushes">0</strong></div>
                     <div class="stat"><span class="stat-label">On target</span><strong id="filled"></strong></div>
                 </div>
-            </div>
-            <details data-game-menu><summary>Controls and level credits</summary>
+            </details>
+            <p id="room" role="status"></p>
+            <details><summary>Controls and level credits</summary>
+                <p>Push each crate onto a mint ring. You can push one crate at a time.</p>
                 <p>Move with the arrow keys, WASD, swipes or the direction buttons. Z undoes a move, R restarts and Enter advances after a win.</p>
                 <p>Levels 4–8 are from Guez et al., <a href="https://github.com/google-deepmind/boxoban-levels">Boxoban levels (2018)</a>, under the <a href="licenses/boxoban.txt">Apache 2.0 license</a>.</p>
             </details>
-        </section>
+        </aside>
         <div class="board-stage">
             <canvas id="warehouse-board" tabindex="0" aria-label="Warehouse board. Use arrow keys or WASD to move."></canvas>
-            <div class="dpad" role="group" aria-label="Move the robot">
+            <div class="dpad" data-game-menu="all" role="group" aria-label="Move the robot">
                 <button data-dir="up" aria-label="Move up">↑</button>
                 <button data-dir="left" aria-label="Move left">←</button>
                 <button data-dir="down" aria-label="Move down">↓</button>

@@ -83,23 +83,23 @@
 </head>
 <body class="puzzle-page">
     <h1>Nonograms</h1>
-    <div class="controls">
-        <div class="field" data-game-menu>
+    <div class="controls" data-game-menu>
+        <div class="field">
             <label for="level-select">Level:</label>
             <select id="level-select"></select>
         </div>
         <div class="btns">
-            <button data-game-menu id="new-btn" class="ui-primary">New Game</button>
+            <button id="new-btn" class="ui-primary">New Game</button>
             <button id="hint-btn">Hint</button>
         </div>
     </div>
-    <div class="stats">
+    <div class="stats" data-game-menu data-menu-summary="Game stats">
         <div class="stat"><span class="stat-label">Time</span><span class="stat-value">⏱ <span id="time">0:00</span></span></div>
         <div class="stat"><span class="stat-label">Mistakes</span><span class="stat-value" id="mistakes">0</span></div>
         <div class="stat"><span class="stat-label">Solved</span><span class="stat-value" id="solved">0</span></div>
         <div class="stat"><span class="stat-label">Best</span><span class="stat-value" id="best">–</span></div>
     </div>
-    <div class="tools">
+    <div class="tools" data-game-menu>
         <button id="mode-fill" class="tool active"><span class="swatch" style="background:var(--accent)"></span>Fill</button>
         <button id="mode-x" class="tool"><span class="swatch" style="color:#999;display:flex;align-items:center;justify-content:center;background:#2a2a2a">✕</span>Mark</button>
         <button id="mode-erase" class="tool"><span class="swatch" style="background:#2a2a2a"></span>Erase</button>

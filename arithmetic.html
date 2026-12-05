@@ -171,8 +171,8 @@
 </head>
 <body class="puzzle-page">
     <h1>Arithmetic Trainer</h1>
-        <div class="controls">
-        <div class="field" data-game-menu>
+        <div class="controls" data-game-menu>
+        <div class="field">
             <label for="level-select">Level:</label>
             <select id="level-select">
                 <option value="1">1 - +/- with 1..9</option>
@@ -188,11 +188,11 @@
             </select>
         </div>
         <div class="btns">
-            <button id="start-btn" class="ui-primary">Start</button>
+            <button id="start-btn" class="ui-primary">Restart</button>
         </div>
     </div>
 
-    <div class="stats">
+    <div class="stats" data-game-menu data-menu-summary="Game stats">
         <div class="stat"><span class="stat-label">Score</span><span class="stat-value" id="score">0</span></div>
         <div class="stat"><span class="stat-label">Avg time</span><span class="stat-value"><span id="avg-time">0.00</span>s</span></div>
         <div class="stat"><span class="stat-label">Solved</span><span class="stat-value" id="solved">0</span></div>
@@ -220,7 +220,7 @@
         const successSound = uiAudio.success;
         const errorSound = uiAudio.error;
 
-        let gameActive = false;
+        let nextQuestionTimer;
         let score = 0;
         let solved = 0;
         let totalTime = 0;
@@ -228,13 +228,15 @@
         let currentAnswer = null;
         let currentQuestion = '';
 
-        startBtn.addEventListener('click', () => {
-            
-            gameActive = true;
+        startBtn.addEventListener('click', restart);
+        levelSelect.addEventListener('change', restart);
+        restart();
+        function restart() {
+            clearTimeout(nextQuestionTimer);
             score = 0; solved = 0; totalTime = 0;
             updateStats();
             nextQuestion();
-        });
+        }
 
         function updateStats() {
             scoreEl.textContent = String(score);
@@ -394,7 +396,6 @@
         }
 
         function onPick(btn, val) {
-            if (!gameActive) return;
             if (val === currentAnswer) {
                 btn.classList.remove('wrong');
                 btn.classList.add('correct');
@@ -408,7 +409,7 @@
                 // disable all buttons
                 optionsEl.querySelectorAll('.option').forEach(b => b.disabled = true);
                 // auto next after short delay
-                setTimeout(() => { if (gameActive) nextQuestion(); }, 1200);
+                nextQuestionTimer = setTimeout(nextQuestion, 1200);
             } else {
                 if (!btn.disabled) {
                     btn.classList.add('wrong');

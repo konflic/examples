@@ -11,10 +11,6 @@
     <script defer src="labyrinth-scene.js"></script>
     <style>
         #maze { display: block; width: 100%; height: clamp(310px, 66vh, 690px); touch-action: none; }
-        .maze-stage .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; }
-        .maze-stage .stats span { color: var(--muted); font-size: .85rem; }
-        .maze-stage .stats strong { color: var(--text); }
-        .maze-stage #message { color: var(--text); padding: 0 12px; text-align: center; }
         @media (max-width: 650px) { #maze { height: clamp(225px, 68vw, 350px); } }
     </style>
 </head>
@@ -24,24 +20,26 @@
             <h1>Labyrinth</h1>
             <p data-game-menu>Guide the robot to the gold key, then walk to the exit gate. Use arrow keys, WASD or swipes.</p>
         </header>
-        <aside id="campaign-panel" class="ui-panel" aria-label="Maze levels" data-game-menu>
+        <aside id="campaign-panel" class="ui-panel" aria-label="Maze levels" data-game-menu="all">
             <label class="level-picker">Level <select id="level-input"></select></label>
             <button id="restart-btn">Restart</button>
-        </aside>
-        <section class="board-stage maze-stage" aria-label="Maze">
-            <canvas id="maze" tabindex="0" aria-label="Isometric maze. Use arrow keys or WASD to move the robot."></canvas>
-            <div class="dpad" role="group" aria-label="Move the robot">
-                <button data-dir="up" aria-label="Move up">↗</button>
-                <button data-dir="left" aria-label="Move left">↖</button>
-                <button data-dir="down" aria-label="Move down">↙</button>
-                <button data-dir="right" aria-label="Move right">↘</button>
-            </div>
             <p id="message" role="status"></p>
+            <details><summary>Game stats</summary>
             <div class="stats">
                 <span>Moves <strong id="moves">0</strong></span>
                 <span>Time <strong id="timer">0:00</strong></span>
                 <span>Best <strong id="best">–</strong></span>
                 <span>Solved <strong id="solved">0/120</strong></span>
+            </div>
+            </details>
+        </aside>
+        <section class="board-stage maze-stage" aria-label="Maze">
+            <canvas id="maze" tabindex="0" aria-label="Isometric maze. Use arrow keys or WASD to move the robot."></canvas>
+            <div class="dpad" data-game-menu="all" role="group" aria-label="Move the robot">
+                <button data-dir="up" aria-label="Move up">↗</button>
+                <button data-dir="left" aria-label="Move left">↖</button>
+                <button data-dir="down" aria-label="Move down">↙</button>
+                <button data-dir="right" aria-label="Move right">↘</button>
             </div>
         </section>
     </main>
@@ -197,7 +195,7 @@
             hasKey = false;
             shortcut = level >= 11 ? findShortcut() : null;
             keysHeld = [];
-            message(locked ? 'Level locked. Solve this maze first.' : 'Collect the key, then reach the exit.');
+            message(locked ? 'Level locked. Solve this maze first.' : '');
             facing = [0,1];
             player.x = 0; player.y = 0; px = 0; py = 0; anim = null;
             moves = 0; won = false; startTime = 0; elapsed = 0;
