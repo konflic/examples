@@ -13,7 +13,7 @@
 
     const campaign = createPuzzleCampaign({
         levels: warehouseLevels,
-        storageKey: 'sokoban-campaign-v1',
+        storageKey: 'sokoban-original-1988-v1',
         loadLevel, undo,
         focusBoard: () => canvas.focus({preventScroll: true})
     });
