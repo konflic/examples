@@ -1,11 +1,11 @@
 'use strict';
 
 const mazeKeyColors = {
-    blue:   {name:'Blue',   symbol:'◆', paint:['#72c7ff','#478ee9','#395fa8']},
-    coral:  {name:'Coral',  symbol:'▲', paint:['#ff947f','#e96e64','#ac4d52']},
-    mint:   {name:'Mint',   symbol:'■', paint:['#67e2a8','#40ac85','#2d8067']},
-    violet: {name:'Violet', symbol:'✚', paint:['#d49bff','#ab78d7','#7958b2']},
-    gold:   {name:'Gold',   symbol:'★', paint:['#ffe391','#d2a452','#ab783b']}
+    blue:   {name:'Blue',   paint:['#72c7ff','#478ee9','#395fa8']},
+    coral:  {name:'Coral',  paint:['#ff947f','#e96e64','#ac4d52']},
+    mint:   {name:'Mint',   paint:['#67e2a8','#40ac85','#2d8067']},
+    violet: {name:'Violet', paint:['#d49bff','#ab78d7','#7958b2']},
+    gold:   {name:'Gold',   paint:['#ffe391','#d2a452','#ab783b']}
 };
 
 // Walls are four bits: north, east, south, west. Carving into unvisited cells makes a tree.

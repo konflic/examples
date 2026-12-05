@@ -8,14 +8,13 @@
     <link rel="stylesheet" href="board-puzzle.css">
     <script src="ui.js?v=robot-bips"></script>
     <script defer src="isometric-board.js"></script>
-    <script defer src="labyrinth-levels.js"></script>
-    <script defer src="labyrinth-scene.js?v=color-doors"></script>
+    <script defer src="labyrinth-levels.js?v=color-only"></script>
+    <script defer src="labyrinth-scene.js?v=color-only"></script>
     <style>
         #maze { display: block; width: 100%; height: clamp(310px, 66vh, 690px); touch-action: none; }
         #maze-locks { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: .82rem; }
         #maze-locks[hidden] { display: none; }
-        #maze-locks li { display: flex; align-items: center; gap: 6px; }
-        #maze-locks .key-mark { color: var(--key-color); background: #243342; border-radius: 4px; min-width: 1.5em; text-align: center; }
+        #maze-locks li { border-inline-start: 4px solid var(--key-color); padding-inline-start: 8px; }
         @media (max-width: 650px) { #maze { height: clamp(225px, 68vw, 350px); } }
     </style>
 </head>
@@ -23,7 +22,7 @@
     <main class="board-puzzle compact-board">
         <header class="board-heading">
             <h1>Labyrinth</h1>
-            <p data-game-menu>Match keys to doors by color and symbol. The gold star key opens the exit. Use arrow keys, WASD or swipes.</p>
+            <p data-game-menu>Match each key to the door of the same color. The gold key opens the exit. Use arrow keys, WASD or swipes.</p>
         </header>
         <aside id="campaign-panel" class="ui-panel" aria-label="Maze levels" data-game-menu="all">
             <label class="level-picker">Level <select id="level-input"></select></label>
@@ -117,7 +116,7 @@
             updateKeys();
             keysHeld = [];
             message(locked ? 'Level locked. Solve this maze first.' :
-                locks.length>1 ? 'Find the blue ◆ key, then walk through its matching door.' : '');
+                locks.length>1 ? 'Find the blue key, then walk through the blue door.' : '');
             facing = [0,1];
             player.x = 0; player.y = 0; px = 0; py = 0; anim = null;
             moves = 0; won = false; startTime = 0; elapsed = 0;
@@ -133,12 +132,11 @@
             list.hidden=locks.length===1;
             if (list.hidden) { list.replaceChildren(); return; }
             list.replaceChildren(...locks.map(lock=>{
-                const {name,symbol,paint}=mazeKeyColors[lock.color];
-                const item=document.createElement('li'), mark=document.createElement('span');
-                mark.className='key-mark'; mark.textContent=symbol;
-                mark.style.setProperty('--key-color',paint[0]);
+                const {name,paint}=mazeKeyColors[lock.color];
+                const item=document.createElement('li');
+                item.style.setProperty('--key-color',paint[0]);
                 const status=lock.open ? 'open' : lock.collected ? 'key held' : 'locked';
-                item.append(mark, name+(lock.b===-1 ? ' exit' : ' door')+' · '+status);
+                item.textContent=name+(lock.b===-1 ? ' exit' : ' door')+' · '+status;
                 return item;
             }));
         }
@@ -192,13 +190,13 @@
             const door=locks.find(lock=>!lock.open && lock.b!==-1 &&
                 ((lock.a===cell && lock.b===next) || (lock.b===cell && lock.a===next)));
             if (door) {
-                const {name,symbol}=mazeKeyColors[door.color];
+                const {name}=mazeKeyColors[door.color];
                 if (!door.collected) {
-                    if (!held) { message('Locked. Find the '+name.toLowerCase()+' '+symbol+' key.'); bump(); draw(); }
+                    if (!held) { message('Locked. Find the '+name.toLowerCase()+' key.'); bump(); draw(); }
                     return;
                 }
                 door.open=true;
-                message(name+' '+symbol+' door opened.');
+                message(name+' door opened.');
                 updateKeys(); fitCanvas();
             }
             anim = {
@@ -246,7 +244,7 @@
                         const key=locks.find(lock=>!lock.collected && lock.keyCell===tile);
                         if (key) {
                             key.collected=true;
-                            const {name,symbol}=mazeKeyColors[key.color];
+                            const {name}=mazeKeyColors[key.color];
                             if (key.b===-1) {
                                 key.open=true;
                                 if (shortcut) {
@@ -254,15 +252,15 @@
                                     walls[shortcut.b] &= ~shortcut.opposite;
                                 }
                                 message(shortcut ? 'Key collected! The gold shortcut and exit are open.' :
-                                    'Gold ★ key collected! The exit is open.');
+                                    'Gold key collected! The exit is open.');
                             } else {
-                                message(name+' '+symbol+' key collected! Walk through the matching door.');
+                                message(name+' key collected! Walk through the matching door.');
                             }
                             updateKeys(); fitCanvas(); uiAudio.success();
                         }
                         if (tile===walls.length-1) {
                             if (locks[locks.length-1].open) winLevel();
-                            else message('The exit is locked. Find the gold ★ key.');
+                            else message('The exit is locked. Find the gold key.');
                         }
                     }
                 }
