@@ -2,7 +2,7 @@
 
 const museumMixup = {
     title:'Museum Mix-Up',
-    intro:'Explore the gallery and ring the bell when you are ready. Carry the exhibits back to their original pedestals.',
+    intro:'Remember where each exhibit stands, then ring the bell to mix them up. Carry one exhibit at a time and use the empty pedestal to swap them back. In levels with arrows, use the turntable to restore each exhibit’s direction too.',
     levels:[
         ['Opening Night',3,[0,1]], ['The Ship Room',3,[1,2]], ['Gem Gallery',4,[0,3]],
         ['Two Swaps',4,[0,2,1,3]], ['The Clock Room',5,[0,3,2]], ['The Curator',5,[1,4,0,2]],

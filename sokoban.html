@@ -18,6 +18,11 @@
     </style>
 </head>
 <body class="game-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>Push every crate onto a mint ring. Walk behind a crate and move toward it to push it one square. You can push one crate at a time and only into an empty square.</p>
+        <p>Crates can only be pushed. If one gets stuck in a corner, use Undo to take back a move.</p>
+    </details>
     <main class="board-puzzle compact-board">
         <header class="board-heading"><h1>Sokoban 3D</h1></header>
         <aside id="campaign-panel" class="ui-panel" aria-label="Warehouse levels" data-game-menu="all">
@@ -31,7 +36,6 @@
             </details>
             <p id="room" role="status"></p>
             <details><summary>Controls and level credits</summary>
-                <p>Push each crate onto a mint ring. You can push one crate at a time.</p>
                 <p>Move with the arrow keys, WASD, swipes or the direction buttons. Z undoes a move, R restarts and Enter advances after a win.</p>
                 <p>These 50 puzzles are from Thinking Rabbit’s 1988 <a href="https://sokoban-jd.blogspot.com/2014/05/the-original-collection.html">Original collection</a>.</p>
             </details>

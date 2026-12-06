@@ -109,6 +109,11 @@
     </style>
 </head>
 <body class="puzzle-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>Put each height in every row and column exactly once. On a four-square row, for example, use 1, 2, 3 and 4.</p>
+        <p>Look in from an edge clue. It tells you how many towers you can see there. A taller tower hides shorter towers behind it. Select a square and a height, then use Check to test your grid.</p>
+    </details>
     <h1>Visibility Towers</h1>
     <div class="controls" data-game-menu>
         <div class="field">
@@ -124,7 +129,6 @@
             <button id="restart-btn">Restart</button>
             <button id="check-btn" class="ui-primary">Check</button>
             <button id="hint-btn">Hint</button>
-            <button id="rules-btn">How to play</button>
         </div>
     </div>
     <div class="stats" data-game-menu data-menu-summary="Game stats">
@@ -171,7 +175,6 @@
         const restartBtn = document.getElementById('restart-btn');
         const checkBtn = document.getElementById('check-btn');
         const hintBtn = document.getElementById('hint-btn');
-        const rulesBtn = document.getElementById('rules-btn');
         const notesBtn = document.getElementById('notes-btn');
         const seedInput = document.getElementById('seed-input');
         const seedBtn = document.getElementById('seed-btn');
@@ -845,16 +848,6 @@
         seedBtn.addEventListener('click', () => {
             const v = parseInt(seedInput.value, 10);
             if (v) { seed = v; newGame(); }
-        });
-        rulesBtn.addEventListener('click', () => showModal(`
-            <h2>Rules</h2>
-            <p>Fill the grid so each row and column contains 1–N exactly once.</p>
-            <p>Numbers around the edge show how many towers are visible from that side. A taller tower hides shorter ones behind it.</p>
-            <p>Tap a cell, then tap a number to fill it. Use Notes to mark candidates. Check verifies your fills.</p>
-            <div class="controls"><button id="close-rules">Close</button></div>
-        `));
-        modalContent.addEventListener('click', (e) => {
-            if (e.target.id === 'close-rules') hideModal();
         });
         diffSelect.addEventListener('change', () => { seed = Math.floor(Math.random() * 1000000); newGame(); });
 

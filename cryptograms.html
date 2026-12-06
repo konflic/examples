@@ -121,6 +121,11 @@
     </style>
 </head>
 <body class="puzzle-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>Decode the whole message. Select a coded letter, then choose the letter you think it stands for. Your choice fills in every copy of that coded letter.</p>
+        <p>Each coded letter stands for a different letter. Spaces and punctuation stay in place, so short words can help you get started.</p>
+    </details>
     <h1>Cryptograms</h1>
     <div class="controls" data-game-menu>
         <div class="field">
@@ -137,7 +142,6 @@
             <button id="check-btn" class="ui-primary">Check</button>
             <button id="hint-btn">Hint</button>
             <button id="clear-btn">Clear Letter</button>
-            <button id="rules-btn">How to play</button>
         </div>
     </div>
     <div class="stats" data-game-menu data-menu-summary="Game stats">
@@ -187,7 +191,6 @@
         const checkBtn = document.getElementById('check-btn');
         const hintBtn = document.getElementById('hint-btn');
         const clearBtn = document.getElementById('clear-btn');
-        const rulesBtn = document.getElementById('rules-btn');
         const seedInput = document.getElementById('seed-input');
         const seedBtn = document.getElementById('seed-btn');
         const freqBtn = document.getElementById('freq-btn');
@@ -831,17 +834,6 @@
             showFreq = !showFreq;
             renderFreq();
             freqBtn.classList.toggle('used', showFreq);
-        });
-        rulesBtn.addEventListener('click', () => showModal(`
-            <h2>Rules</h2>
-            <p>Every ciphertext letter represents exactly one plaintext letter, and the mapping never changes.</p>
-            <p>Two ciphertext letters can never represent the same plaintext letter.</p>
-            <p>Spaces and punctuation are not encrypted.</p>
-            <p>Tap a cipher letter, then choose its plaintext on the keyboard. The puzzle is solved when every used cipher letter is correctly decoded.</p>
-            <div class="controls"><button id="close-rules">Close</button></div>
-        `));
-        modalContent.addEventListener('click', (e) => {
-            if (e.target.id === 'close-rules') hideModal();
         });
         diffSelect.addEventListener('change', () => {
             seed = Math.floor(Math.random() * 1000000);

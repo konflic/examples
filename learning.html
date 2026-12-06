@@ -41,6 +41,11 @@
     </style>
 </head>
 <body class="game-page learning-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p id="round-rules"></p>
+        <p>Finish six rounds. Each correct answer on your first try earns one point.</p>
+    </details>
     <main>
         <h1 id="title"></h1>
         <div class="settings" data-game-menu>
@@ -68,6 +73,12 @@
     const game = Object.hasOwn(titles, requested) ? requested : 'words';
     document.title = document.getElementById('title').textContent = titles[game];
     const byId = id => document.getElementById(id);
+    const rules = {
+        words: 'Choose the word that names the picture. In Challenge, choose the missing letter to complete its name.',
+        frames: 'Count the dots in the ten-frame, then hide it. In Easy, choose how many dots you saw. In Challenge, choose how many more dots would fill all ten spaces.',
+        patterns: 'Look for the group of shapes that repeats. In Easy, choose the shape that comes next. In Challenge, choose the shape that belongs in the gap.'
+    };
+    byId('round-rules').textContent = rules[game];
     const clue = byId('clue'), promptEl = byId('prompt'), choices = byId('choices');
     const feedback = byId('feedback'), next = byId('next'), ready = byId('ready');
     const level = byId('level'), language = byId('language');

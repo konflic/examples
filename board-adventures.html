@@ -11,13 +11,17 @@
     <script defer src="isometric-board.js"></script>
     <script defer src="puzzle-campaign.js"></script>
     <script defer src="adventure-art.js"></script>
-    <script defer src="plank-patrol.js"></script>
-    <script defer src="museum-mixup.js"></script>
+    <script defer src="plank-patrol.js?v=rules"></script>
+    <script defer src="museum-mixup.js?v=rules"></script>
     <script defer src="board-adventures.js?v=robot-bips"></script>
 </head>
 <body class="game-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p id="intro"></p>
+    </details>
     <main class="board-puzzle compact-board adventure">
-        <header class="board-heading"><h1 id="title"></h1><p id="intro" data-game-menu></p></header>
+        <header class="board-heading"><h1 id="title"></h1></header>
         <aside id="campaign-panel" class="ui-panel" aria-label="Levels" data-game-menu="all">
             <p id="room" role="status"></p>
             <details><summary>Scene objects</summary>

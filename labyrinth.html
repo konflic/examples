@@ -19,10 +19,14 @@
     </style>
 </head>
 <body class="game-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>Guide the robot through the maze with the arrow keys, WASD or swipes. Pick up the gold key and reach the exit to finish.</p>
+        <p>Later mazes have colored doors along the way. Explore the side passages for a matching key, then walk through its door. Open doors stay open.</p>
+    </details>
     <main class="board-puzzle compact-board">
         <header class="board-heading">
             <h1>Labyrinth</h1>
-            <p data-game-menu>Match each key to the door of the same color. The gold key opens the exit. Use arrow keys, WASD or swipes.</p>
         </header>
         <aside id="campaign-panel" class="ui-panel" aria-label="Maze levels" data-game-menu="all">
             <label class="level-picker">Level <select id="level-input"></select></label>

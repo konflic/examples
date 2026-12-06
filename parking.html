@@ -15,10 +15,13 @@
     <script defer src="parking.js?v=top-view-1"></script>
 </head>
 <body class="game-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>Slide the red star car to the exit on the right. Drag vehicles forward or backward along their lanes to clear a path. Each vehicle keeps its direction and needs empty space to move. You can also select a vehicle and use the arrow keys.</p>
+    </details>
     <main class="board-puzzle compact-board parking-game">
         <header class="board-heading">
             <h1>Parking Escape</h1>
-            <p data-game-menu>Free the red star car. Drag each vehicle along its lane, or select it and use the arrows.</p>
         </header>
         <aside id="campaign-panel" class="ui-panel" aria-label="Parking levels" data-game-menu="all">
             <label class="parking-view-option"><input id="top-view" type="checkbox"> Top view</label>

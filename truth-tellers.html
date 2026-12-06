@@ -66,6 +66,10 @@
     </style>
 </head>
 <body class="puzzle-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>A truth-teller always tells the truth. A liar always says something false. Read all the statements, then tap each character’s role to cycle through Unknown, Truth and Liar. Choose Check when every statement fits its speaker’s role.</p>
+    </details>
     <h1>Truth-Tellers</h1>
     <div class="controls" data-game-menu>
         <div class="field">
@@ -81,7 +85,6 @@
             <button id="check-btn" class="ui-primary">Check</button>
             <button id="hint-btn">Hint</button>
             <button id="reset-btn">Reset</button>
-            <button id="rules-btn">How to play</button>
         </div>
     </div>
     <div class="stats" data-game-menu data-menu-summary="Game stats">
@@ -124,7 +127,6 @@
         const checkBtn = document.getElementById('check-btn');
         const hintBtn = document.getElementById('hint-btn');
         const resetBtn = document.getElementById('reset-btn');
-        const rulesBtn = document.getElementById('rules-btn');
         const seedInput = document.getElementById('seed-input');
         const seedBtn = document.getElementById('seed-btn');
         const cardsArea = document.getElementById('cards-area');
@@ -668,17 +670,6 @@
         seedBtn.addEventListener('click', () => {
             const v = parseInt(seedInput.value, 10);
             if (v) { seed = v; newGame(); }
-        });
-        rulesBtn.addEventListener('click', () => showModal(`
-            <h2>Rules</h2>
-            <p>Each character is either a Truth-Teller or a Liar.</p>
-            <p>A Truth-Teller's statement is always true; a Liar's statement is always false.</p>
-            <p>Assign a role to every character so all statements are logically consistent. Every puzzle has exactly one solution.</p>
-            <p>Tap a role button to cycle: Unknown → Truth → Liar → Unknown.</p>
-            <div class="controls"><button id="close-rules">Close</button></div>
-        `));
-        modalContent.addEventListener('click', (e) => {
-            if (e.target.id === 'close-rules') hideModal();
         });
         diffSelect.addEventListener('change', () => {
             seed = Math.floor(Math.random() * 1000000);

@@ -2,7 +2,7 @@
 
 const plankPatrol = {
     title: 'Plank Patrol',
-    intro: 'Carry striped planks to the river. Build each span to its exact length, then walk to the flag.',
+    intro: 'Count the stripes on a plank to see how many squares it covers. Pick up a plank, then select a bridge to lay it. Use the exact number of planks shown for each gap and fill its full length. Cross the finished bridges to reach the flag.',
     levels: [
         ['First Crossing', [2,3], [2], [1]], ['One More Stripe', [1,2,4], [3], [2]],
         ['The Long Board', [2,4,1], [4], [1]], ['Pebble Brook', [1,3,2], [5], [2]],

@@ -83,6 +83,10 @@
     </style>
 </head>
 <body class="puzzle-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>Turn off every lit tile. Tapping a tile flips it and its neighbors directly above, below, left and right. Tapping the same tile twice brings all of those tiles back to how they were.</p>
+    </details>
     <h1>Tile Toggle</h1>
     <div class="controls" data-game-menu>
         <div class="field">
@@ -98,7 +102,6 @@
             <button id="undo-btn">Undo</button>
             <button id="restart-btn">Restart</button>
             <button id="hint-btn">Hint</button>
-            <button id="rules-btn">How to play</button>
         </div>
     </div>
     <div class="stats" data-game-menu data-menu-summary="Game stats">
@@ -144,7 +147,6 @@
         const undoBtn = document.getElementById('undo-btn');
         const restartBtn = document.getElementById('restart-btn');
         const hintBtn = document.getElementById('hint-btn');
-        const rulesBtn = document.getElementById('rules-btn');
         const seedInput = document.getElementById('seed-input');
         const seedBtn = document.getElementById('seed-btn');
         const boardWrap = document.getElementById('board-wrap');
@@ -578,17 +580,6 @@
         seedBtn.addEventListener('click', () => {
             const v = parseInt(seedInput.value, 10);
             if (v) { seed = v; newPuzzle(); }
-        });
-        rulesBtn.addEventListener('click', () => showModal(`
-            <h2>Rules</h2>
-            <p>Tiles are On or Off. The goal is to turn every tile Off.</p>
-            <p>Tapping a tile toggles that tile and its orthogonal neighbors (above, below, left, right).</p>
-            <p>Applying the same move twice cancels it out.</p>
-            <p>Hover or tap any tile to preview which tiles it affects.</p>
-            <div class="controls"><button id="close-rules">Close</button></div>
-        `));
-        modalContent.addEventListener('click', (e) => {
-            if (e.target.id === 'close-rules') hideModal();
         });
         diffSelect.addEventListener('change', () => {
             seed = Math.floor(Math.random() * 1000000);

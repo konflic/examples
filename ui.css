@@ -564,6 +564,9 @@ html[data-game-sidebar] .life-page:has(#pond-mode:checked) .game-menu-settings .
 #game-menu .game-menu-settings :is(#room,.message,.hint) { min-height: 0; margin: 0; padding: 0; font: inherit; text-align: left; }
 #game-menu .game-menu-settings :is(#room,.message):empty { display: none; }
 #game-menu .game-menu-settings summary { cursor: pointer; }
+#game-menu .game-rules summary { color: var(--text); font-weight: 650; padding-block: 4px; }
+#game-menu .game-rules p { margin: 6px 0; font-weight: 400; text-align: start; }
+@media (pointer: coarse) { #game-menu .game-rules summary { padding-block: 12px; } }
 #game-menu .game-menu-settings summary + :is(.steering,#objects) { margin-top: 6px; }
 #game-menu .game-menu-settings .steering span { flex-basis: 100%; }
 #game-menu:popover-open .game-menu-settings:not(:empty) { max-width: min(250px, 85vw); }
@@ -614,7 +617,7 @@ html[data-game-sidebar] .pixelart-page .idot { min-height: 18px; }
 html[data-game-sidebar] .pixelart-page .app, html[data-game-sidebar] .water-page #game-container { width: 100%; height: calc(100dvh - 16px); }
 html[data-game-sidebar] .water-page #canvas { width: 100%; height: 100%; }
 html[data-game-sidebar] .water-page #toolbox { position: static; flex-flow: row wrap; gap: 5px; padding: 0; border: 0; }
-.water-page:has(#welcome-screen:not([hidden])) .game-menu-settings { display: none; }
+.water-page:has(#welcome-screen:not([hidden])) .game-menu-settings > :not(:has(> .game-rules)) { display: none; }
 html[data-game-sidebar] .life-page { height: 100dvh; }
 html[data-game-sidebar] .numorder-page #overlay, html[data-game-sidebar] .life-page :is(#setup,#settings-overlay) { left: var(--dock-width); width: auto; }
 html[data-game-sidebar] .avoid-collision-page #gameContainer { width: 100%; height: calc(100dvh - 16px); max-height: none; }
