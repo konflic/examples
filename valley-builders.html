@@ -19,10 +19,11 @@
         <aside data-game-menu="all" id="campaign-panel">
             <button type="button" id="atlas-open">Valley map</button>
             <small id="campaign-progress"></small>
-            <label class="level-picker">Camera <select id="camera"><option value="overview">Whole site</option><option value="close">Follow vehicle</option></select></label>
+            <label class="level-picker">Camera <select id="camera"><option value="close">Follow vehicle</option><option value="overview">Whole site</option></select></label>
             <details class="game-rules"><summary>How to play</summary>
                 <p>Choose a vehicle. Click a marked site, pile, or truck to drive into position and use the tool. Click open land to drive there. The yellow corners show the suggested action.</p>
-                <p>Arrow keys or WASD drive. Q and E turn in place. Space uses the tool. Number keys select vehicles. The tipper unloads behind its cab. A crane can lift up to three squares straight ahead. Press F to rotate a suspended beam, deck, or pipe.</p>
+                <p>Arrow keys or WASD drive. Q and E turn in place. Space uses the tool. Press P to drive back to your striped parking bay. Once parked, use Tab or Shift+Tab to cycle through the fleet, or click a vehicle. Escape moves keyboard focus from the board to the fleet controls.</p>
+                <p>The tipper unloads behind its cab. A crane can lift up to three squares straight ahead. Press F to rotate a suspended beam, deck, or pipe.</p>
                 <p>Each scoop moves one unit. A tipper holds three. After one delivery, Repeat haul sends the crew on another trip. Undo reverses your last command.</p>
             </details>
             <details id="dispatch"><summary>Work orders</summary><div id="order-list"></div></details>
@@ -34,8 +35,8 @@
         </aside>
         <section class="board-stage" aria-labelledby="job-name">
             <header class="site-heading"><div><p id="job-stage"></p><h1 id="job-name"></h1><p id="job-brief"></p></div><div class="job-order"><strong id="stage-title"></strong><p id="instruction" role="status"></p></div></header>
-            <div class="fleet-bar"><div id="fleet" role="group" aria-label="Construction fleet"></div><button id="tool" class="ui-primary" type="button"></button><button type="button" id="rotate" hidden>Rotate load (F)</button><button type="button" id="repeat" hidden>Repeat haul</button></div>
-            <div id="world"><canvas id="construction-field" tabindex="0" aria-label="Construction site. Click to drive or use the marked tool. Use arrows to drive, Q and E to turn, and Space to work."></canvas></div>
+            <div class="fleet-bar"><div id="fleet" role="group" aria-label="Construction fleet"></div><button id="park" type="button">Park (P)</button><button id="tool" class="ui-primary" type="button"></button><button type="button" id="rotate" hidden>Rotate load (F)</button><button type="button" id="repeat" hidden>Repeat haul</button></div>
+            <div id="world"><canvas id="construction-field" tabindex="0" aria-label="Construction site. Arrows drive, Q and E turn, Space works, P parks. Tab switches parked vehicles. Escape returns to the controls."></canvas></div>
         </section>
     </main>
     <dialog id="atlas" class="modal-content"><header><h2>Valley map</h2><form method="dialog"><button>Close</button></form></header><div id="sites"></div></dialog>

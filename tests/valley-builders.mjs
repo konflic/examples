@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {jobs} from '../valley/jobs.js';
-import {clearOpeningRoute,createSite,drive,operate,routeTo,taskList,tile} from '../valley/site.js';
+import {actionsAt,bays,clearOpeningRoute,createSite,drive,isParked,operate,parkingSpot,routeTo,switchVehicle,taskList,tile,upgradeSite} from '../valley/site.js';
 import {orders} from '../valley/orders.js';
 
 assert.equal(new Set(jobs.map(j=>j.id)).size,16);
@@ -13,7 +13,8 @@ for(const job of jobs){
         assert.ok(candidates.length,job.title+' / '+job.stages[s.stage].title+' / '+o.hint+' / '+JSON.stringify(o.choices));
         candidates.sort((a,b)=>a.path.steps.length-b.path.steps.length);
         const {a,path}=candidates[0];
-        s.active=v.id;
+        if(s.active!==v.id)assert.ok(switchVehicle(s,v.id),'Fleet handover in '+job.title);
+        assert.ok(Object.values(s.vehicles).every(machine=>machine===v||isParked(machine)));
         for(const d of path.steps)assert.ok(drive(job,s,v,d));
         v.facing=path.facing;
         assert.ok(operate(job,s,v,a));
@@ -37,8 +38,49 @@ const yard=jobs[0],state=createSite(yard),loader=state.vehicles.loader,truck=sta
 const scoop=orders(yard,state).choices[0];
 assert.ok(operate(yard,state,loader,scoop));
 const transfer=orders(yard,state).choices[0];
+assert.ok(drive(yard,state,loader,0));loader.facing=1;
 assert.equal(operate(yard,state,loader,transfer),false,'a sideways bucket may not load the tipper');
 loader.facing=0;assert.ok(operate(yard,state,loader,transfer));
-const drop=orders(yard,state).choices[0];
+const drop=actionsAt(yard,state,truck,...yard.stages[0].tasks[0].cells[0])[0];
 assert.equal(operate(yard,state,truck,drop),false,'a truck cannot tip remotely');
 assert.equal(truck.amount,1);
+function useLoader(a){
+    const path=routeTo(yard,state,loader,a);
+    for(const d of path.steps)assert.ok(drive(yard,state,loader,d));
+    loader.facing=path.facing;assert.ok(operate(yard,state,loader,a));
+}
+for(let i=1;i<3;i++){
+    useLoader(scoop);useLoader(transfer);
+}
+assert.equal(truck.amount,3);
+useLoader(scoop);
+assert.ok(!actionsAt(yard,state,loader,truck.x,truck.y).some(a=>a.kind==='transfer'));
+if(isParked(loader))assert.ok(drive(yard,state,loader,3));
+assert.equal(switchVehicle(state,'tipper'),false);
+const park=parkingSpot(yard,state,loader);
+for(const d of routeTo(yard,state,loader,park).steps)assert.ok(drive(yard,state,loader,d));
+assert.ok(operate(yard,state,loader,park));assert.ok(switchVehicle(state,'tipper'));
+assert.equal(loader.amount,1);assert.equal(truck.amount,3);
+
+for(const road of [yard,jobs.find(j=>j.id==='quarry')]){
+    const cells=road.stages[0].tasks[0].cells;
+    assert.ok(cells.length>=12);
+    for(let i=1;i<cells.length;i++)assert.equal(Math.abs(cells[i][0]-cells[i-1][0])+Math.abs(cells[i][1]-cells[i-1][1]),1);
+    // Loading an older road preserves work, cargo and the player's active machine.
+    for(let stage=0;stage<=3;stage++){
+        const old=createSite(road);delete old.layout;old.stage=stage;old.won=stage===3;
+        const v=old.vehicles[old.active];v.x=7;v.y=3;
+        for(const m of Object.values(old.vehicles))if(m!==v){m.x=6;m.y=3;}
+        old.stock.gravel=road===yard&&stage===0?2:0;
+        if(road===yard&&stage===0){v.amount=1;v.load='gravel';}
+        const migrated=upgradeSite(road,old);
+        assert.deepEqual([v.x,v.y],[7,3]);assert.equal(migrated.stage,stage);
+        for(const m of Object.values(migrated.vehicles))if(m!==v)assert.deepEqual([m.x,m.y],bays[m.id]);
+        const [x,y]=cells.at(-1),t=tile(road,migrated,x,y);
+        if(!stage&&road===yard){assert.equal(migrated.stock.gravel,11);assert.equal(v.amount,1);}
+        if(stage===1)assert.equal(t.pile,'gravel');
+        if(stage===2)assert.equal(t.ground,'loose-gravel');
+        if(stage===3)assert.equal(t.ground,'road');
+        const snapshot=structuredClone(migrated);assert.deepEqual(upgradeSite(road,migrated),snapshot);
+    }
+}

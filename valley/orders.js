@@ -1,4 +1,4 @@
-import {actionsAt,depots,fleet,longPart,names,operators,parkingSpot,routeTo,taskList} from './site.js';
+import {actionsAt,depots,fleet,isParked,longPart,names,operators,parkingSpot,routeTo,taskList} from './site.js';
 
 // Advice uses the same legal tool actions as manual driving and the clickable work sites.
 function nextOrder(job,s) {
@@ -18,13 +18,15 @@ function nextOrder(job,s) {
         pour:'Point the mixer chute into a marked form.',lift:'Park within three squares and swing the part into place.',
         plant:'Carry topsoil to one of the marked beds.',open:'Dig through the plug to let the stream flow.'
     }[task.op]);
-    if(atSite.choices.length)return atSite;
+    const truck=s.vehicles.tipper,loader=s.vehicles.loader;
+    const loading=task.op==='tip' && s.active==='loader' && isParked(truck) && truck.load===m &&
+        truck.amount<Math.min(3,atSite.choices.length) && (s.stock[m]>0 || loader.load===m);
+    if(atSite.choices.length&&!loading)return atSite;
     if(task.op==='dig')return returning(v);
     if(task.op==='lift' && v.load===m && longPart(m))return {vehicle:v.id,choices:[{kind:'rotate',x:v.x,y:v.y,label:'Rotate load'}],hint:'Turn the hanging part a quarter turn to line it up with the survey marks.'};
     if(task.op==='lift')return make(v,station('parts'),'pickup','Hoist a '+names[m]+' at the lifting yard.');
     if(task.op==='pour')return make(v,station('concrete'),'batch','Fill the mixer at the batch plant.');
     if(task.op==='tip'||task.op==='plant'){
-        const loader=s.vehicles.loader,truck=s.vehicles.tipper;
         if(task.op==='tip' && truck.amount && truck.load!==m)return returning(truck);
         const donor=[loader,s.vehicles.excavator].find(a=>a?.amount && a.load===m);
         if(task.op==='tip'&&donor)return make(donor,[truck],'transfer','Face the tipper and empty the bucket into its bed.');
@@ -49,20 +51,11 @@ export function describeVehicle(v) {
 
 export function orders(job,s){
     const order=nextOrder(job,s);
-    if(!order || !order.choices.length)return order;
-    const v=s.vehicles[order.vehicle];
-    if(order.choices.some(a=>routeTo(job,s,v,a)))return order;
-    for(const parked of Object.values(s.vehicles)){
-        if(parked===v)continue;
-        const vehicles={...s.vehicles};
-        delete vehicles[parked.id];
-        if(order.choices.some(a=>routeTo(job,{...s,vehicles},v,a))){
-            const spot=parkingSpot(job,s,parked);
-            if(spot && !routeTo(job,s,parked,spot)){
-                return {vehicle:parked.id,choices:[{...spot,kind:'recover',label:'Tow to yard'}],hint:'The vehicles are boxed in. Call the yard tow.'};
-            }
-            if(spot)return {vehicle:parked.id,choices:[spot],hint:'Clear the work aisle. Park the '+fleet[parked.id].toLowerCase()+' in the yard.'};
-        }
+    const v=s.vehicles[s.active];
+    if(order && order.vehicle!==s.active && !isParked(v)){
+        const spot=parkingSpot(job,s,v);
+        if(!routeTo(job,s,v,spot))return {vehicle:v.id,choices:[{...spot,kind:'recover',label:'Tow to parking'}],hint:'The return lane is blocked. Tow this vehicle back to its bay.'};
+        return {vehicle:v.id,choices:[spot],hint:'Return to your marked bay (P), then switch to the '+fleet[order.vehicle].toLowerCase()+'.'};
     }
     return order;
 }

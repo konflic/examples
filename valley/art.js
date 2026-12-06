@@ -1,20 +1,8 @@
-import {dir,longPart,partAxis,tile,terrain,siteDepots,taskList} from './site.js';
+import {bays,dir,partAxis,tile,terrain,siteDepots,taskList} from './site.js';
+import {C,chip} from './materials.js';
+import {machinery} from './machines.js';
 
-const palette={
-    grass:['#a4bf7c','#b69265','#977354'],yard:['#cab897','#ad916b','#8e765d'],clay:['#c58a65','#ab7353','#935f49'],
-    sand:['#e4c78c','#c3a370','#aa885c'],soil:['#a77752','#91674b','#79533e'],water:['#72bbc2','#59999f','#478589'],
-    gravel:['#a9b5b4','#8d999a','#76888b'],'loose-gravel':['#b3bcb5','#969f99','#7d8988'],
-    road:['#7e9193','#718687','#5d7275'],bedrock:['#9caaa8','#84918e','#738383'],
-    pine:['#629479','#537d66','#466c56'],leaf:['#83a567','#729156','#607a50'],wood:['#c69661','#a8794e','#906447'],
-    steel:['#566971','#455862','#344853'],tire:['#424c50','#384046','#2b363d'],hub:['#d4c7a6','#a99e84','#95876f'],
-    glass:['#a5d5cd','#6fadb0','#599499'],cream:['#fff0c8','#dbcba7','#bca986'],roof:['#c87159','#a9584b','#904c43'],
-    loader:['#f2ba55','#d99c3e','#b98636'],tipper:['#75ae91','#598f77','#477b64'],excavator:['#edb445','#d19537','#ae7930'],
-    dozer:['#ec9660','#ce744a','#ad623c'],roller:['#88b6b3','#699c9b','#578584'],mixer:['#e0c685','#b9a371','#a68d61'],
-    crane:['#e48b71','#c67357','#ab604e'],coral:['#df8468','#c16c54','#ac584b']
-};
-const C=k=>palette[k]||palette.cream;
 const zAt=(j,s,x,y)=>tile(j,s,x,y).height*.29;
-const chip=(v,x,y,z,w,l,h,k)=>v.box(x,y,z,w,l,h,C(k));
 function locator(v,x,y,z,ink,size=.91){
     const t=.065,a=size/2;
     for(const i of [-1,1])for(const j of [-1,1]){
@@ -22,84 +10,6 @@ function locator(v,x,y,z,ink,size=.91){
     }
 }
 const gold=['#ffd05e','#efae3d','#cb8e30'], chalk=['#fff1c8','#e7d8ac','#d4c79e'];
-
-function machinery(v,id,x,y,z,direction,load,amount,pulse,reach=1,axis=0) {
-    const [dx,dy]=dir[direction];
-    const pt=(s,f,h)=>[x+dy*s+dx*f,y-dx*s+dy*f,z+h];
-    const b=(s,f,h,w,l,t,k)=>{const [cx,cy,cz]=pt(s,f,h);chip(v,cx,cy,cz,dx?l:w,dx?w:l,t,k);};
-    const face=(k,i,points)=>v.face(C(k)[i],points.map(p=>pt(...p)));
-    // A profile in the machine's forward/height plane, extruded across the axle.
-    function profile(s,w,points,k){
-        const back=points.map(([f,h])=>[s-w/2,f,h]),front=points.map(([f,h])=>[s+w/2,f,h]);
-        const side=v.depth(dy,-dx)>0;
-        face(k,2,side?back:front);
-        for(let i=0;i<points.length;i++){
-            const j=(i+1)%points.length;
-            face(k,points[i][1]+points[j][1]>points.reduce((sum,p)=>sum+p[1],0)*2/points.length?0:1,[back[i],back[j],front[j],front[i]]);
-        }
-        face(k,1,side?front:back);
-    }
-    function wheel(s,f,h,r,w,k='tire'){
-        const rim=(radius)=>Array.from({length:10},(_,i)=>[f+radius*Math.cos(i*Math.PI/5),h+radius*Math.sin(i*Math.PI/5)]);
-        profile(s,w,rim(r),k);
-        if(k==='tire')profile(s+Math.sign(s)*.012,w+.018,rim(r*.46),'hub');
-    }
-    function link(f,h,ff,hh,width,k){
-        const n=Math.hypot(ff-f,hh-h),a=(hh-h)/n*.055,b=-(ff-f)/n*.055;
-        profile(0,width,[[f+a,h+b],[ff+a,hh+b],[ff-a,hh-b],[f-a,h-b]],k);
-    }
-    const tracked=id==='excavator'||id==='dozer';
-    const far=v.depth(dy,-dx)>0?-1:1;
-    function runningGear(side) {
-        if(tracked){
-            b(side*.29,0,.045,.18,.93,.21,'tire');
-            for(const f of [-.32,-.1,.12,.34])wheel(side*.31,f,.16,.105,.17,'steel');
-        }else if(id==='roller'){
-            wheel(side*.23,-.33,.18,.18,.17);
-        }else for(const f of [-.32,.32])wheel(side*.28,f,.18,.18,.16);
-    }
-    runningGear(far);b(0,0,.24,.63,.94,.18,id);
-    const cabFront=id==='tipper'||id==='mixer' ? .32:-.24;
-    function cab(){
-        b(0,cabFront,.42,.49,.38,.12,id);
-        b(0,cabFront,.54,.42,.31,.25,'glass');
-        b(0,cabFront,.79,.53,.42,.055,'cream');
-        b(0,cabFront-.16,.52,.45,.045,.26,id);
-        b(-.12,cabFront,.846,.07,.07,.055,'coral');
-    }
-    cab();
-    const lift=Math.sin(Math.PI*pulse);
-    if(id==='tipper'){
-        const rise=.29*lift;
-        profile(0,.66,[[-.52,.40],[-.51,.59],[-.42,.59],[.10,.66+rise],[.10,.40+rise]],'tipper');
-        b(0,-.17,.54+rise*.5,.53,.49,.035,'steel');
-        if(amount)for(let i=0;i<amount;i++){const [cx,cy,cz]=pt((i%2-.5)*.19,-.25+i*.08,.55+rise*.5);adventurePrism(v,cx,cy,cz,.18,.08,.14,C(load==='gravel'?'gravel':'soil'),5);}
-        for(const side of [-1,1])profile(side*.32,.055,[[-.52,.43],[-.52,.72],[.12,.73+rise],[.12,.44+rise]],'tipper');
-    }else if(id==='loader'||id==='excavator'){
-        const end=.72+.12*lift,h=(amount ? .49:.22)+.22*lift;
-        link(0,.5,.37,id==='excavator'?1.0:.67,.16,id);link(.37,id==='excavator'?1.0:.67,end,h,.12,id);
-        profile(0,id==='loader' ? .54:.34,[[end-.12,h],[end+.04,h-.10],[end+.24,h-.10],[end+.20,h-.18],[end-.12,h-.17]],'steel');
-        if(amount){const [cx,cy,cz]=pt(0,end+.06,h-.09);adventurePrism(v,cx,cy,cz,.16,.05,.13,C(load==='gravel'?'gravel':'soil'),6);}
-    }else if(id==='dozer'){
-        link(.18,.32,.60,.25,.35,'steel');
-        profile(0,.86,[[.55,.14],[.63,.43-lift*.08],[.68,.44-lift*.08],[.65,.16],[.73,.11],[.72,.07]],'dozer');
-    }else if(id==='roller'){
-        wheel(0,.34,.23,.23,.67,'steel');for(const side of [-1,1])b(side*.32,.28,.3,.06,.36,.065,'roller');
-    }else if(id==='mixer'){
-        profile(0,.56,[[-.52,.57],[-.40,.43],[-.08,.41],[.12,.56],[.06,.75],[-.18,.86],[-.40,.83]],'cream');
-        profile(0,.57,[[-.32,.47],[-.21,.43],[-.13,.85],[-.24,.86]],'mixer');b(0,-.55,.39,.18,.33,.06,'steel');
-    }else if(id==='crane'){
-        for(const side of [-1,1])b(side*(pulse ? .44:.28),0,.10,.14,.56,.11,'steel');
-        const end=.44+(reach-.44)*lift,h=1.13+.25*lift;
-        link(.01,.47,end,h,.18,'crane');link(.05,.46,end-.08,h-.10,.075,'steel');b(0,end,h-.28,.026,.026,.28,'steel');
-        b(0,end,h-.32,.10,.09,.07,'hub');
-        if(amount){
-            const [px,py,pz]=pt(0,end,h-.47),long=longPart(load);
-            chip(v,px,py,pz,long&&!axis ? .87:.32,long&&axis ? .87:.32,.16,load==='girder'||load==='pipe'?'gravel':'wood');
-        }
-    }
-    runningGear(-far);
-}
 
 function roof(v,x,y,z,k){
     const pts=[[-.56,-.56,0],[.56,-.56,0],[-.56,.56,0],[.56,.56,0],[-.56,0,.37],[.56,0,.37]].map(([a,b,c])=>[x+a,y+b,z+c]);
@@ -163,7 +73,7 @@ function shed(v,x,y,z){
     for(const a of [-.75,.78]){chip(v,x+a,y+.3,z,.06,.065,.37,'wood');chip(v,x+a,y+.32,z+.33,.42,.055,.07,'cream');}
     chip(v,x+.74,y-.21,z,.39,.33,.23,'mixer');chip(v,x+.74,y-.21,z+.23,.07,.34,.014,'wood');
 }
-function supply(v,p,s,job) {
+function supply(v,p,s,job,effect) {
     const x=p.x+.5,y=p.y+.5,z=zAt(job,s,p.x,p.y);
     chip(v,x,y,z,.91,.91,.09,'wood');
     if(p.material==='parts'){
@@ -173,9 +83,15 @@ function supply(v,p,s,job) {
         adventurePrism(v,x,y,z+.1,.34,.34,.66,C('cream'),8);
         adventurePrism(v,x,y,z+.76,.36,.06,.18,C('mixer'),8);
         chip(v,x+.3,y,z+.1,.16,.26,.28,'steel');
-    }else if(s.stock[p.material]){
-        const count=Math.min(s.stock[p.material],3);
-        for(let i=0;i<count;i++)adventurePrism(v,x-.17+i*.15,y+(i%2?-.12:.12),z+.1,.31,.07,.20+count*.055,C(p.material==='topsoil'?'soil':p.material),6);
+    }else{
+        let stock=s.stock[p.material];
+        if(effect?.cycle && effect.kind==='scoop' && effect.x===p.x && effect.y===p.y)
+            stock+=(effect.applied?1:0)-Math.max(0,Math.min(1,(effect.p-.31)/.29));
+        if(stock>0){
+            const size=Math.cbrt(Math.min(stock,12)/12),ink=C(p.material==='topsoil'?'soil':p.material);
+            for(const [a,b,r] of [[-.12,-.12,.33],[.15,-.02,.29],[-.04,.17,.28]])
+                adventurePrism(v,x+a*size,y+b*size,z+.09,r*1.35*size,r*.26*size,(.28+r*.65)*size,ink,7);
+        }
     }
 }
 function meadow(v,x,y,z,t,n){
@@ -190,11 +106,26 @@ function meadow(v,x,y,z,t,n){
         for(const [a,b] of [[.20,.22],[.35,.27],[.26,.41]])v.face('#e2d79c',[[x+a,y+b,z+.015],[x+a+.08,y+b-.03,z+.015],[x+a+.06,y+b+.045,z+.028]]);
     }
     if(t.ground==='yard' && (x===2||x===6) && y%2===0)chip(v,x+.5,y+.5,z,.04,.42,.012,'cream');
-    if(t.ground==='road')for(const a of [.28,.70])chip(v,x+.5,y+a,z,.83,.035,.012,'gravel');
+}
+
+function roadTracks(v,x,y,z,route){
+    const i=route.findIndex(([a,b])=>a===x && b===y);
+    const prev=i>0?route[i-1]:null,next=i>=0?route[i+1]:null;
+    const into=prev?[x-prev[0],y-prev[1]]:next?[next[0]-x,next[1]-y]:[1,0];
+    const out=next?[next[0]-x,next[1]-y]:into;
+    for(const offset of [-.22,.22]){
+        const segment=(d,a,b)=>{
+            const mid=(a+b)/2;
+            chip(v,x+.5+d[0]*mid-d[1]*offset,y+.5+d[1]*mid+d[0]*offset,z,
+                d[0]?b-a:.035,d[1]?b-a:.035,.012,'gravel');
+        };
+        const turn=into[0]*out[1]-into[1]*out[0];
+        segment(into,-.5,-turn*offset);segment(out,turn*offset,.5);
+    }
 }
 
 export function paintSite(canvas,job,s,viewMode,motion,effect,visitor,guide,departing={}){
-    const selected=s.vehicles[s.active], follow=viewMode==='close',cols=follow?9:job.width,rows=follow?7:job.height;
+    const selected=s.vehicles[s.active], follow=viewMode==='close',cols=follow?8:job.width,rows=follow?6.5:job.height;
     const px=motion?.id===s.active?motion.x:selected.x,py=motion?.id===s.active?motion.y:selected.y;
     const cx=follow?Math.max(cols/2,Math.min(job.width-cols/2,px+.5)):cols/2;
     const cy=follow?Math.max(rows/2,Math.min(job.height-rows/2,py+.5)):rows/2;
@@ -208,9 +139,21 @@ export function paintSite(canvas,job,s,viewMode,motion,effect,visitor,guide,depa
     }
     const mark=(x,y,z,ink)=>locator(v,x+.5,y+.5,z+.02,ink);
     const tiles=terrain(job);
+    const parking=new Map(Object.entries(bays).map(([id,cell])=>[cell.join(','),id]));
     for(let y=0;y<job.height;y++)for(let x=0;x<job.width;x++){
         const t=s.edits[x+','+y]||tiles[y*job.width+x],z=t.height*.29,n=x*11+y*17;
         meadow(v,x,y,z,t,n);
+        if(t.ground==='road')roadTracks(v,x,y,z,job.route);
+        const bay=parking.get(x+','+y);
+        if(x>=2 && x<=5 && y>=4 && y<=6)
+            v.box(x+.5,y+.5,z+.002,1,1,.012,['#8b9895','#798780','#788781']);
+        if(bay){
+            const north=y===4,stop=north?y+.095:y+.905,ink=bay===s.active?'loader':'cream';
+            chip(v,x+.5,y+.5,z+.014,.94,.93,.005,'gravel');
+            for(const edge of [.055,.945])chip(v,x+edge,y+.5,z+.019,.038,.86,.011,ink);
+            chip(v,x+.5,stop,z+.02,.88,.04,.012,ink);
+            for(const offset of [.25,.75])chip(v,x+offset,stop,z+.031,.22,.077,.055,'steel');
+        }
         if(!t.prop&&!t.build.length&&!t.units&&!targets.has(x+','+y)&&!advised.has(x+','+y))continue;
         things.push({x,y,draw(){
             const a=x+.5,b=y+.5;
@@ -252,14 +195,29 @@ export function paintSite(canvas,job,s,viewMode,motion,effect,visitor,guide,depa
             if(advised.has(x+','+y))mark(x,y,z,gold);
         }});
     }
-    for(const p of siteDepots(job,s))things.push({...p,draw(){supply(v,p,s,job);if(advised.has(p.x+','+p.y))mark(p.x,p.y,zAt(job,s,p.x,p.y)+.11,gold);}});
+    // The parking sign faces the aisle, at the edge of the first row of stalls.
+    things.push({x:1.9,y:4,draw(){
+        const x=1.96,y=4.07,z=zAt(job,s,1,4);
+        chip(v,x,y,z,.055,.055,.87,'steel');
+        chip(v,x,y,z+.67,.36,.065,.37,'steel');
+        chip(v,x-.066,y+.039,z+.72,.041,.018,.25,'cream');
+        for(const h of [.84,.935])chip(v,x+.004,y+.039,z+h,.147,.019,.035,'cream');
+        chip(v,x+.076,y+.039,z+.847,.035,.019,.104,'cream');
+    }});
+    for(const p of siteDepots(job,s))things.push({...p,draw(){supply(v,p,s,job,effect);if(advised.has(p.x+','+p.y))mark(p.x,p.y,zAt(job,s,p.x,p.y)+.11,gold);}});
+    let tool=effect;
+    if(effect?.cycle){
+        const truck=s.vehicles.tipper,loader=s.vehicles.loader;
+        tool={...effect,sourceHeight:zAt(job,s,effect.x,effect.y)-zAt(job,s,loader.x,loader.y),
+            bed:effect.kind==='transfer'?{x:truck.x+.5,y:truck.y+.5,z:zAt(job,s,truck.x,truck.y),facing:truck.facing}:null};
+    }
     for(const a of Object.values(s.vehicles)){
         const moving=departing[a.id] || (motion?.id===a.id?motion:null);
         const x=moving?.x??a.x,y=moving?.y??a.y,z=moving?.z??zAt(job,s,a.x,a.y);
         things.push({x,y,draw(){
             shadow(x+.5,y+.5,z,.46,.33,tile(job,s,a.x,a.y).ground);
             if(a.id===s.active)locator(v,x+.5,y+.5,z+.025,gold,1.04);
-            machinery(v,a.id,x+.5,y+.5,z,a.facing,a.load,a.amount,effect?.id===a.id?effect.p:0,effect?.reach,a.axis);
+            machinery(v,a.id,x+.5,y+.5,z,a.facing,a.load,a.amount,tool,a.axis);
         }});
     }
     if(visitor && job.visitor!=='water')things.push({...visitor,draw(){
@@ -290,7 +248,7 @@ export function paintSite(canvas,job,s,viewMode,motion,effect,visitor,guide,depa
     const first=guide?.choices[0];
     if(first&&!s.won&&guide.vehicle===s.active && !motion && !effect){
         const t=tile(job,s,first.x,first.y),machine=Object.values(s.vehicles).some(a=>a.x===first.x&&a.y===first.y);
-        const rect=adventureBadge(v,first.x+.5,first.y+.5,t.height*.29+(machine?1.09:t.build.length?1.15:.72),first.label,true);
+        const rect=adventureBadge(v,first.x+.5,first.y+.5,t.height*.29+(machine?1.40:t.build.length?1.15:.82),first.label,true);
         v.workBadge={rect,point:first};
     }
     v.finish?.();return v;
@@ -304,7 +262,7 @@ export function pickSite(v,job,s,u,w){
     };
     if(v.workBadge){const {rect:[x,y,wid,h],point}=v.workBadge;if(Math.abs(u-x)<=wid/2 && Math.abs(w-y)<=h/2)return point;}
     for(const vehicle of Object.values(s.vehicles)){
-        if(hit(vehicle.x,vehicle.y,zAt(job,s,vehicle.x,vehicle.y)+.45,.52))return vehicle;
+        if(hit(vehicle.x,vehicle.y,zAt(job,s,vehicle.x,vehicle.y)+.58,.65))return vehicle;
     }
     for(const p of siteDepots(job,s))if(hit(p.x,p.y,zAt(job,s,p.x,p.y)+.25,.48))return p;
     const [gx,gy]=v.ground(u,w);
@@ -318,8 +276,8 @@ export function pickSite(v,job,s,u,w){
 }
 
 export function machineIcon(canvas,id){
-    const v=canvasBoardView(canvas,1.45,1.6,.5,.43,.98);
-    if(v)machinery(v,id,.5,.5,0,0,null,0,0);
+    const v=canvasBoardView(canvas,1.8,1.9,.54,.42,.98);
+    if(v)machinery(v,id,.5,.5,0,0,null,0);
 }
 export function projectIcon(canvas,job){
     const v=canvasBoardView(canvas,4,3.2,1.5,1.15,.88);if(!v)return;
