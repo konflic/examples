@@ -17,7 +17,7 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
         en: {
             ...deliveryEnglish,
             title:'Missing Letter', language:'Language', level:'Level', credits:'Picture credits', rulesTitle:'How to play',
-            rules:'Look at the picture and read the word on the board. Move next to a letter block and press Space or Pick up. Carry it next to the gap, place it with Space, then walk onto the ✓ button to check the word. You can swap letters before checking.',
+            rules:'Look at the picture and read the word on the board. Face a letter block and press Space or Pick up. Carry it to the gap and face it, place it with Space, then walk onto the ✓ button to check the word. You can swap letters before checking.',
             progress:'Pictures solved', prompt:'Find the letter missing from the word.',
             carrying:l=>'Carry '+l+' to the gap.', ready:'Walk onto the green ✓ button to check the word.',
             retry:'Try another letter. Bring it to the gap to swap.', correct:'Correct!', next:'Next picture', complete:'You completed every picture!', again:'Play again', backToBoard:'Back to board',
@@ -25,8 +25,8 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
         },
         ru: {
             title:'Пропущенная буква', language:'Язык', level:'Уровень', credits:'Иллюстрации', rulesTitle:'Как играть',
-            rules:'Посмотри на картинку и прочитай слово на поле. Подойди к кубику с буквой и нажми пробел или «Взять». Поднеси кубик к пропуску, поставь его пробелом и встань на кнопку с галочкой, чтобы проверить слово. Букву можно заменить.',
-            hint:'Стрелки или WASD — ходить · Пробел — взять или поставить', touchHint:'Ходи стрелками или свайпами. Кнопкой действия можно взять или поставить букву.',
+            rules:'Посмотри на картинку и прочитай слово на поле. Повернись к кубику с буквой и нажми пробел или «Взять». Встань лицом к пропуску, поставь кубик пробелом и встань на кнопку с галочкой, чтобы проверить слово. Букву можно заменить.',
+            hint:'Стрелки или WASD — ходить · Пробел — взять или поставить', touchHint:'Повернись стрелкой или свайпом к кубику или пропуску, затем нажми кнопку действия.',
             progress:'Решено', prompt:'Найди букву, которой не хватает в слове.',
             take:'Взять', put:'Поставить', back:'Вернуть', swap:'Взять взамен', use:'Взять / поставить', blank:'пропуск',
             carrying:l=>'Поднеси '+l+' к пропуску.', ready:'Встань на зелёную кнопку с галочкой, чтобы проверить слово.', check:'Кнопка проверки',

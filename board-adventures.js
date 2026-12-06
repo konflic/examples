@@ -16,10 +16,10 @@
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     document.title=byId('title').textContent=game.title;
     byId('intro').textContent=game.intro;
-    canvas.setAttribute('aria-label',game.title+'. Tap an object to walk to it and use it. Arrow keys or WASD move. Space uses an adjacent object.');
+    canvas.setAttribute('aria-label',game.title+'. Tap an object to walk to it and use it. Arrow keys or WASD move. Face a plank and press Space to pick it up.');
 
     let state, player, targets=[], hitBoxes=[], view, undoStack=[];
-    let frame=0, motion=null, route=[], arrival=null, queuedTarget=null;
+    let frame=0, motion=null, route=[], arrival=null, queuedTarget=null, turnTimer=0;
     const directions=[[1,0],[0,1],[-1,0],[0,-1]];
     const campaign=createPuzzleCampaign({
         levels:game.levels,storageKey:'board-adventure-planks-v1',focusBoard:()=>canvas.focus({preventScroll:true}),
@@ -54,10 +54,10 @@
         campaign.update(undoStack.length>0,Boolean(state.won));
         requestDraw();
     }
-    function stop() { motion=null; route=[]; arrival=null; queuedTarget=null; }
+    function stop() { clearTimeout(turnTimer); turnTimer=0; motion=null; route=[]; arrival=null; queuedTarget=null; }
     function traversable(x,y) {
         if (x<0 || y<0 || x>=state.width || y>=state.height) return false;
-        return game.tile(state,x,y)!=='water';
+        return game.tile(state,x,y)!=='water' && !targets.some(o=>!o.stand && o.x===x && o.y===y);
     }
     function pathTo(test) {
         const key=(x,y)=>y*state.width+x;
@@ -86,12 +86,12 @@
         if (state.won) return;
         const o=targets.find(item=>item.id===id);
         if (!o) return;
-        if (motion && arrival) {
+        if ((motion || turnTimer) && arrival) {
             if (id!==arrival) queuedTarget=id;
             return;
         }
         stop();
-        const path=pathTo((x,y)=>Math.abs(x-o.x)+Math.abs(y-o.y)<=(o.stand?0:1));
+        const path=pathTo((x,y)=>Math.abs(x-o.x)+Math.abs(y-o.y)===(o.stand?0:1));
         if (!path) { blocked();requestDraw();return; }
         travel(path,id);
     }
@@ -113,6 +113,18 @@
             motion={fromX:player.x,fromY:player.y,start:now};advance(x,y);
         } else {
             motion=null;
+            const target=targets.find(o=>o.id===arrival);
+            if (target && !target.stand) {
+                const dx=target.x-player.x, dy=target.y-player.y;
+                if (dx!==player.facing[0] || dy!==player.facing[1]) {
+                    player.facing=[dx,dy];
+                    if (!reduced.matches) {
+                        requestDraw();
+                        turnTimer=setTimeout(()=>{ turnTimer=0;nextStep(performance.now()); },120);
+                        return;
+                    }
+                }
+            }
             const onFlag=targets.find(o=>o.id==='flag' && o.x===player.x && o.y===player.y);
             const id=arrival || onFlag?.id, queued=queuedTarget; arrival=null; queuedTarget=null;
             if (id) interact(id);
@@ -124,7 +136,6 @@
         const o=targets.find(item=>item.id===id);
         if (!o || state.won) return;
         const before={state:structuredClone(state),player:structuredClone(player)};
-        if (o.x!==player.x || o.y!==player.y) player.facing=[Math.sign(o.x-player.x),Math.sign(o.y-player.y)];
         const result=game.act(state,id);
         if (result.changed!==false) undoStack.push(before);
         room.textContent=result.text;
@@ -203,14 +214,16 @@
             if (event.repeat && motion) return;
             stop();
             const x=player.x+direction[0],y=player.y+direction[1];
-            if (traversable(x,y)) travel([[x,y]]); else { blocked();requestDraw(); }
+            player.facing=direction;
+            if (traversable(x,y)) travel([[x,y]]);
+            else if (targets.some(o=>!o.stand && o.x===x && o.y===y)) requestDraw();
+            else { blocked();requestDraw(); }
         } else if ((event.key===' ' || event.key==='Enter') && !event.target.closest('button')) {
             event.preventDefault(); stop();
             const [dx,dy]=player.facing;
             const near=targets.find(o=>o.x===player.x+dx && o.y===player.y+dy) ||
-                targets.find(o=>o.x===player.x && o.y===player.y) ||
-                targets.find(o=>Math.abs(o.x-player.x)+Math.abs(o.y-player.y)===1);
-            if (near) approach(near.id); else room.textContent='Walk up to an object to use it.';
+                targets.find(o=>o.stand && o.x===player.x && o.y===player.y);
+            if (near) approach(near.id); else room.textContent='Face a plank or stand on a bridge post to use it.';
         }
     });
     new ResizeObserver(requestDraw).observe(canvas);

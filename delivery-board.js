@@ -21,8 +21,7 @@ function nearbyDeliveryTile(board) {
     if (board.sorting) {
         available.unshift(...board.tiles.filter(t => !t.hidden && t.mark!=='correct' && (board.held || t.block)));
     } else if (board.slot && (board.held || board.placed)) available.unshift(board.slot);
-    const near = available.filter(b => Math.abs(b.x-p.x) + Math.abs(b.y-p.y) === 1);
-    return near.find(b => b.x === p.x+p.dx && b.y === p.y+p.dy) || near[0];
+    return available.find(b => b.x === p.x+p.dx && b.y === p.y+p.dy);
 }
 
 function createDeliveryBoardView(canvas) {
@@ -138,7 +137,7 @@ function createDeliveryBoardView(canvas) {
 }
 
 const deliveryEnglish = {
-    hint:'Arrows or WASD to move · Space to pick up or place', touchHint:'Swipe or use the arrows to move. Tap the action to pick up or place.',
+    hint:'Face a tile with arrows or WASD. Press Space to pick up or place.', touchHint:'Swipe or use the arrows to face a tile, then tap the action button.',
     take:'Pick up', put:'Place', back:'Return', swap:'Swap for', use:'Pick up / place', blank:'blank',
     controls:'Move the robot', directions:['Up','Left','Down','Right'], space:'Space', robot:'Robot', blocks:'Letter blocks', position:(x,y)=>'column '+x+', row '+y,
     check:'Check button'
@@ -282,8 +281,13 @@ function createDeliveryGame(onCheck, onPlace) {
                 const originalSlot = board.slot;
                 function arrive() {
                     if (!target || board.solved || board.slot!==originalSlot) return;
-                    board.player.dx=x-board.player.x; board.player.dy=y-board.player.y;
-                    if (nearbyDeliveryTile(board)===target) interact(); else update();
+                    const dx=x-board.player.x, dy=y-board.player.y;
+                    const turn=board.player.dx!==dx || board.player.dy!==dy;
+                    board.player.dx=dx; board.player.dy=dy;
+                    update();
+                    function useTarget() { if (nearbyDeliveryTile(board)===target) interact(); }
+                    if (turn && !reduced.matches) travelTimer=setTimeout(useTarget,120);
+                    else useTarget();
                 }
                 function advance() {
                     if (!steps.length || board.solved || board.slot!==originalSlot) { arrive(); return; }
