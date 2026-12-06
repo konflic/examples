@@ -18,7 +18,7 @@ export function createThreeGrid(canvas, onLoss) {
 
     const solid = new MeshStandardMaterial({roughness: .88});
     const shade = new MeshBasicMaterial({color: '#263842', transparent: true, opacity: .16, depthWrite: false});
-    const matrix = new Matrix4(), color = new Color();
+    const matrix = new Matrix4(), rotation = new Matrix4(), color = new Color();
     const batches = new Map(), labels = new Map();
     function batch(key, geometry, material = solid) {
         let group = batches.get(key);
@@ -28,7 +28,7 @@ export function createThreeGrid(canvas, onLoss) {
         }
         return group;
     }
-    function place(group, x, y, z, width, length, height, tint) {
+    function place(group, x, y, z, width, length, height, tint, yaw = 0) {
         let mesh = group.mesh;
         if (!mesh || group.used === mesh.instanceMatrix.count) {
             const next = new InstancedMesh(group.geometry, group.material, mesh ? group.used*2 : 16);
@@ -44,6 +44,7 @@ export function createThreeGrid(canvas, onLoss) {
             group.mesh = mesh = next;
         }
         matrix.makeScale(width, height, length).setPosition(x, z, y);
+        if (yaw) matrix.multiply(rotation.makeRotationY(yaw));
         mesh.setMatrixAt(group.used, matrix);
         mesh.setColorAt(group.used++, color.set(tint));
     }
@@ -51,7 +52,7 @@ export function createThreeGrid(canvas, onLoss) {
     function box(x,y,z,w,l,h,colors) {
         place(cubes, x,y,z+h/2, w,l,h, colors[0]);
     }
-    function surfaceImage(image,x,y,z,size) {
+    function surfaceImage(image,x,y,z,size,yaw) {
         let group = batches.get(image);
         if (!group) {
             const texture = new CanvasTexture(image);
@@ -60,7 +61,7 @@ export function createThreeGrid(canvas, onLoss) {
                 polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
             group = batch(image,() => new PlaneGeometry(1,1).rotateX(-Math.PI/2),ink);
         }
-        place(group,x,y,z,size,size,1,'#ffffff');
+        place(group,x,y,z,size,size,1,'#ffffff',yaw);
     }
     function prism(x,y,z,base,top,h,colors,sides=8) {
         const widest = Math.max(base, top), a = base/widest, b = top/widest;

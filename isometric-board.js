@@ -92,23 +92,26 @@ function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView =
         face(colors[2], [[r,front,z],[r,back,z],[r,back,top],[r,front,top]]);
         face(colors[0], [[l,back,top],[r,back,top],[r,front,top],[l,front,top]]);
     }
-    function surfaceImage(image, x, y, z, size) {
+    function surfaceImage(image, x, y, z, size, yaw = 0) {
         const [u,v] = project(x-size/2,y-size/2,z);
         const [rightX,rightY] = project(x+size/2,y-size/2,z);
         const [frontX,frontY] = project(x-size/2,y+size/2,z);
         ctx.save();
         ctx.transform(rightX-u,rightY-v,frontX-u,frontY-v,u,v);
-        ctx.drawImage(image,0,0,1,1);
+        ctx.translate(.5,.5);
+        ctx.rotate(-yaw);
+        ctx.drawImage(image,-.5,-.5,1,1);
         ctx.restore();
     }
     return {ctx, scale, project, ground, face, box, surfaceImage, topView, depth: (x, y) => x * skew + y};
 }
 
-function drawBoardRobot(view, x, y, [dx,dy], roofLoaded = false) {
+function drawBoardRobot(view, x, y, [dx,dy], drawHeld) {
     const shell = ['#bbaafb','#9785ce','#6f609f'], trim = ['#ece4ff','#c6b8eb','#9d8bbd'];
     const steel = ['#53677a','#394c61','#2b394d'], glass = ['#253c50','#182e40','#152636'];
     const mint = ['#b9fff0','#82edda','#65cfc2'], amber = ['#ffd487','#ecad58','#bc7946'];
-    // Local dimensions rotate the whole chassis, including its feet and cargo shelf.
+    // Positive forward follows the robot's gaze. Both palms support the item at this height.
+    const reach = .44, palmTop = .405;
     function part(side, forward, z, width, length, height, paint) {
         view.box(x+dy*side+dx*forward,y-dx*side+dy*forward,z,
             dx ? length : width, dx ? width : length,height,paint);
@@ -122,6 +125,12 @@ function drawBoardRobot(view, x, y, [dx,dy], roofLoaded = false) {
     }
     function arm(side) {
         part(side*.285,-.015,.405,.13,.18,.13,shell);
+        if (drawHeld) {
+            part(side*.29,.11,.375,.11,.24,.105,steel);
+            part(side*.27,.26,.34,.14,.22,.115,trim);
+            part(side*.20,reach-.035,palmTop-.075,.18,.21,.075,steel);
+            return;
+        }
         part(side*.31,.005,.315,.095,.12,.09,steel);
         part(side*.31,.045,.24,.14,.19,.09,trim);
         part(side*.31,.10,.215,.105,.08,.045,steel);
@@ -134,11 +143,19 @@ function drawBoardRobot(view, x, y, [dx,dy], roofLoaded = false) {
         part(0,.189,.34,.25,.032,.105,steel);
         part(-.05,.212,.375,.09,.014,.032,amber);
     }
+    function item() {
+        drawHeld({
+            box: (side,forward,z,w,l,h,paint) => part(side,reach+forward,palmTop+z,w,l,h,paint),
+            topPrint: (image,z,size) => view.surfaceImage(image,x+dx*reach,y+dy*reach,palmTop+z,size,Math.atan2(dx,dy))
+        });
+    }
     arm(-nearSide);
+    if (drawHeld && !facingCamera) item();
     if (facingCamera) battery(); else chest();
     part(0,0,.245,.44,.36,.25,shell);
     if (facingCamera) chest(); else battery();
     arm(nearSide);
+    if (drawHeld && facingCamera) item();
     part(0,0,.495,.21,.21,.055,steel);
     function visor() {
         part(0,.224,.61,.45,.065,.185,glass);
@@ -149,10 +166,8 @@ function drawBoardRobot(view, x, y, [dx,dy], roofLoaded = false) {
     part(nearSide*.284,-.015,.625,.046,.16,.12,amber);
     if (facingCamera) visor();
     part(0,-.015,.83,.47,.37,.065,trim);
-    if (!roofLoaded) {
-        part(-.17,-.135,.895,.042,.042,.12,steel);
-        part(-.17,-.135,1.015,.088,.088,.065,amber);
-    }
+    part(-.17,-.135,.895,.042,.042,.12,steel);
+    part(-.17,-.135,1.015,.088,.088,.065,amber);
 }
 
 function enableBoardDirections(canvas, move) {

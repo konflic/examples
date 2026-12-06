@@ -157,15 +157,14 @@
                 ctx.fillStyle='#283c4628';ctx.fill();
             }
             if (o.art==='robot') {
-                drawBoardRobot(view,px+.5,py+.5,player.facing);
                 const carried=game.carried(state);
-                if (carried) {
+                drawBoardRobot(view,px+.5,py+.5,player.facing,carried && (hands => {
                     const length=.32+.115*state.stock[state.held];
-                    view.box(px+.52,py+.78,.34,length,.18,.095,adventureColors.wood);
-                    for (let i=0;i<state.stock[state.held];i++) view.box(px+.52-length/2+length*(i+.5)/state.stock[state.held],
-                        py+.78,.435,.035,.16,.012,adventureColors.cream);
-                    adventureBadge(view,px+.5,py+.5,1.08,carried,true);
-                }
+                    hands.box(0,0,0,length,.22,.095,adventureColors.wood);
+                    for (let i=0;i<state.stock[state.held];i++) hands.box(-length/2+length*(i+.5)/state.stock[state.held],
+                        0,.095,.035,.19,.012,adventureColors.cream);
+                }));
+                if (carried) adventureBadge(view,px+.5,py+.5,1.18,carried,true);
                 continue;
             }
             drawAdventureProp(view,o);

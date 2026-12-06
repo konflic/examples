@@ -83,11 +83,10 @@ function createLetterBoardView(canvas) {
             if (tile === board.player) {
                 const rx = px+.5, ry = py+.5;
                 v.shadow?.(rx,ry);
-                drawBoardRobot(v,rx,ry,[tile.dx,tile.dy],Boolean(board.held));
-                if (board.held) {
-                    box(rx,ry,.895,.66,.66,.26,gold);
-                    surfaceImage(print(board.held.letter.toUpperCase()),rx,ry,1.155,.51);
-                }
+                drawBoardRobot(v,rx,ry,[tile.dx,tile.dy],board.held && (hands => {
+                    hands.box(0,0,0,.54,.44,.155,gold);
+                    hands.topPrint(print(board.held.letter.toUpperCase()),.155,.41);
+                }));
             } else if (tile.y === 0) {
                 const gap = tile === board.slot;
                 const ink = gap ? (board.wrong ? coral : mint) : cream;

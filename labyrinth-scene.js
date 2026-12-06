@@ -1,5 +1,13 @@
 'use strict';
 
+function drawHeldMazeKey(hands, paint) {
+    // The bow rests on one palm and the shaft runs across the other.
+    for (const forward of [-.09,.09]) hands.box(-.19,forward,0,.24,.055,.06,paint);
+    for (const side of [-.28,-.10]) hands.box(side,0,0,.06,.14,.06,paint);
+    hands.box(.10,0,0,.39,.065,.06,paint);
+    for (const side of [.16,.26]) hands.box(side,.06,0,.055,.10,.06,paint);
+}
+
 // Walls and landmarks stay still between pickups. Cache them for the large mazes.
 function drawMazeTerrain(view, cols, rows, walls, locks, shortcut) {
     const {box, face, project, ctx, scale} = view;
