@@ -403,6 +403,27 @@ function celebrateWin(message = '') {
     setTimeout(() => layer.remove(), motion.matches ? 3600 : 5100);
 }
 
+function showReplayDialog(title, detail, onReplay, replayLabel = 'Play again', closeLabel = 'Back to board') {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'modal-content replay-dialog';
+    dialog.setAttribute('aria-labelledby', 'replay-title');
+    dialog.setAttribute('aria-describedby', 'replay-detail');
+    dialog.innerHTML = '<h2 id="replay-title"></h2><p id="replay-detail"></p>' +
+        '<form method="dialog" class="controls"><button value="replay" class="ui-primary" autofocus></button>' +
+        '<button value="close"></button></form>';
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('p').textContent = detail;
+    dialog.querySelector('[value="replay"]').textContent = replayLabel;
+    dialog.querySelector('[value="close"]').textContent = closeLabel;
+    dialog.addEventListener('keydown', event => event.stopPropagation());
+    dialog.addEventListener('close', () => {
+        dialog.remove();
+        if (dialog.returnValue === 'replay') onReplay();
+    }, {once: true});
+    document.body.append(dialog);
+    dialog.showModal();
+}
+
 // One tab stop per board. Native buttons handle Enter and Space.
 function enableGridKeys(board, selector, getColumns) {
     board.addEventListener('focusin', event => {
@@ -478,8 +499,29 @@ const uiAudio = (function () {
     }
     function success() { beep(600, 0.07, 0.25); setTimeout(() => beep(900, 0.07, 0.2), 80); }
     function error()   { beep(180, 0.14, 0.18); }
+    function lose() {
+        const c = ac();
+        if (!c) return;
+        const now = c.currentTime;
+        // Two short scoops, then a rubbery low note that curls back up.
+        for (const [delay, duration, high, low, end] of [
+            [0, .11, 560, 380, 420], [.13, .12, 405, 250, 285], [.28, .27, 265, 105, 165]
+        ]) {
+            const start = now + delay, stop = start + duration;
+            const voice = c.createOscillator(), envelope = c.createGain();
+            voice.type = 'triangle';
+            voice.frequency.setValueAtTime(high, start);
+            voice.frequency.exponentialRampToValueAtTime(low, start + duration * .7);
+            voice.frequency.exponentialRampToValueAtTime(end, stop);
+            envelope.gain.setValueAtTime(0, start);
+            envelope.gain.linearRampToValueAtTime(.14, start + .008);
+            envelope.gain.exponentialRampToValueAtTime(.001, stop);
+            voice.connect(envelope); envelope.connect(c.destination);
+            voice.start(start); voice.stop(stop);
+        }
+    }
     function win()     { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.12, 0.25), i * 120)); }
-    return { beep, robotStep, success, error, win, resume: ac };
+    return { beep, robotStep, success, error, lose, win, resume: ac };
 })();
 
 // makePRNG — Mulberry32 seeded PRNG (deterministic from seed)

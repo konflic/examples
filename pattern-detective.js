@@ -37,18 +37,22 @@
         if (!board.solved) { firstTry=false; return labels.retry; }
         if (firstTry) points++;
         byId('score').textContent = 'First try · '+points;
-        next.textContent = round===patterns.length ? 'Play again' : 'Next pattern';
+        celebrateWin();
+        if (round===patterns.length) {
+            const result=points+' of '+patterns.length+' on your first try.';
+            showReplayDialog('All patterns solved!',result,()=>{ restart(); game.focusBoard(); });
+            return result;
+        }
         next.hidden = false;
         next.focus({preventScroll:true});
-        celebrateWin();
-        return round===patterns.length ? 'Finished! '+points+' of '+patterns.length+' on your first try.' : 'Correct! '+board.slot.text+' completes the pattern.';
+        return 'Correct! '+board.slot.text+' completes the pattern.';
     }
     function restart() {
         round = points = 0;
         deck = shuffle(patterns);
         startRound();
     }
-    next.onclick = ()=>{ if (round===patterns.length) restart(); else startRound(); game.focusBoard(); };
+    next.onclick = ()=>{ startRound(); game.focusBoard(); };
     byId('restart').onclick = difficulty.onchange = ()=>{ restart(); game.focusBoard(); };
     restart();
 })();

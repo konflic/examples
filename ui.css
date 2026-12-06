@@ -417,6 +417,10 @@ body .ui-primary:hover:not(:disabled) { filter: brightness(1.09); background: va
 .modal-content .stars { font-size: 28px; }
 .modal-content .record { color: var(--accent); font-weight: 650; }
 .modal-content .controls { margin-top: 16px; }
+.replay-dialog { width: min(24rem, 90vw); }
+.replay-dialog::backdrop { background: #0a102175; }
+.replay-dialog .controls { flex-wrap: wrap; }
+.replay-dialog button { min-height: 44px; }
 
 .win-salute { position: fixed; inset: 0; z-index: 11000; overflow: hidden; pointer-events: none; }
 .win-notice {

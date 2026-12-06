@@ -20,7 +20,7 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
             rules:'Look at the picture and read the word on the board. Move next to a letter block and press Space or Pick up. Carry it next to the gap, place it with Space, then walk onto the ✓ button to check the word. You can swap letters before checking.',
             progress:'Pictures solved', prompt:'Find the letter missing from the word.',
             carrying:l=>'Carry '+l+' to the gap.', ready:'Walk onto the green ✓ button to check the word.',
-            retry:'Try another letter. Bring it to the gap to swap.', correct:'Correct!', next:'Next picture', complete:'You completed every picture!', again:'Play again',
+            retry:'Try another letter. Bring it to the gap to swap.', correct:'Correct!', next:'Next picture', complete:'You completed every picture!', again:'Play again', backToBoard:'Back to board',
             alphabet:'abcdefghijklmnopqrstuvwxyz'
         },
         ru: {
@@ -30,7 +30,7 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
             progress:'Решено', prompt:'Найди букву, которой не хватает в слове.',
             take:'Взять', put:'Поставить', back:'Вернуть', swap:'Взять взамен', use:'Взять / поставить', blank:'пропуск',
             carrying:l=>'Поднеси '+l+' к пропуску.', ready:'Встань на зелёную кнопку с галочкой, чтобы проверить слово.', check:'Кнопка проверки',
-            retry:'Попробуй другую букву. Принеси её к пропуску.', correct:'Верно!', next:'Дальше', complete:'Все картинки разгаданы!', again:'Играть снова',
+            retry:'Попробуй другую букву. Принеси её к пропуску.', correct:'Верно!', next:'Дальше', complete:'Все картинки разгаданы!', again:'Играть снова', backToBoard:'Вернуться к полю',
             controls:'Движение робота', directions:['Вверх','Влево','Вниз','Вправо'], space:'Пробел', robot:'Робот', blocks:'Кубики', position:(x,y)=>'столбец '+x+', строка '+y,
             alphabet:'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'
         }
@@ -53,11 +53,15 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
         following = (level+1)%count;
         if (cleared.size<count) while (cleared.has(following)) following = (following+1)%count;
         save(following);
-        next.textContent = finished ? labels.again : labels.next;
+        celebrateWin();
+        if (finished) {
+            showReplayDialog(labels.complete, byId('progress').textContent, nextPicture, labels.again, labels.backToBoard);
+            return labels.complete;
+        }
+        next.textContent = labels.next;
         next.hidden = false;
         next.focus({preventScroll:true});
-        celebrateWin(finished ? labels.complete : '');
-        return finished ? labels.complete : labels.correct+' '+board.tiles.map(t=>t.text).join('').toUpperCase();
+        return labels.correct+' '+board.tiles.map(t=>t.text).join('').toUpperCase();
     }
     function showLevel(index) {
         level = index;
@@ -99,7 +103,8 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
     }
     language.onchange = () => { setLanguage(language.value); game.focusBoard(); };
     picker.onchange = () => { showLevel(Number(picker.value)); game.focusBoard(); };
-    next.onclick = () => { showLevel(following); game.focusBoard(); };
+    function nextPicture() { showLevel(following); game.focusBoard(); }
+    next.onclick = nextPicture;
     let initial = navigator.language.startsWith('ru') ? 'ru' : 'en';
     try { initial = localStorage.getItem('missing-letter-language') || initial; } catch { /* Use browser language. */ }
     setLanguage(initial);

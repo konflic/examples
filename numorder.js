@@ -26,7 +26,7 @@ function makeNumberOrderBoard(count) {
 
 (() => {
     const byId = id=>document.getElementById(id);
-    const last = byId('last-number'), camera = byId('camera'), again = byId('again');
+    const last = byId('last-number'), camera = byId('camera');
     const game = createDeliveryGame(checkRow,placeNumber);
     let board;
     const labels = {...deliveryEnglish,
@@ -47,7 +47,6 @@ function makeNumberOrderBoard(count) {
     function start() {
         board = makeNumberOrderBoard(Number(last.value));
         board.camera = camera.value;
-        again.hidden = true;
         rowPrompt();
         game.start(board,labels);
     }
@@ -74,9 +73,13 @@ function makeNumberOrderBoard(count) {
         board.rowStart += row.length;
         if (board.rowStart===board.tiles.length) {
             board.solved = true;
-            again.hidden = false;
-            again.focus({preventScroll:true});
             celebrateWin();
+            showReplayDialog('Every number is in order!', 'You placed '+board.tiles.length+
+                (board.tiles.length===1 ? ' number.' : ' numbers.'), () => {
+                last.value = board.tiles.length;
+                start();
+                game.focusBoard();
+            });
             return 'Every number is in order!';
         }
         activeRow().forEach(t=>{ t.hidden=false; });
@@ -84,7 +87,6 @@ function makeNumberOrderBoard(count) {
         return labels.prompt;
     }
     byId('setup').onsubmit = event=>{ event.preventDefault(); start(); game.focusBoard(); };
-    again.onclick = ()=>{ last.value=board.tiles.length; start(); game.focusBoard(); };
     camera.onchange = ()=>{ board.camera=camera.value; game.redraw(); game.focusBoard(); };
     start();
 })();

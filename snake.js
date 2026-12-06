@@ -42,7 +42,7 @@ function advanceSnake(state) {
 
 (() => {
     const field=document.getElementById('field'),play=document.getElementById('play');
-    const world=document.getElementById('world');
+    const world=document.getElementById('world'),steering=document.getElementById('steering');
     const message=document.getElementById('message'),score=document.getElementById('score');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const grass=['#a5c284','#87986c','#667d60'], moss=['#95b375','#829869','#667d60'];
@@ -50,31 +50,40 @@ function advanceSnake(state) {
     const lime=['#a7d86e','#73b759','#558e48'], eyes=['#fff2ce','#d7d2aa','#afa987'];
     const ink=['#243746','#1a2c39','#12222e'], red=['#f47158','#da544e','#ac3943'];
     const bands=[lime,['#ffe28b','#dea954','#ae813e'],['#80dbe5','#54abbd','#41839b'],['#d4aff3','#b48cd2','#9070b2']];
-    let state, timer, frame=0, previous, movedAt;
+    let state, timer, frame=0, previous, movedAt, collision;
     const speed=()=>Math.max(145,310-state.score*8);
     function status() {
         const messages={ready:'Ready to play?',running:'Collect the striped section.',paused:'Paused',lost:'Game over',won:'You filled the field!'};
-        const actions={ready:'Start',running:'Pause',paused:'Resume',lost:'Play again',won:'Play again'};
+        const actions={ready:'Start',running:'Pause',paused:'Resume',lost:'View result',won:'View result'};
         message.textContent=messages[state.phase];play.textContent=actions[state.phase];score.textContent=state.score;
+        steering.hidden=state.phase==='lost' || state.phase==='won';
     }
     function reset() {
         clearTimeout(timer);
         world.classList.remove('wall-hit');
-        state=newSnake(); previous=null;
+        state=newSnake(); previous=null; collision=null;
         status();redraw();
+    }
+    function showResult() {
+        const title=state.phase==='won' ? 'You filled the field!' : 'Game over';
+        const reason=collision==='wall' ? 'You hit the wall. ' : collision==='body' ? 'You bumped into yourself. ' : '';
+        const tally='You collected '+state.score+(state.score===1 ? ' section.' : ' sections.');
+        showReplayDialog(title,reason+tally,()=>{ reset(); toggle(); });
     }
     function tick() {
         if (state.phase!=='running') return;
         const oldScore=state.score;
         previous=state.body.slice();
-        const collision=advanceSnake(state);
+        collision=advanceSnake(state);
         movedAt=performance.now();
         if (collision) {
             previous=null;
             if (collision==='wall') world.classList.add('wall-hit');
-            uiAudio.error();
+            uiAudio.lose();
+            if (collision==='wall' && !reduced.matches) timer=setTimeout(showResult,300);
+            else showResult();
         }
-        else if (state.phase==='won') { celebrateWin(); uiAudio.win(); }
+        else if (state.phase==='won') { celebrateWin(); uiAudio.win(); showResult(); }
         else {
             if (state.score!==oldScore) uiAudio.beep(760,.08,.15);
             timer=setTimeout(tick,speed());
@@ -87,7 +96,8 @@ function advanceSnake(state) {
     }
     function toggle() {
         if (state.phase==='running') { pause();return; }
-        if (state.phase==='lost' || state.phase==='won') reset();
+        if (state.phase==='lost' || state.phase==='won') { clearTimeout(timer); showResult(); return; }
+        uiAudio.resume();
         state.phase='running';timer=setTimeout(tick,speed());
         status();field.focus({preventScroll:true});
     }
