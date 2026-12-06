@@ -19,7 +19,7 @@
         .cipher-display {
             display: flex;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 12px clamp(22px, 3.2vw, 42px);
             justify-content: center;
             align-items: flex-end;
             padding: 12px;
@@ -30,7 +30,15 @@
             width: min(680px, 100%);
             margin-bottom: 8px;
         }
-        .word { display: inline-flex; gap: 2px; }
+        .cipher-display .word {
+            display: inline-flex;
+            gap: 2px;
+            max-width: 100%;
+            padding: 3px 4px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
         .letter-pair {
             display: flex;
             flex-direction: column;
