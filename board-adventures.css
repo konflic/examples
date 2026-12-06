@@ -3,10 +3,6 @@
 .mission-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .mission-bar h2 { font-size: clamp(1rem, 2.2vw, 1.28rem); line-height: 1.35; margin: 0; color: var(--text); }
 #world { position: relative; overflow: hidden; background: radial-gradient(ellipse at 42% 42%, #d7edcf, #a5cdc0 83%); }
-[data-game="museum"] #world { background: radial-gradient(ellipse at 42% 40%, #e4d7ed, #bba8c7 85%); }
-#world.shuffle::after { content: ''; pointer-events: none; position: absolute; inset: 0; background: #1d2037; animation: night-at-museum .65s ease-out both; }
-@keyframes night-at-museum { from { opacity: .97; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #world.shuffle::after { display: none; } }
 #board { display: block; width: 100%; height: clamp(245px, 48vh, 500px); touch-action: manipulation; cursor: pointer; }
 #board:focus-visible { outline-offset: -4px; }
 #objects { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

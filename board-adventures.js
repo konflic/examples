@@ -7,12 +7,14 @@
         location.replace('index.html#words');
         return;
     }
-    const kind=requested==='museum'?'museum':'planks';
-    const game=kind==='museum'?museumMixup:plankPatrol;
+    if (requested === 'museum') {
+        location.replace('index.html');
+        return;
+    }
+    const game=plankPatrol;
     const canvas=byId('board'), panel=byId('objects'), room=byId('room');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     document.title=byId('title').textContent=game.title;
-    document.body.dataset.game=kind;
     byId('intro').textContent=game.intro;
     canvas.setAttribute('aria-label',game.title+'. Tap an object to walk to it and use it. Arrow keys or WASD move. Space uses an adjacent object.');
 
@@ -20,15 +22,15 @@
     let frame=0, motion=null, route=[], arrival=null, queuedTarget=null;
     const directions=[[1,0],[0,1],[-1,0],[0,-1]];
     const campaign=createPuzzleCampaign({
-        levels:game.levels,storageKey:'board-adventure-'+kind+'-v1',focusBoard:()=>canvas.focus({preventScroll:true}),
+        levels:game.levels,storageKey:'board-adventure-planks-v1',focusBoard:()=>canvas.focus({preventScroll:true}),
         loadLevel(level) {
             stop(); state=game.create(level); player={x:state.start[0],y:state.start[1],facing:[0,1]};
-            undoStack=[]; byId('world').classList.remove('shuffle');
+            undoStack=[];
             room.textContent=game.tip(state); refresh();
         },
         undo() {
             if (!undoStack.length) return;
-            stop(); byId('world').classList.remove('shuffle');
+            stop();
             ({state,player}=undoStack.pop()); room.textContent='Last action undone.'; refresh();
         }
     });
@@ -55,8 +57,7 @@
     function stop() { motion=null; route=[]; arrival=null; queuedTarget=null; }
     function traversable(x,y) {
         if (x<0 || y<0 || x>=state.width || y>=state.height) return false;
-        if (game.tile(state,x,y)==='water') return false;
-        return !targets.some(o=>o.art==='pedestal' && o.x===x && o.y===y);
+        return game.tile(state,x,y)!=='water';
     }
     function pathTo(test) {
         const key=(x,y)=>y*state.width+x;
@@ -79,7 +80,7 @@
         return null;
     }
     function blocked() {
-        room.textContent=game.blocked || (kind==='planks'?'Finish the bridge before crossing the river.':'Walk around the pedestals to reach that spot.');
+        room.textContent='Finish the bridge before crossing the river.';
     }
     function approach(id) {
         if (state.won) return;
@@ -127,16 +128,11 @@
         const result=game.act(state,id);
         if (result.changed!==false) undoStack.push(before);
         room.textContent=result.text;
-        if (result.effect==='shuffle') {
-            byId('world').classList.remove('shuffle'); void byId('world').offsetWidth;
-            byId('world').classList.add('shuffle');
-        }
         refresh();
         if (state.won) celebrateWin(result.text);
     }
 
     function sceneDecor() {
-        if (kind==='museum') return [1,3,5].map(x=>({x,y:-.42,art:'gallery'}));
         return [{x:state.width-1.08,y:-.36,art:'tree'},{x:state.width-1.28,y:.36,art:'tree'}];
     }
     function draw(now) {
@@ -153,9 +149,9 @@
         objects.sort((a,b)=>view.depth(a.x,a.y)-view.depth(b.x,b.y) || Number(a.art==='robot')-Number(b.art==='robot'));
         hitBoxes=[];
         for (const o of objects) {
-            if (o.art!=='gallery' && view.shadow) {
+            if (view.shadow) {
                 view.shadow(o.x+.54,o.y+.57);
-            } else if (o.art!=='gallery') {
+            } else {
                 const [sx,sy]=view.project(o.x+.54,o.y+.57,.015), ctx=view.ctx;
                 ctx.beginPath();ctx.ellipse(sx,sy,view.scale*.31,view.scale*.12,.16,0,Math.PI*2);
                 ctx.fillStyle='#283c4628';ctx.fill();
@@ -164,20 +160,17 @@
                 drawBoardRobot(view,px+.5,py+.5,player.facing);
                 const carried=game.carried(state);
                 if (carried) {
-                    if (kind==='museum') drawCarriedExhibit(view,px+.72,py+.73,state.held);
-                    if (kind==='planks') {
-                        const length=.32+.115*state.stock[state.held];
-                        view.box(px+.52,py+.78,.34,length,.18,.095,adventureColors.wood);
-                        for (let i=0;i<state.stock[state.held];i++) view.box(px+.52-length/2+length*(i+.5)/state.stock[state.held],
-                            py+.78,.435,.035,.16,.012,adventureColors.cream);
-                    }
+                    const length=.32+.115*state.stock[state.held];
+                    view.box(px+.52,py+.78,.34,length,.18,.095,adventureColors.wood);
+                    for (let i=0;i<state.stock[state.held];i++) view.box(px+.52-length/2+length*(i+.5)/state.stock[state.held],
+                        py+.78,.435,.035,.16,.012,adventureColors.cream);
                     adventureBadge(view,px+.5,py+.5,1.08,carried,true);
                 }
                 continue;
             }
             drawAdventureProp(view,o);
             if (!o.id) continue;
-            const top=o.art==='pedestal'?1.28:.65;
+            const top=.65;
             const [u,v]=view.project(o.x+.5,o.y+.5,top*.53);
             hitBoxes.push({id:o.id,u,v,w:view.scale*.8,h:Math.max(21,view.scale*top)});
             if (o.badge) {
