@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Valley Builders</title>
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="board-puzzle.css">
+    <link rel="stylesheet" href="valley/site.css">
+    <script src="ui.js"></script>
+    <script src="isometric-board.js"></script>
+    <script src="adventure-art.js"></script>
+    <script src="puzzle-campaign.js"></script>
+    <script type="module" src="valley/play.js"></script>
+</head>
+<body class="game-page valley-page">
+    <section id="desktop-note" hidden><h1>Valley Builders</h1><p>Open the construction yard on a desktop with a mouse and keyboard.</p><a href="index.html">Game library</a></section>
+    <main class="board-puzzle compact-board" id="builder">
+        <aside data-game-menu="all" id="campaign-panel">
+            <button type="button" id="atlas-open">Valley map</button>
+            <small id="campaign-progress"></small>
+            <label class="level-picker">Camera <select id="camera"><option value="overview">Whole site</option><option value="close">Follow vehicle</option></select></label>
+            <details class="game-rules"><summary>How to play</summary>
+                <p>Choose a vehicle. Click a marked site, pile, or truck to drive into position and use the tool. Click open land to drive there. The yellow corners show the suggested action.</p>
+                <p>Arrow keys or WASD drive. Q and E turn in place. Space uses the tool. Number keys select vehicles. The tipper unloads behind its cab. A crane can lift up to three squares straight ahead. Press F to rotate a suspended beam, deck, or pipe.</p>
+                <p>Each scoop moves one unit. A tipper holds three. After one delivery, Repeat haul sends the crew on another trip. Undo reverses your last command.</p>
+            </details>
+            <details id="dispatch"><summary>Work orders</summary><div id="order-list"></div></details>
+            <details><summary>Yard tools</summary>
+                <label><input id="earthworks" type="checkbox"> Free earthworks</label>
+                <p>Use Space away from the plan to dig, stockpile, reclaim a scoop, push a pile with the blade, or grade fill into a hollow. Protected trees and surveyed squares stay reserved.</p>
+                <button id="recover" type="button">Tow selected vehicle to yard</button>
+            </details>
+        </aside>
+        <section class="board-stage" aria-labelledby="job-name">
+            <header class="site-heading"><div><p id="job-stage"></p><h1 id="job-name"></h1><p id="job-brief"></p></div><div class="job-order"><strong id="stage-title"></strong><p id="instruction" role="status"></p></div></header>
+            <div class="fleet-bar"><div id="fleet" role="group" aria-label="Construction fleet"></div><button id="tool" class="ui-primary" type="button"></button><button type="button" id="rotate" hidden>Rotate load (F)</button><button type="button" id="repeat" hidden>Repeat haul</button></div>
+            <div id="world"><canvas id="construction-field" tabindex="0" aria-label="Construction site. Click to drive or use the marked tool. Use arrows to drive, Q and E to turn, and Space to work."></canvas></div>
+        </section>
+    </main>
+    <dialog id="atlas" class="modal-content"><header><h2>Valley map</h2><form method="dialog"><button>Close</button></form></header><div id="sites"></div></dialog>
+</body>
+</html>

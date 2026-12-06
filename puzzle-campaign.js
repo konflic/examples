@@ -1,7 +1,7 @@
 'use strict';
 
 // Shared level selector and campaign actions in the game menu.
-function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, showNextButton = true}) {
+function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, showNextButton = true, onRestart}) {
     const panel = document.getElementById('campaign-panel');
     panel.insertAdjacentHTML('afterbegin', '<label class="level-picker">Level <select id="level-picker"></select></label>');
     const picker = panel.querySelector('#level-picker');
@@ -50,6 +50,10 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, 
         save();
         loadLevel(levels[level]);
     }
+    function restartCurrent() {
+        onRestart?.(levels[level]);
+        restart();
+    }
     function next() {
         if (!levelSolved) return;
         if (level + 1 < levels.length) level++;
@@ -79,13 +83,13 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, 
     });
     undoButton.addEventListener('click', undo);
     nextButton.addEventListener('click', next);
-    restartButton.addEventListener('click', restart);
+    restartButton.addEventListener('click', restartCurrent);
     document.addEventListener('keydown', event => {
         if (event.altKey || event.ctrlKey || event.metaKey ||
             event.target.closest('.collection-bar, details, select, input, textarea')) return;
         const key = event.key.toLowerCase();
         if (key === 'z') undo();
-        else if (key === 'r') restart();
+        else if (key === 'r') restartCurrent();
         else if (key === 'enter' && !nextButton.hidden && !event.target.closest('button')) next();
         else return;
         event.preventDefault();

@@ -1,0 +1,30 @@
+#desktop-note { max-width: 32rem; margin: 15vh auto; padding: 18px; }
+.valley-page [hidden] { display: none !important; }
+.site-heading, .fleet-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); }
+.site-heading { justify-content: space-between; border-bottom: 1px solid var(--border); }
+html[data-game-sidebar] .board-puzzle .site-heading h1, .site-heading h1 { display: block; margin: 0; color: var(--text); font-size: clamp(1.25rem,2.1vw,1.85rem); line-height: 1.15; }
+.site-heading #job-stage { margin: 0 0 3px; color: var(--accent2); font-size: .79rem; }
+.job-order { min-width: 0; max-width: 58%; }
+.site-heading #instruction { margin: 3px 0 0; color: var(--muted); font-size: .88rem; line-height: 1.3; }
+.fleet-bar { flex-wrap: wrap; gap: 6px; padding-block: 6px; background: var(--surface); }
+#fleet { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-right: auto; }
+#fleet button { display: inline-flex; gap: 5px; align-items: center; padding: 2px 7px; color: var(--text); font-size: .83rem; }
+#fleet button[aria-pressed=true] { border-color: var(--accent); background: var(--primary-bg); color: var(--primary-ink); }
+#fleet canvas { width: 36px; height: 32px; }
+#tool:disabled { opacity: .7; }
+#world { position: relative; overflow: hidden; background: radial-gradient(ellipse at 38% 36%,#fff0ce,#dbe4c6 58%,#aac9b5); }
+#construction-field { width: 100%; height: clamp(320px,64vh,750px); display: block; cursor: pointer; }
+#construction-field:focus-visible { outline-offset: -4px; }
+#order-list { display: grid; gap: 4px; margin-top: 6px; }
+#atlas { width: min(840px,90vw); max-width: 90vw; }
+#atlas::backdrop { background: #15252f92; }
+#atlas header { display: flex; justify-content: space-between; align-items: center; }
+#sites { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+#sites button { padding: 6px; font-size: .85rem; }
+#sites canvas { display: block; width: 100%; height: 58px; border-radius: 6px; background: #d7e4c9; margin-bottom: 4px; }
+.site-heading #job-brief { margin: 3px 0 0; color: var(--muted); font-size: .84rem; }
+#sites { position: relative; padding: 18px; gap: 14px 18px; border-radius: 12px; overflow: hidden; }
+#sites #map-land { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+#sites button { position: relative; background: #fff3d8; border-color: #9c8465; color: #384b42; }
+#sites button.finished { background: #daf2d0; border-color: #59846c; }
+#sites button:is(:hover,:focus-visible) { background: #fff8ee; }
