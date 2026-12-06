@@ -26,9 +26,10 @@ function advanceSnake(state) {
     const x=head.x+dx,y=head.y+dy, growing=x===state.pickup.x && y===state.pickup.y;
     // On a normal step the last segment leaves its square at the same time the head moves.
     const occupied = growing ? state.body : state.body.slice(0,-1);
-    if (x<0 || y<0 || x>=state.cols || y>=state.rows || occupied.some(p=>p.x===x && p.y===y)) {
+    const hitWall = x<0 || y<0 || x>=state.cols || y>=state.rows;
+    if (hitWall || occupied.some(p=>p.x===x && p.y===y)) {
         state.phase='lost';
-        return;
+        return hitWall ? 'wall' : 'body';
     }
     state.body.unshift({x,y});
     if (growing) {
@@ -41,6 +42,7 @@ function advanceSnake(state) {
 
 (() => {
     const field=document.getElementById('field'),play=document.getElementById('play');
+    const world=document.getElementById('world');
     const message=document.getElementById('message'),score=document.getElementById('score');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const grass=['#a5c284','#87986c','#667d60'], moss=['#95b375','#829869','#667d60'];
@@ -57,6 +59,7 @@ function advanceSnake(state) {
     }
     function reset() {
         clearTimeout(timer);
+        world.classList.remove('wall-hit');
         state=newSnake(); previous=null;
         status();redraw();
     }
@@ -64,9 +67,13 @@ function advanceSnake(state) {
         if (state.phase!=='running') return;
         const oldScore=state.score;
         previous=state.body.slice();
-        advanceSnake(state);
+        const collision=advanceSnake(state);
         movedAt=performance.now();
-        if (state.phase==='lost') { previous=null; uiAudio.error(); }
+        if (collision) {
+            previous=null;
+            if (collision==='wall') world.classList.add('wall-hit');
+            uiAudio.error();
+        }
         else if (state.phase==='won') { celebrateWin(); uiAudio.win(); }
         else {
             if (state.score!==oldScore) uiAudio.beep(760,.08,.15);

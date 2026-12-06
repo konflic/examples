@@ -12,6 +12,9 @@
     <style>
         #world { position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 42%,#e0eac9,#9db9a6); }
         #field { display: block; width: 100%; height: clamp(270px,60vw,65vh); touch-action: none; }
+        @media (prefers-reduced-motion: no-preference) {
+            #world.wall-hit canvas { animation: shake 300ms ease-out; }
+        }
         .snake-status, .snake-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--panel); }
         .snake-status { border-bottom: 1px solid var(--border); }
         .snake-actions { justify-content: center; border-top: 1px solid var(--border); }
