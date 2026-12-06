@@ -1,7 +1,7 @@
 'use strict';
 
 // Shared level selector and campaign actions in the game menu.
-function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard}) {
+function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, showNextButton = true}) {
     const panel = document.getElementById('campaign-panel');
     panel.insertAdjacentHTML('afterbegin', '<label class="level-picker">Level <select id="level-picker"></select></label>');
     const picker = panel.querySelector('#level-picker');
@@ -24,6 +24,7 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard})
         saved = {};
     }
     let level = valid(saved.level) ? saved.level : 0;
+    let levelSolved = false;
     const cleared = new Set(Array.isArray(saved.cleared) ? saved.cleared.filter(valid) : []);
     function save() {
         try {
@@ -44,17 +45,19 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard})
     });
 
     function restart() {
+        levelSolved = false;
         picker.value = String(level);
         save();
         loadLevel(levels[level]);
     }
     function next() {
-        if (nextButton.hidden) return;
+        if (!levelSolved) return;
         if (level + 1 < levels.length) level++;
         else level = Math.max(0, levels.findIndex((_, index) => !cleared.has(index)));
         restart();
     }
     function update(canUndo, solved) {
+        levelSolved = solved;
         if (solved && !cleared.has(level)) {
             cleared.add(level);
             picker.options[level].textContent = optionName(level);
@@ -62,7 +65,7 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard})
         }
         if (progress) progress.textContent = cleared.size + ' of ' + levels.length + ' levels cleared';
         undoButton.disabled = !canUndo;
-        nextButton.hidden = !solved;
+        nextButton.hidden = !solved || !showNextButton;
         const allCleared = cleared.size === levels.length;
         nextButton.textContent = level < levels.length - 1 ? 'Next level' :
             (allCleared ? 'Play again' : 'Next unsolved level');
@@ -87,5 +90,5 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard})
         else return;
         event.preventDefault();
     });
-    return {restart, update};
+    return {restart, update, next, get nextLabel() { return nextButton.textContent; }};
 }

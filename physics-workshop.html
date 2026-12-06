@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Physics workshop</title>
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="board-puzzle.css">
+    <link rel="stylesheet" href="physics/workshop.css">
+    <script src="ui.js"></script>
+    <script src="puzzle-campaign.js"></script>
+    <script type="module" src="physics/play.js"></script>
+</head>
+<body class="game-page">
+    <details class="game-rules" data-game-menu="all"><summary>How to play</summary><p id="rules"></p></details>
+    <main class="board-puzzle compact-board">
+        <header class="board-heading"><h1 id="game-title">Physics workshop</h1></header>
+        <aside id="campaign-panel" data-game-menu="all"><small id="campaign-progress"></small></aside>
+        <section class="board-stage workshop" aria-labelledby="game-title">
+            <div class="workshop-head">
+                <div><h2 id="mission"></h2><p id="feedback" role="status"></p></div>
+                <button id="launch" type="button" class="ui-primary"></button>
+            </div>
+            <div id="adjustments" role="group" aria-label="Set up the experiment"></div>
+            <canvas id="workbench" tabindex="0" aria-describedby="mission feedback rules"></canvas>
+        </section>
+    </main>
+</body>
+</html>
