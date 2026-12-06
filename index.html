@@ -65,7 +65,7 @@
             ['board-adventures.html?game=planks', 'Plank Patrol', 'Count planks and build a way across the river.', {src:'pictures/plank-patrol.webp', board3D:true}],
             ['learning.html?game=frames', 'Flash Count', 'Remember the dots in a ten-frame.', '●●○'],
             ['counting.html', 'Counting Game', 'Count the objects on the board.', '123'],
-            ['arithmetic.html', 'Arithmetic Trainer', 'Choose the answer to each equation.', '2+3'],
+            ['arithmetic.html', 'Arithmetic Trainer', 'Carry the missing number to its equation.', {text:'2+3', board3D:true}],
             ['numorder.html', 'Number Order', 'Catch numbers in ascending order.', '357', 'Larger screen recommended']
         ]],
         ['logic', 'Memory & logic', [
@@ -95,8 +95,8 @@
         const a = document.createElement('a');
         a.className = 'game-card'; a.href = url;
         a.innerHTML = '<span class="mini" aria-hidden="true"></span><span class="card-copy"><strong></strong><small></small></span><span class="arrow" aria-hidden="true">→</span>';
-        if (typeof art === 'string') {
-            for (const symbol of art) {
+        if (typeof art === 'string' || art.text) {
+            for (const symbol of art.text || art) {
                 const tile=document.createElement('i'); tile.textContent=symbol; a.firstElementChild.append(tile);
             }
         } else {

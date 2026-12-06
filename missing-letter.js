@@ -1,25 +1,26 @@
 'use strict';
 
+function makeLetterBoard(markedWord, level, alphabet, random) {
+    const letters = [...markedWord.toLowerCase()];
+    const missing = letters.findIndex((letter, i) => letter !== markedWord[i]);
+    const others = shuffle([...alphabet].filter(c => c !== letters[missing]), random);
+    const choices = shuffle([letters[missing], ...others.slice(0, level < 30 ? 2 : 3)], random);
+    return makeDeliveryBoard(letters, missing, choices, random);
+}
+
 (() => {
     const byId = id => document.getElementById(id);
-    const language = byId('language'), picker = byId('level'), field = byId('playfield');
-    const action = byId('interact'), next = byId('next-picture');
-    const instruction = byId('instruction'), count = missingLetterLevels.length;
-    const scene = createLetterBoardView(field);
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const directions = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
-    const keys = {arrowup:'up', w:'up', arrowdown:'down', s:'down', arrowleft:'left', a:'left', arrowright:'right', d:'right'};
-    const physicalKeys = {KeyW:'up', KeyS:'down', KeyA:'left', KeyD:'right'};
+    const language = byId('language'), picker = byId('level');
+    const next = byId('next-picture'), count = missingLetterLevels.length;
+    const game = createDeliveryGame(checkWord);
     const copy = {
         en: {
+            ...deliveryEnglish,
             title:'Missing Letter', language:'Language', level:'Level', credits:'Picture credits', rulesTitle:'How to play',
             rules:'Look at the picture and read the word on the board. Move next to a letter block and press Space or Pick up. Carry it next to the gap, place it with Space, then walk onto the ✓ button to check the word. You can swap letters before checking.',
-            hint:'Arrows or WASD to move · Space to pick up or place', touchHint:'Swipe or use the arrows to move. Tap the action to pick up or place.',
             progress:'Pictures solved', prompt:'Find the letter missing from the word.',
-            take:'Pick up', put:'Place', back:'Return', swap:'Swap for', use:'Pick up / place', blank:'blank',
-            carrying:l=>'Carry '+l+' to the gap.', ready:'Walk onto the green ✓ button to check the word.', check:'Check button',
+            carrying:l=>'Carry '+l+' to the gap.', ready:'Walk onto the green ✓ button to check the word.',
             retry:'Try another letter. Bring it to the gap to swap.', correct:'Correct!', next:'Next picture', complete:'You completed every picture!', again:'Play again',
-            controls:'Move the robot', directions:['Up','Left','Down','Right'], space:'Space', robot:'Robot', blocks:'Letter blocks', position:(x,y)=>'column '+x+', row '+y,
             alphabet:'abcdefghijklmnopqrstuvwxyz'
         },
         ru: {
@@ -34,7 +35,7 @@
             alphabet:'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'
         }
     };
-    let lang, labels, level, cleared, board, motion, frame = 0, following;
+    let lang, labels, level, cleared, following;
     const validLevel = n => Number.isInteger(n) && n >= 0 && n < count;
     const storageKey = () => 'missing-letter-v1-' + lang;
     function save(resumeAt) {
@@ -43,90 +44,8 @@
     }
     function levelName(i) { return labels.level+' '+(i+1)+(cleared.has(i) ? ' ✓' : ''); }
     function progress() { byId('progress').textContent = labels.progress+' · '+cleared.size+' / '+count; }
-    function draw(now) {
-        frame = 0;
-        const p = board.player;
-        let x = p.x, y = p.y;
-        if (motion) {
-            const t = Math.min(1,(now-motion.start)/100);
-            x = motion.x+(p.x-motion.x)*t; y = motion.y+(p.y-motion.y)*t;
-            if (t < 1) redraw(); else motion = null;
-        }
-        scene.draw(board,x,y);
-    }
-    function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
-
-    function update(message) {
-        const {player,slot,held,placed,solved} = board;
-        const target = nearbyLetterTile(board);
-        let verb = labels.use, letter = '';
-        if (target === slot) {
-            verb = held ? labels.put : labels.take;
-            letter = (held || placed).letter;
-        } else if (target) {
-            verb = held === target ? labels.back : held ? labels.swap : labels.take;
-            letter = target.letter;
-        }
-        byId('action-label').textContent = (verb+' '+letter.toUpperCase()).trim();
-        action.disabled = !target || solved;
-        byId('directions').hidden = solved;
-        byId('controls-hint').hidden = solved;
-        action.hidden = solved;
-        next.hidden = !solved;
-        instruction.textContent = message || (held ? labels.carrying(held.letter.toUpperCase()) :
-            board.wrong ? labels.retry : placed ? labels.ready : labels.prompt);
-        const position = t => labels.position(t.x+1,t.y+1);
-        field.setAttribute('aria-label',labels.robot+' · '+position(player));
-        const spelled = board.word.map(t=>t===slot ? placed?.letter || labels.blank : t.letter);
-        byId('board-description').textContent = spelled.join(', ')+'. '+labels.blank+' · '+position(slot)+'. '+
-            labels.check+' · '+position(board.switchTile)+'. '+labels.blocks+' · '+board.blocks.filter(b=>b!==held && b!==placed).map(b=>b.letter+' · '+position(b)).join('. ');
-        redraw();
-    }
-    function move(direction) {
-        if (board.solved) return;
-        const p = board.player, [dx,dy] = directions[direction];
-        p.dx = dx; p.dy = dy;
-        const x = p.x+dx, y = p.y+dy;
-        const occupied = tile => tile.x===x && tile.y===y;
-        if (x>=0 && x<board.cols && y>=0 && y<board.rows && !board.word.some(occupied) && !board.blocks.some(occupied)) {
-            motion = reduced.matches ? null : {x:p.x,y:p.y,start:performance.now()};
-            p.x = x; p.y = y;
-            uiAudio.robotStep(Boolean(board.held));
-            if (x===board.switchTile.x && y===board.switchTile.y && board.placed && !board.wrong) {
-                checkWord();
-                return;
-            }
-        }
-        update();
-    }
-    function interact() {
-        if (board.solved) return;
-        const target = nearbyLetterTile(board);
-        if (!target) return;
-        if (target === board.slot) {
-            if (board.held) {
-                board.placed = board.held;
-                board.held = null;
-            } else {
-                board.held = board.placed;
-                board.placed = null;
-            }
-            board.wrong = false;
-        } else {
-            // A swapped block returns to its own rack.
-            board.held = target === board.held ? null : target;
-        }
-        update();
-    }
-    function checkWord() {
-        if (board.placed.letter !== board.slot.letter) {
-            board.wrong = true;
-            uiAudio.error();
-            update(labels.retry);
-            field.focus({preventScroll:true});
-            return;
-        }
-        board.solved = true;
+    function checkWord(board) {
+        if (!board.solved) return;
         const finished = !cleared.has(level) && cleared.size+1 === count;
         cleared.add(level);
         picker.options[level].textContent = levelName(level);
@@ -135,26 +54,24 @@
         if (cleared.size<count) while (cleared.has(following)) following = (following+1)%count;
         save(following);
         next.textContent = finished ? labels.again : labels.next;
-        update(finished ? labels.complete : labels.correct+' '+board.word.map(t=>t.letter).join('').toUpperCase());
+        next.hidden = false;
         next.focus({preventScroll:true});
-        uiAudio.success();
         celebrateWin(finished ? labels.complete : '');
+        return finished ? labels.complete : labels.correct+' '+board.tiles.map(t=>t.text).join('').toUpperCase();
     }
     function showLevel(index) {
         level = index;
         picker.value = String(index);
         const pair = missingLetterLevels[index], marked = pair[lang==='ru' ? 1 : 0];
         const random = makePRNG((index+1)*317+(lang==='ru' ? 83 : 0));
-        motion = null;
-        board = makeLetterBoard(marked,index,labels.alphabet,random);
+        const board = makeLetterBoard(marked,index,labels.alphabet,random);
         const image = byId('picture-clue');
         image.alt = marked.toLowerCase();
         image.src = 'pictures/mystery/'+pair[0].toLowerCase()+'.webp';
         save(index);
-        update();
+        next.hidden = true;
+        game.start(board,labels);
     }
-    const coarse = matchMedia('(pointer: coarse)');
-    function showHint() { byId('controls-hint').textContent = coarse.matches ? labels.touchHint : labels.hint; }
     function setLanguage(value) {
         lang = value==='ru' ? 'ru' : 'en';
         labels = copy[lang];
@@ -175,36 +92,15 @@
         byId('letter-rules').textContent = labels.rules;
         byId('directions').setAttribute('aria-label',labels.controls);
         byId('directions').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-label',labels.directions[i]));
-        action.querySelector('kbd').textContent = labels.space;
+        byId('interact').querySelector('kbd').textContent = labels.space;
         picker.replaceChildren(...missingLetterLevels.map((_,i)=>new Option(levelName(i),String(i))));
-        showHint(); progress();
+        progress();
         showLevel(validLevel(saved?.level) ? saved.level : 0);
     }
-    function focusBoard() {
-        const menu = byId('game-menu');
-        if (menu?.matches(':popover-open')) menu.hidePopover();
-        field.focus({preventScroll:true});
-    }
-    language.onchange = () => { setLanguage(language.value); focusBoard(); };
-    picker.onchange = () => { showLevel(Number(picker.value)); focusBoard(); };
-    action.onclick = () => { interact(); focusBoard(); };
-    next.onclick = () => { showLevel(following); focusBoard(); };
-    document.addEventListener('keydown', e => {
-        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
-            e.target.closest('input, select, textarea, .collection-bar')) return;
-        const direction = keys[e.key.toLowerCase()] || physicalKeys[e.code];
-        if (direction) { e.preventDefault(); move(direction); }
-        else if (e.code==='Space' || e.key===' ') {
-            if (e.target.closest('button,summary,a')) return;
-            e.preventDefault();
-            if (!e.repeat) interact();
-        }
-    });
+    language.onchange = () => { setLanguage(language.value); game.focusBoard(); };
+    picker.onchange = () => { showLevel(Number(picker.value)); game.focusBoard(); };
+    next.onclick = () => { showLevel(following); game.focusBoard(); };
     let initial = navigator.language.startsWith('ru') ? 'ru' : 'en';
     try { initial = localStorage.getItem('missing-letter-language') || initial; } catch { /* Use browser language. */ }
     setLanguage(initial);
-    coarse.addEventListener('change',showHint);
-    enableBoardDirections(field,move);
-    new ResizeObserver(redraw).observe(field);
-    enableThreeGrid(field,redraw);
 })();

@@ -92,15 +92,14 @@ function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView =
         face(colors[2], [[r,front,z],[r,back,z],[r,back,top],[r,front,top]]);
         face(colors[0], [[l,back,top],[r,back,top],[r,front,top],[l,front,top]]);
     }
-    function surfaceImage(image, x, y, z, size, yaw = 0) {
-        const [u,v] = project(x-size/2,y-size/2,z);
-        const [rightX,rightY] = project(x+size/2,y-size/2,z);
-        const [frontX,frontY] = project(x-size/2,y+size/2,z);
+    function surfaceImage(image, x, y, z, width, yaw = 0, length = width) {
+        const [u,v] = project(x,y,z);
+        const [rightX,rightY] = project(x+1,y,z);
+        const [frontX,frontY] = project(x,y+1,z);
         ctx.save();
         ctx.transform(rightX-u,rightY-v,frontX-u,frontY-v,u,v);
-        ctx.translate(.5,.5);
         ctx.rotate(-yaw);
-        ctx.drawImage(image,-.5,-.5,1,1);
+        ctx.drawImage(image,-width/2,-length/2,width,length);
         ctx.restore();
     }
     return {ctx, scale, project, ground, face, box, surfaceImage, topView, depth: (x, y) => x * skew + y};
@@ -145,8 +144,8 @@ function drawBoardRobot(view, x, y, [dx,dy], drawHeld) {
     }
     function item() {
         drawHeld({
-            box: (side,forward,z,w,l,h,paint) => part(side,reach+forward,palmTop+z,w,l,h,paint),
-            topPrint: (image,z,size) => view.surfaceImage(image,x+dx*reach,y+dy*reach,palmTop+z,size,Math.atan2(dx,dy))
+            x:x+dx*reach, y:y+dy*reach, z:palmTop, yaw:Math.atan2(dx,dy),
+            box: (side,forward,z,w,l,h,paint) => part(side,reach+forward,palmTop+z,w,l,h,paint)
         });
     }
     arm(-nearSide);

@@ -43,8 +43,9 @@ export function createThreeGrid(canvas, onLoss) {
             board.scene.add(next);
             group.mesh = mesh = next;
         }
-        matrix.makeScale(width, height, length).setPosition(x, z, y);
-        if (yaw) matrix.multiply(rotation.makeRotationY(yaw));
+        matrix.makeScale(width, height, length);
+        if (yaw) matrix.premultiply(rotation.makeRotationY(yaw));
+        matrix.setPosition(x, z, y);
         mesh.setMatrixAt(group.used, matrix);
         mesh.setColorAt(group.used++, color.set(tint));
     }
@@ -52,7 +53,7 @@ export function createThreeGrid(canvas, onLoss) {
     function box(x,y,z,w,l,h,colors) {
         place(cubes, x,y,z+h/2, w,l,h, colors[0]);
     }
-    function surfaceImage(image,x,y,z,size,yaw) {
+    function surfaceImage(image,x,y,z,width,yaw,length=width) {
         let group = batches.get(image);
         if (!group) {
             const texture = new CanvasTexture(image);
@@ -61,7 +62,7 @@ export function createThreeGrid(canvas, onLoss) {
                 polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
             group = batch(image,() => new PlaneGeometry(1,1).rotateX(-Math.PI/2),ink);
         }
-        place(group,x,y,z,size,size,1,'#ffffff',yaw);
+        place(group,x,y,z,width,length,1,'#ffffff',yaw);
     }
     function prism(x,y,z,base,top,h,colors,sides=8) {
         const widest = Math.max(base, top), a = base/widest, b = top/widest;

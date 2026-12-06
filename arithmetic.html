@@ -1,183 +1,27 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Arithmetic Trainer</title>
     <link rel="stylesheet" href="ui.css">
-    <script src="ui.js"></script>
-    <style>
-        :root { --gap: 5px; }
-        body > .controls {
-            width: min(92vw, 1200px);
-            margin: 5px auto 8px;
-        }
-        body > .controls .field label {
-            font-size: 14px;
-            color: var(--muted);
-            white-space: nowrap;
-        }
-        select, button { font-size: 15px; padding: 8px 14px; }
-        #start-btn {
-            background: var(--accent2);
-            color: #000;
-            font-weight: 600;
-        }
-        #start-btn:hover {
-            background: #2ebd8f;
-        }
-        .stats {
-            gap: 12px;
-            width: min(92vw, 1200px);
-            margin: 5px auto 8px;
-        }
-        .stat { min-width: 100px; font-size: 14px; }
-        .game-area {
-            width: 100%;
-            max-width: 100vw;
-            margin: 0 auto;
-            padding: 0 2vw;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-            overflow: hidden;
-        }
-        .content {
-            width: min(92vw, 1200px);
-            max-width: 100%;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            flex: 1;
-            min-height: 0;
-        }
-        .expression {
-            background: var(--panel);
-            border: 3px solid var(--border);
-            border-radius: 14px;
-            padding: 2vw 3vw;
-            font-size: clamp(28px, 7vw, 96px);
-            font-weight: bold;
-            color: var(--accent2);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            width: 100%;
-            margin: 0 auto;
-            overflow-wrap: anywhere;
-            word-break: break-word;
-            line-height: 1.15;
-            flex-shrink: 0;
-        }
-        .options {
-            margin: 10px auto 0;
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: var(--gap);
-            width: 100%;
-            background: var(--panel);
-            border: 3px solid var(--border);
-            border-radius: 14px;
-            padding: 2vw 2.5vw;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            flex: 1;
-            min-height: 0;
-            container-type: inline-size;
-        }
-        .option {
-            background: var(--btn-bg-alt);
-            border: 2px solid var(--border);
-            border-radius: 16px;
-            padding: 0.4em 0.8em;
-            font-size: clamp(22px, 4.5vw, 80px);
-            font-size: clamp(18px, 13cqw, 112px);
-            font-weight: bold;
-            color: var(--text);
-            cursor: pointer;
-            transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
-            user-select: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            min-width: 0;
-            overflow: hidden;
-        }
-        .option:hover {
-            transform: translateY(-3px);
-            background: var(--btn-hover);
-        }
-        .option.correct {
-            background: var(--accent2);
-            color: #000;
-            border-color: #00a896;
-            animation: pop 0.4s ease;
-        }
-        .option.wrong {
-            background: var(--danger);
-            border-color: #ff1744;
-            animation: shake 0.4s ease;
-        }
-        .hidden { display: none; }
-
-@media (max-width: 900px) {
-    .content { width: min(94vw, 900px); }
-    .expression { padding: 2.5vw 3.5vw; font-size: clamp(24px, 8vw, 80px); }
-    .options { padding: 2.5vw 3.5vw; gap: max(var(--gap), 6px); }
-    .stats { gap: 8px; }
-}
-
-@media (max-width: 600px) {
-    h1 { font-size: 1.2rem; margin: 8px 0 4px; }
-    body > .controls .btns button { padding: 5px 10px; }
-    select, button { font-size: 13px; padding: 5px 10px; border-radius: 14px; }
-    .content { width: 98vw; }
-    .expression { font-size: clamp(20px, 9vw, 56px); padding: 2vw 3vw; border-radius: 10px; }
-    .options {
-        grid-template-columns: repeat(2, 1fr);
-        padding: 2vw 3vw;
-        gap: 6px;
-        margin-top: 6px;
-        border-radius: 10px;
-    }
-    .option { border-radius: 12px; padding: 0.3em 0.6em; }
-    .stats { flex-direction: row; flex-wrap: wrap; gap: 4px; margin: 2px auto 4px; }
-    .stat { min-width: 0; width: auto; padding: 4px 8px; font-size: 12px; }
-}
-
-@media (max-height: 600px) and (max-width: 600px) {
-    h1 { font-size: 1rem; margin: 4px 0 2px; }
-    body > .controls { margin: 0 0 2px; padding: 4px 8px; }
-    select, button { font-size: 12px; padding: 4px 8px; }
-    .stats { margin: 0 auto 2px; gap: 3px; }
-    .stat { padding: 2px 6px; font-size: 11px; }
-    .expression { padding: 1.5vw 2.5vw; font-size: clamp(18px, 8vw, 44px); }
-    .options { padding: 1.5vw 2.5vw; margin-top: 4px; gap: 4px; }
-    .option { font-size: clamp(12px, 9cqw, 34px); padding: 0.2em 0.5em; }
-}
-
-@media (max-width: 380px) {
-    .expression { font-size: clamp(16px, 10vw, 44px); }
-    .options { grid-template-columns: repeat(2, 1fr); }
-}
-@media (orientation: landscape) and (max-height: 540px) {
-    html, body { height: auto; overflow: auto; }
-    .content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 12px; }
-    .game-area { flex: none; overflow: visible; padding-bottom: 12px; }
-    .options { margin: 0; padding: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .option { font-size: clamp(18px, 4vw, 36px); padding: 4px; min-height: 44px; }
-    .expression { font-size: clamp(22px, 4vw, 44px); padding: 8px; }
-}
-    </style>
+    <link rel="stylesheet" href="board-puzzle.css">
+    <link rel="stylesheet" href="delivery-board.css">
+    <script src="ui.js?v=robot-bips"></script>
+    <script defer src="isometric-board.js"></script>
+    <script defer src="delivery-board.js"></script>
+    <script defer src="arithmetic.js"></script>
 </head>
-<body class="puzzle-page">
+<body class="game-page delivery-page">
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
-        <p>Work out the expression and choose its value. When an equation shows X, choose the number that makes the equation true. A correct answer earns two points and starts the next question. A wrong answer costs one point and you can try again.</p>
+        <p>Find the number that makes the equation true. Move beside its tile and press Space or Pick up. Carry it to the gap, place it, then walk onto the ✓ button. You can swap tiles before checking.</p>
+        <p>A correct answer earns two points and starts another round. Each wrong number costs one point.</p>
     </details>
-    <h1>Arithmetic Trainer</h1>
-        <div class="controls" data-game-menu>
-        <div class="field">
-            <label for="level-select">Level:</label>
+    <main class="board-puzzle compact-board">
+        <header class="board-heading"><h1 id="game-title">Arithmetic Trainer</h1></header>
+        <aside class="delivery-options" data-game-menu="all">
+            <label for="level-select">Difficulty</label>
             <select id="level-select">
                 <option value="1">1 - +/- with 1..9</option>
                 <option value="2">2 - +/- with 1..20</option>
@@ -190,242 +34,30 @@
                 <option value="9">9 - tough combos, X</option>
                 <option value="10">10 - 1..999, X equations</option>
             </select>
-        </div>
-        <div class="btns">
-            <button id="start-btn" class="ui-primary">Restart</button>
-        </div>
-    </div>
-
-    <div class="stats" data-game-menu data-menu-summary="Game stats">
-        <div class="stat"><span class="stat-label">Score</span><span class="stat-value" id="score">0</span></div>
-        <div class="stat"><span class="stat-label">Avg time</span><span class="stat-value"><span id="avg-time">0.00</span>s</span></div>
-        <div class="stat"><span class="stat-label">Solved</span><span class="stat-value" id="solved">0</span></div>
-    </div>
-
-    <div class="game-area">
-        <div class="content">
-            <div id="expression" class="expression" style="display:none"></div>
-            <div id="options" class="options"></div>
-        </div>
-    </div>
-
-    <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const levelSelect = document.getElementById('level-select');
-        const startBtn = document.getElementById('start-btn');
-        const expressionEl = document.getElementById('expression');
-        const optionsEl = document.getElementById('options');
-        const scoreEl = document.getElementById('score');
-        const avgTimeEl = document.getElementById('avg-time');
-        const solvedEl = document.getElementById('solved');
-
-        // Audio
-        const beep = uiAudio.beep;
-        const successSound = uiAudio.success;
-        const errorSound = uiAudio.error;
-
-        let nextQuestionTimer;
-        let score = 0;
-        let solved = 0;
-        let totalTime = 0;
-        let startTime = 0;
-        let currentAnswer = null;
-        let currentQuestion = '';
-
-        startBtn.addEventListener('click', restart);
-        levelSelect.addEventListener('change', restart);
-        restart();
-        function restart() {
-            clearTimeout(nextQuestionTimer);
-            score = 0; solved = 0; totalTime = 0;
-            updateStats();
-            nextQuestion();
-        }
-
-        function updateStats() {
-            scoreEl.textContent = String(score);
-            solvedEl.textContent = String(solved);
-            const avg = solved > 0 ? (totalTime / solved) : 0;
-            avgTimeEl.textContent = avg.toFixed(2);
-        }
-
-        function randInt(min, max) {
-            return Math.floor(Math.random() * (max - min + 1)) + min;
-        }
-        function choice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
-        function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ const t=a%b; a=b; b=t; } return a||1; }
-
-        function prettify(text){
-            return String(text).replaceAll('*','×').replaceAll('/','÷');
-        }
-
-        function getLevelConfig(level) {
-            const L = Number(level);
-            if (L === 1) return {max:9, ops:['+','-'], terms:[2,2], par:false, xChance:0};
-            if (L === 2) return {max:20, ops:['+','-'], terms:[2,3], par:false, xChance:0};
-            if (L === 3) return {max:30, ops:['+','-','*'], terms:[2,3], par:false, xChance:0};
-            if (L === 4) return {max:50, ops:['+','-','*','/'], terms:[2,3], par:false, xChance:0};
-            if (L === 5) return {max:70, ops:['+','-','*','/'], terms:[3,4], par:true, xChance:0};
-            if (L === 6) return {max:99, ops:['+','-','*','/'], terms:[3,4], par:true, xChance:0.25};
-            if (L === 7) return {max:150, ops:['+','-','*','/'], terms:[3,4], par:true, xChance:0.4};
-            if (L === 8) return {max:300, ops:['+','-','*','/'], terms:[3,4], par:true, xChance:0.6};
-            if (L === 9) return {max:600, ops:['+','-','*','/'], terms:[3,4], par:true, xChance:0.7};
-            return {max:999, ops:['+','-','*','/'], terms:[3,4], par:true, xChance:0.8};
-        }
-
-        function nextQuestion() {
-            const level = Number(levelSelect.value);
-            const cfg = getLevelConfig(level);
-
-            const makeX = Math.random() < cfg.xChance;
-            let q, answer;
-            if (makeX) {
-                ({question: q, correct: answer} = generateXEquation(cfg));
-            } else {
-                ({expression: q, value: answer} = generateExpression(cfg));
-            }
-
-            currentQuestion = q;
-            currentAnswer = answer;
-            expressionEl.style.display = '';
-            expressionEl.textContent = prettify(q);
-            buildOptions(answer, level);
-            startTime = performance.now();
-        }
-
-        function generateExpression(cfg) {
-            // Try until integer value and within safe range
-            for (let tries=0; tries<100; tries++) {
-                const termCount = randInt(cfg.terms[0], cfg.terms[1]);
-                const nums = Array.from({length: termCount}, ()=>randInt(1, cfg.max));
-                const ops = Array.from({length: termCount-1}, ()=>choice(cfg.ops));
-
-                // Fix divisions to be integer: when op is '/', set left as product
-                for (let i=0;i<ops.length;i++){
-                    if (ops[i] === '/') {
-                        const b = nums[i+1] || 1;
-                        const k = randInt(1, Math.max(2, Math.floor(cfg.max / b)));
-                        nums[i] = b * k;
-                    }
-                }
-
-                // Assemble expression string
-                let parts = [];
-                for (let i=0;i<nums.length;i++){
-                    parts.push(String(nums[i]));
-                    if (i<ops.length) parts.push(ops[i]);
-                }
-                // Optionally add parentheses around a random sub-sequence
-                if (cfg.par && parts.length >= 5 && Math.random() < 0.6) {
-                    // choose a start index at a number position (even indices)
-                    const numberPositions = [];
-                    for (let i=0;i<parts.length;i+=2){ numberPositions.push(i); }
-                    const startIdx = choice(numberPositions.slice(0, -1));
-                    const endIdx = choice(numberPositions.filter(i=>i>startIdx));
-                    parts[startIdx] = '(' + parts[startIdx];
-                    parts[endIdx] = parts[endIdx] + ')';
-                }
-                const expr = parts.join(' ');
-                try {
-                    const val = Function('return (' + expr + ')')();
-                    if (Number.isFinite(val) && Math.abs(val) <= 9999 && Number.isInteger(val)) {
-                        return {expression: expr + ' = ?', value: val};
-                    }
-                } catch(e){ /* retry */ }
-            }
-            // fallback
-            return {expression: '1 + 1 = ?', value: 2};
-        }
-
-        function generateXEquation(cfg) {
-            // Equation forms: x ± a = b, a ± x = b, x * a = b, a * x = b, x / a = b, a / x = b
-            const forms = ['x+a=b','a+x=b','x-a=b','a-x=b','x*a=b','a*x=b','x/a=b','a/x=b'];
-            for (let tries=0; tries<200; tries++){
-                const form = choice(forms);
-                const a = randInt(1, cfg.max);
-                const b = randInt(1, cfg.max);
-                let x = null, question = '';
-                switch(form){
-                    case 'x+a=b': x = b - a; question = `x + ${a} = ${b}`; break;
-                    case 'a+x=b': x = b - a; question = `${a} + x = ${b}`; break;
-                    case 'x-a=b': x = b + a; question = `x - ${a} = ${b}`; break;
-                    case 'a-x=b': x = a - b; question = `${a} - x = ${b}`; break;
-                    case 'x*a=b': if (b % a === 0){ x = Math.floor(b / a); question = `x × ${a} = ${b}`; } break;
-                    case 'a*x=b': if (b % a === 0){ x = Math.floor(b / a); question = `${a} × x = ${b}`; } break;
-                    case 'x/a=b': x = a * b; question = `x ÷ ${a} = ${b}`; break;
-                    case 'a/x=b': if (a % b === 0){ x = Math.floor(a / b); question = `${a} ÷ x = ${b}`; } break;
-                }
-                if (x !== null && Number.isInteger(x) && Math.abs(x) <= 9999) {
-                    return {question, correct: x};
-                }
-            }
-            // fallback to normal expression
-            const {expression, value} = generateExpression(cfg);
-            return {question: expression, correct: value};
-        }
-
-        function buildOptions(correct, level) {
-            optionsEl.innerHTML = '';
-            const opts = new Set();
-            opts.add(correct);
-
-            const cfg = getLevelConfig(level);
-            const variance = Math.max(3, Math.floor(cfg.max / 6));
-
-            while (opts.size < 6) {
-                let delta = randInt(-variance, variance);
-                if (delta === 0) delta = 1;
-                let candidate = correct + delta;
-                if (Math.random() < 0.2) candidate = -candidate; // sign flip sometimes
-                // small random tweaks
-                if (Math.random() < 0.2) candidate += randInt(-3,3);
-                if (!opts.has(candidate)) opts.add(candidate);
-            }
-
-            const shuffled = Array.from(opts);
-            // ensure correct is included exactly once
-            // shuffle
-            for (let i=shuffled.length-1; i>0; i--){
-                const j = Math.floor(Math.random()*(i+1));
-                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-            }
-
-            shuffled.forEach(val => {
-                const btn = document.createElement('button');
-                btn.className = 'option';
-                btn.textContent = String(val);
-                btn.addEventListener('click', () => onPick(btn, val));
-                optionsEl.appendChild(btn);
-            });
-        }
-
-        function onPick(btn, val) {
-            if (val === currentAnswer) {
-                btn.classList.remove('wrong');
-                btn.classList.add('correct');
-                successSound();
-                celebrateWin();
-                const dt = (performance.now() - startTime) / 1000;
-                solved += 1;
-                totalTime += dt;
-                score += 2;
-                updateStats();
-                // disable all buttons
-                optionsEl.querySelectorAll('.option').forEach(b => b.disabled = true);
-                // auto next after short delay
-                nextQuestionTimer = setTimeout(nextQuestion, 1200);
-            } else {
-                if (!btn.disabled) {
-                    btn.classList.add('wrong');
-                    errorSound();
-                    score -= 1;
-                    updateStats();
-                    btn.disabled = true;
-                }
-            }
-        }
-    });
-    </script>
-
+            <button type="button" id="start-btn">Restart</button>
+            <details><summary>Game stats</summary>
+                <p>Score · <strong id="score">0</strong><br>Solved · <span id="solved">0</span><br>Average time · <span id="avg-time">0.00</span>s</p>
+            </details>
+        </aside>
+        <section class="board-stage" aria-labelledby="game-title">
+            <div class="delivery-mission math-mission">
+                <strong id="expression"></strong>
+                <div><p id="instruction" role="status"></p><p id="controls-hint"></p></div>
+            </div>
+            <div id="world">
+                <canvas id="playfield" tabindex="0" aria-describedby="board-description controls-hint"></canvas>
+            </div>
+            <p class="delivery-sr" id="board-description"></p>
+            <div class="delivery-actions">
+                <div class="dpad" role="group" id="directions" aria-label="Move the robot">
+                    <button type="button" data-dir="up" aria-label="Up">↗</button>
+                    <button type="button" data-dir="left" aria-label="Left">↖</button>
+                    <button type="button" data-dir="down" aria-label="Down">↙</button>
+                    <button type="button" data-dir="right" aria-label="Right">↘</button>
+                </div>
+                <button type="button" id="interact" disabled><span id="action-label"></span> <kbd>Space</kbd></button>
+            </div>
+        </section>
+    </main>
 </body>
 </html>
