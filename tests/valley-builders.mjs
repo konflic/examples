@@ -5,6 +5,7 @@ import {orders} from '../valley/orders.js';
 
 assert.equal(new Set(jobs.map(j=>j.id)).size,16);
 for(const job of jobs){
+    assert.ok(job.width>=22 && job.height>=16);
     const s=createSite(job);
     let actions=0;
     while(!s.won && actions<250){
@@ -64,20 +65,24 @@ assert.equal(loader.amount,1);assert.equal(truck.amount,3);
 
 for(const road of [yard,jobs.find(j=>j.id==='quarry')]){
     const cells=road.stages[0].tasks[0].cells;
-    assert.ok(cells.length>=12);
+    assert.equal(cells.length,18);
     for(let i=1;i<cells.length;i++)assert.equal(Math.abs(cells[i][0]-cells[i-1][0])+Math.abs(cells[i][1]-cells[i-1][1]),1);
     // Loading an older road preserves work, cargo and the player's active machine.
-    for(let stage=0;stage<=3;stage++){
-        const old=createSite(road);delete old.layout;old.stage=stage;old.won=stage===3;
+    for(const layout of [1,2])for(let stage=0;stage<=3;stage++){
+        const old=createSite(road);old.layout=layout;old.stage=stage;old.won=stage===3;
         const v=old.vehicles[old.active];v.x=7;v.y=3;
-        for(const m of Object.values(old.vehicles))if(m!==v){m.x=6;m.y=3;}
-        old.stock.gravel=road===yard&&stage===0?2:0;
+        if(layout===1)for(const m of Object.values(old.vehicles))if(m!==v){m.x=6;m.y=3;}
+        old.stock.gravel=road===yard&&stage===0?(layout===2?11:2):0;
         if(road===yard&&stage===0){v.amount=1;v.load='gravel';}
+        const [x,y]=cells[12],k=x+','+y;
+        old.edits[k]={...tile(road,old,x,y),prop:null,pile:'soil',units:2};
         const migrated=upgradeSite(road,old);
         assert.deepEqual([v.x,v.y],[7,3]);assert.equal(migrated.stage,stage);
         for(const m of Object.values(migrated.vehicles))if(m!==v)assert.deepEqual([m.x,m.y],bays[m.id]);
-        const [x,y]=cells.at(-1),t=tile(road,migrated,x,y);
-        if(!stage&&road===yard){assert.equal(migrated.stock.gravel,11);assert.equal(v.amount,1);}
+        const t=tile(road,migrated,x,y);
+        assert.equal(migrated.stock.soil,2);
+        if(!stage&&road===yard){assert.equal(migrated.stock.gravel,17);assert.equal(v.amount,1);}
+        if(!stage&&road!==yard)assert.equal(t.prop,'boulder');
         if(stage===1)assert.equal(t.pile,'gravel');
         if(stage===2)assert.equal(t.ground,'loose-gravel');
         if(stage===3)assert.equal(t.ground,'road');

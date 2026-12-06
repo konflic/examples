@@ -12,11 +12,11 @@ const roll=cells=>work('roll',cells,'gravel','road');
 const plant=cells=>work('plant',cells,'topsoil','garden');
 const road=cells=>[stage('Haul gravel to the stakes',delivery(cells)),stage('Spread the gravel',grade(cells)),stage('Roll the surface firm',roll(cells))];
 const house=(cells,roof='roof')=>[stage('Pour the foundations',pour(cells)),stage('Raise the wall panels',install(cells,'wall')),stage('Fit the roof',install(cells,roof))];
-const job=(id,title,brief,land,stages,extra={})=>({id,title,brief,land,stages,width:16,height:12,...extra});
+const job=(id,title,brief,land,stages,extra={})=>({id,title,brief,land,stages,width:22,height:16,...extra});
 
-const drive=[...row(7,6,6),...column(12,7,2),...row(13,8,4)], banks=[[7,5],[10,5]], span=row(8,5,2);
-const driveway=job('driveway','Gravel driveway','Build a 12-section lane from the yard, around the orchard bend, to the farm gate.','orchard',road(drive),{
-    visitor:'van',route:[[6,6],...drive,[17,8]],landmark:[17,7],width:20
+const drive=[...row(7,6,6),...column(12,7,2),...row(13,8,5),...column(17,9,2),...row(18,10,3)], banks=[[7,5],[10,5]], span=row(8,5,2);
+const driveway=job('driveway','Gravel driveway','Build an 18-section lane from the yard, around the orchard, to the farm gate.','orchard',road(drive),{
+    visitor:'van',route:[[6,6],...drive,[21,10]],landmark:[21,9],width:26
 });
 const footbridge=job('footbridge','Creek footbridge','Connect the picnic meadow to the trail across Alder Creek.','creek',[
     stage('Dig a footing on each bank',dig(banks)),stage('Pour the two footings',pour(banks)),
@@ -25,7 +25,7 @@ const footbridge=job('footbridge','Creek footbridge','Connect the picnic meadow 
 
 const bed=row(8,5,2),wall=row(8,5,3),shed=[[9,5]],cut=row(8,3,2),fill=row(8,5,2);
 const drain=column(9,4,3),retaining=row(8,5,3),library=row(8,5,3);
-const quarry=row(8,5,12),boardwalk=[[8,4],[9,4],[9,5],[9,6],[10,6]];
+const quarry=row(8,5,18),boardwalk=[[8,4],[9,4],[9,5],[9,6],[10,6]];
 const terrace=[[9,3],[12,3]],plots=[[9,6],[12,6]],bays=row(9,5,3);
 const channel=column(10,3,5),squareHall=row(12,4,2),squarePath=row(8,7,4);
 export const jobs=[
@@ -57,36 +57,36 @@ export const jobs=[
     ],{visitor:'family',route:row(6,6,7)}),
     job('quarry','Quarry road','Break the boulders and use their stone to build the quarry road.','quarry',[
         stage('Break the bedrock into gravel',work('break',quarry,'gravel')),stage('Grade the crushed stone',grade(quarry)),stage('Compact the haul road',roll(quarry))
-    ],{visitor:'lorry',route:row(6,5,15),rocks:quarry,width:22,chapter:'Cross the valley'}),
+    ],{visitor:'lorry',route:[[6,5],[7,5],...quarry,[26,5]],rocks:quarry,width:28,chapter:'Cross the valley'}),
     job('farmbridge','Farm bridge','Give the loaded farm truck a crossing above the muddy ford.','creek',[
         stage('Improve the muddy ford',delivery([[8,9],[9,9]])),stage('Firm up the ford',grade([[8,9],[9,9]])),
         stage('Excavate both abutments',dig(banks)),stage('Pour the abutments',pour(banks)),
         stage('Lift the steel girders',install(span,'girder')),stage('Fit the road deck',install(span,'roaddeck')),
         stage('Finish the approaches',delivery(banks)),stage('Spread the approaches',grade(banks)),stage('Roll the approaches',roll(banks))
-    ],{visitor:'lorry',route:row(5,5,9),width:19}),
+    ],{visitor:'lorry',route:row(5,5,9),width:25}),
     job('wetland','Wetland boardwalk','Build a raised path from the bank and leave the reed beds untouched.','wetland',[
         stage('Set the timber piles',install(boardwalk,'pile')),stage('Extend the boardwalk',install(boardwalk,'deck'))
-    ],{visitor:'walker',route:[[7,4],...boardwalk,[11,6]],width:18}),
+    ],{visitor:'walker',route:[[7,4],...boardwalk,[11,6]],width:24}),
     job('terraces','Terraced houses','Share the excavated hillside between two neighboring homes.','hills',[
         stage('Cut both upper plots',dig(terrace)),stage('Carry the fill to the lower plots',delivery(plots,'soil')),
         stage('Grade the terraces',grade(plots,'soil')),...house(plots)
-    ],{high:terrace,low:plots,width:20,height:14,visitor:'family',route:row(7,7,8),chapter:'Run a larger site'}),
+    ],{high:terrace,low:plots,width:26,height:18,visitor:'family',route:row(7,7,8),chapter:'Run a larger site'}),
     job('fire','Fire station','Build the garage bays and a firm turning apron for the engine.','village',[
         stage('Prepare the bays and apron',pour(bays),delivery(row(9,7,3))),
         stage('Build the garage bays',install(bays,'bay')),stage('Lift the station roof',install(bays,'fireroof')),
         stage('Spread the apron',grade(row(9,7,3))),stage('Roll the turning apron',roll(row(9,7,3)))
-    ],{width:20,height:14,visitor:'firetruck',route:row(7,7,8)}),
+    ],{width:26,height:18,visitor:'firetruck',route:row(7,7,8)}),
     job('flood','Flood channel','Reconnect the stream beneath the service road, then open the inlet.','channel',[
         stage('Dig the new stream bed',dig(channel)),stage('Fit the road culvert',install([[10,5]],'pipe')),
         stage('Cover the pipe with gravel',delivery([[10,5]])),stage('Grade the crossing',grade([[10,5]])),
         stage('Roll the crossing',roll([[10,5]])),stage('Break through the inlet bank',work('open',[[10,2]],'water'))
-    ],{width:20,height:14,watercourse:[[10,1],[10,2],...channel,[10,8]],visitor:'water',route:column(10,1,8)}),
+    ],{width:26,height:18,watercourse:[[10,1],[10,2],...channel,[10,8]],visitor:'water',route:column(10,1,8)}),
     job('square','Village square','Build the town hall, pave the square, and choose two flower beds.','village',[
         stage('Prepare the hall and the plaza',pour(squareHall),delivery(squarePath)),
         stage('Raise the hall and spread the path',install(squareHall,'glasswall'),grade(squarePath)),
         stage('Fit the roof and roll the plaza',install(squareHall,'hallroof'),roll(squarePath)),
         stage('Plant two beds of your choice',{...plant([[8,5],[10,5],[12,8],[14,7]]),count:2})
-    ],{width:24,height:16,visitor:'family',route:row(6,7,9),soilStock:2})
+    ],{width:30,height:20,visitor:'family',route:row(6,7,9),soilStock:2})
 ];
 
 export const openingDays={

@@ -19,9 +19,15 @@
         <aside data-game-menu="all" id="campaign-panel">
             <button type="button" id="atlas-open">Valley map</button>
             <small id="campaign-progress"></small>
-            <label class="level-picker">Camera <select id="camera"><option value="close">Follow vehicle</option><option value="overview">Whole site</option></select></label>
+            <label class="level-picker">Camera <select id="camera"><option value="overview">Site overview</option><option value="close">Follow vehicle</option></select></label>
+            <div class="site-zoom" role="group" aria-label="Site zoom">
+                <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out (−)">−</button>
+                <button id="zoom-fit" type="button" title="Fit whole site (0)" aria-label="Fit whole site, current zoom 100%">100%</button>
+                <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            </div>
             <details class="game-rules"><summary>How to play</summary>
                 <p>Choose a vehicle. Click a marked site, pile, or truck to drive into position and use the tool. Click open land to drive there. The yellow corners show the suggested action.</p>
+                <p>Scroll over the site or press + and − to zoom. Press 0 to see the whole site. Choose Follow vehicle to keep your machine in view while driving.</p>
                 <p>Arrow keys or WASD drive. Q and E turn in place. Space uses the tool. Press P to drive back to your striped parking bay. Once parked, use Tab or Shift+Tab to cycle through the fleet, or click a vehicle. Escape moves keyboard focus from the board to the fleet controls.</p>
                 <p>The tipper unloads behind its cab. A crane can lift up to three squares straight ahead. Press F to rotate a suspended beam, deck, or pipe.</p>
                 <p>Each scoop moves one unit. A tipper holds three. After one delivery, Repeat haul sends the crew on another trip. Undo reverses your last command.</p>

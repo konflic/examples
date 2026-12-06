@@ -11,6 +11,9 @@ export function createThreeBoard(canvas) {
     renderer.setClearColor(0, 0);
     const scene = new Scene();
     const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 80);
+    const isoDirection = new Vector3(5.8, 8.6, 10);
+    const defaultDistance = isoDirection.length();
+    isoDirection.normalize();
     const sun = new DirectionalLight(0xfff0d7, 1.8);
     sun.position.set(-4, 9, 5);
     scene.add(sun, new HemisphereLight(0xffffff, 0xb1bdce, 1.9));
@@ -19,7 +22,7 @@ export function createThreeBoard(canvas) {
     const floor = new Plane(new Vector3(0, 1, 0), 0);
     const pointer = new Vector2(), point = new Vector3();
     let width, height, ratio, pixelsPerUnit;
-    function frame(columns, rows, centerX, centerZ, fit = .94, topView = false) {
+    function frame(columns, rows, centerX, centerZ, fit = .94, topView = false, zoom = 1) {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         if (!w || !h) return false;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -28,8 +31,8 @@ export function createThreeBoard(canvas) {
             renderer.setDrawingBufferSize(w, h, dpr);
         }
         // Match the fixed viewing angle and margins of the hub's isometric boards.
-        const scale = topView ? fit * Math.min(w / columns, h / rows) :
-            Math.min(w * fit / (columns + rows * .58), h * .82 / (columns * .34 + rows * .59 + 1.2)) / .865;
+        const scale = zoom * (topView ? fit * Math.min(w / columns, h / rows) :
+            Math.min(w * fit / (columns + rows * .58), h * .82 / (columns * .34 + rows * .59 + 1.2)) / .865);
         pixelsPerUnit = scale;
         camera.left = -w / (2 * scale);
         camera.right = -camera.left;
@@ -40,7 +43,10 @@ export function createThreeBoard(canvas) {
             camera.position.set(centerX, 15, centerZ);
         } else {
             camera.up.set(0, 1, 0);
-            camera.position.set(centerX + 5.8, 8.6, centerZ + 10);
+            // Panning across a large board must keep the near edge in front of the camera.
+            const span = Math.hypot(columns, rows), distance = Math.max(defaultDistance, span + 2);
+            camera.position.set(centerX, 0, centerZ).addScaledVector(isoDirection, distance);
+            camera.far = Math.max(80, distance + span + 2);
         }
         camera.lookAt(centerX, 0, centerZ);
         camera.updateProjectionMatrix();

@@ -4,6 +4,10 @@ import {describeVehicle,orders} from './orders.js';
 import {machineIcon,paintSite,pickSite,projectIcon,paintMap} from './art.js';
 
 const $=id=>document.getElementById(id);
+function columnName(x){
+    const prefix=Math.floor(x/26);
+    return (prefix?columnName(prefix-1):'')+String.fromCharCode(65+x%26);
+}
 if(matchMedia('(any-pointer: fine)').matches) startBuilder();
 else {
     $('campaign-panel').remove();$('builder').hidden=true;$('desktop-note').hidden=false;
@@ -12,6 +16,7 @@ else {
 function startBuilder(){
     const canvas=$('construction-field'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let job,s,plan,view,campaign,history=[],trip,motion,effect,frame=0,visitor,finishTime,exits={},notice='';
+    const zoomStops=[.75,1,1.25,1.5,2,2.5,3,4],camera={zoom:1,follow:false,x:0,y:0};
     const storage=id=>'valley-site-v1-'+id;
     const active=()=>s.vehicles[s.active];
     function save(){
@@ -36,6 +41,29 @@ function startBuilder(){
     function focusBoard(){
         const menu=$('game-menu');if(menu?.matches(':popover-open'))menu.hidePopover();
         canvas.focus({preventScroll:true});
+    }
+    function setZoom(zoom,point){
+        if(point && view && !camera.follow){
+            const [x,y]=view.ground(...point);
+            const last=view.siteCamera,ratio=last.zoom/zoom;
+            camera.x=x+(last.x-x)*ratio;
+            camera.y=y+(last.y-y)*ratio;
+        }
+        if(zoom<=1){camera.x=job.width/2;camera.y=job.height/2;}
+        camera.zoom=zoom;
+        $('zoom-out').disabled=zoom===zoomStops[0];
+        $('zoom-in').disabled=zoom===zoomStops.at(-1);
+        const label=Math.round(zoom*100)+'%';
+        $('zoom-fit').textContent=label;
+        $('zoom-fit').setAttribute('aria-label','Fit whole site, current zoom '+label);
+        redraw();
+    }
+    function stepZoom(step,point){
+        const next=zoomStops[zoomStops.indexOf(camera.zoom)+step];
+        if(next!==undefined)setZoom(next,point);
+    }
+    function fitSite(){
+        camera.follow=false;$('camera').value='overview';setZoom(1);
     }
     function stop(){trip=null;motion=null;effect=null;}
     function remember(){history.push(structuredClone(s));if(history.length>80)history.shift();}
@@ -67,14 +95,14 @@ function startBuilder(){
         entries.sort((a,b)=>(a.path?.steps.length??Infinity)-(b.path?.steps.length??Infinity));
         for(const {a,path} of entries){
             const b=document.createElement('button');b.type='button';b.disabled=!path;
-            b.textContent=a.label+' · '+String.fromCharCode(65+a.x)+(a.y+1);b.onclick=()=>issue(a);
+            b.textContent=a.label+' · '+columnName(a.x)+(a.y+1);b.onclick=()=>issue(a);
             list.append(b);
         }
     }
     function sync(){
         plan=orders(job,s);
         const v=active(),task=reachableTool(job,s,v,$('earthworks').checked);
-        $('job-stage').textContent='Job '+(jobs.indexOf(job)+1)+' / '+jobs.length+' · '+(s.won?'Complete':'Stage '+(s.stage+1)+' / '+job.stages.length);
+        $('job-stage').textContent='Job '+(jobs.indexOf(job)+1)+' / '+jobs.length+' · '+(s.won?'Complete':'Stage '+(s.stage+1)+' / '+job.stages.length)+' · '+job.width+' × '+job.height+' tiles';
         $('job-name').textContent=job.title;$('job-brief').textContent=job.brief;
         $('stage-title').textContent=s.won?'Open for use':job.stages[s.stage].title;
         const hint=plan?(plan.vehicle===s.active?'':'Use Tab or select the '+fleet[plan.vehicle].toLowerCase()+' in the yard. ')+plan.hint:openingDays[job.id];
@@ -197,7 +225,7 @@ function startBuilder(){
             visitor=elapsed<clearTime?null:visitorAt(p);
             if(p>=1)report();
         }
-        view=paintSite(canvas,job,s,$('camera').value,motion,effect,visitor,plan,departing);
+        view=paintSite(canvas,job,s,camera,motion,effect,visitor,plan,departing);
         if(motion||effect||finishTime!==null)redraw();
     }
     function visitorAt(p){
@@ -207,7 +235,7 @@ function startBuilder(){
     function redraw(){if(!frame)frame=requestAnimationFrame(draw);}
     function load(j){
         stop();job=j;s=read(j);history=[];notice='';visitor=s.won?visitorAt(1):null;finishTime=null;
-        fleetButtons();sync();
+        view=null;fitSite();fleetButtons();sync();
     }
     function undo(){
         if(!history.length)return;
@@ -220,7 +248,26 @@ function startBuilder(){
     $('park').onclick=()=>issue(parkingSpot(job,s,active()));
     $('rotate').onclick=()=>issue({kind:'rotate',x:active().x,y:active().y,label:'Rotate load'});
     $('recover').onclick=()=>{const spot=parkingSpot(job,s,active());if(spot)issue({...spot,kind:'recover',label:'Tow to yard'});};
-    $('earthworks').onchange=sync;$('camera').onchange=()=>{focusBoard();redraw();};
+    $('earthworks').onchange=sync;
+    $('camera').onchange=()=>{
+        if($('camera').value==='close'){camera.follow=true;setZoom(Math.max(2,camera.zoom));}
+        else fitSite();
+        focusBoard();
+    };
+    $('zoom-out').onclick=()=>stepZoom(-1);
+    $('zoom-in').onclick=()=>stepZoom(1);
+    $('zoom-fit').onclick=fitSite;
+    let wheelDelta=0,lastWheel=0;
+    canvas.addEventListener('wheel',e=>{
+        if(e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+        e.preventDefault();
+        const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+        if(e.timeStamp-lastWheel>200||delta*wheelDelta<0)wheelDelta=0;
+        wheelDelta+=delta;lastWheel=e.timeStamp;
+        if(Math.abs(wheelDelta)<40)return;
+        const r=canvas.getBoundingClientRect();
+        stepZoom(-Math.sign(wheelDelta),[e.clientX-r.left,e.clientY-r.top]);wheelDelta=0;
+    },{passive:false});
     canvas.addEventListener('click',e=>{
         if(!view||s.won)return;
         const r=canvas.getBoundingClientRect(),p=pickSite(view,job,s,e.clientX-r.left,e.clientY-r.top);
@@ -237,8 +284,14 @@ function startBuilder(){
     });
     const keys={ArrowUp:3,KeyW:3,ArrowDown:1,KeyS:1,ArrowLeft:2,KeyA:2,ArrowRight:0,KeyD:0};
     document.addEventListener('keydown',e=>{
-        if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.target.closest('button,input,select,summary,dialog,.collection-bar'))return;
-        if(s.won)return;
+        if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey)return;
+        const control=e.target.closest('button,input,select,summary,dialog,.collection-bar');
+        if((!control||control.closest('.site-zoom')) && ['+','=','-','0'].includes(e.key)){
+            e.preventDefault();
+            if(e.key==='0')fitSite();else stepZoom(e.key==='-'?-1:1);
+            return;
+        }
+        if(control||s.won)return;
         if(e.code==='Tab' && (e.target===canvas||e.target===document.body)){
             e.preventDefault();
             const ids=Object.keys(s.vehicles),step=e.shiftKey?-1:1;

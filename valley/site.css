@@ -11,6 +11,8 @@ html[data-game-sidebar] .board-puzzle .site-heading h1, .site-heading h1 { displ
 #fleet button { display: inline-flex; gap: 5px; align-items: center; padding: 2px 7px; color: var(--text); font-size: .83rem; }
 #fleet button[aria-pressed=true] { border-color: var(--accent); background: var(--primary-bg); color: var(--primary-ink); }
 #fleet canvas { width: 36px; height: 32px; }
+.site-zoom { display: grid; grid-template-columns: 1fr 1.65fr 1fr; gap: 4px; }
+.site-zoom button { width: 100%; font-variant-numeric: tabular-nums; }
 #tool:disabled { opacity: .7; }
 #world { position: relative; overflow: hidden; background: radial-gradient(ellipse at 38% 36%,#fff0ce,#dbe4c6 58%,#aac9b5); }
 #construction-field { width: 100%; height: clamp(320px,64vh,750px); display: block; cursor: pointer; }

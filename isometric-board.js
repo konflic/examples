@@ -42,13 +42,13 @@ function enableThreeGrid(canvas, redraw) {
 }
 
 // One orthographic camera for the grid puzzle games. World Z is height.
-function isometricBoard(canvas, columns, rows, centerX = (columns + 1) / 2, centerY = (rows + 1) / 2, fit = .86) {
+function isometricBoard(canvas, columns, rows, centerX = (columns + 1) / 2, centerY = (rows + 1) / 2, fit = .86, zoom = 1) {
     const three = threeGridViews.get(canvas);
-    if (three) return three.begin(columns, rows, centerX, centerY, fit);
-    return canvasBoardView(canvas, columns, rows, centerX, centerY, fit);
+    if (three) return three.begin(columns, rows, centerX, centerY, fit, zoom);
+    return canvasBoardView(canvas, columns, rows, centerX, centerY, fit, false, zoom);
 }
 
-function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView = false) {
+function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView = false, zoom = 1) {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return null;
     const ctx = canvas.getContext('2d');
@@ -60,8 +60,8 @@ function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView =
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const skew = .58, slopeX = .34, slopeY = .59, vertical = .92;
-    const scale = topView ? fit * Math.min(width / columns, height / rows) :
-        Math.min(width * fit / (columns + rows * skew), height * .82 / (columns * slopeX + rows * slopeY + 1.2));
+    const scale = zoom * (topView ? fit * Math.min(width / columns, height / rows) :
+        Math.min(width * fit / (columns + rows * skew), height * .82 / (columns * slopeX + rows * slopeY + 1.2)));
 
     function project(x, y, z = 0) {
         if (topView) return [width / 2 + scale * (x - centerX), height / 2 + scale * (y - centerY)];

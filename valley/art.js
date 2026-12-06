@@ -124,12 +124,13 @@ function roadTracks(v,x,y,z,route){
     }
 }
 
-export function paintSite(canvas,job,s,viewMode,motion,effect,visitor,guide,departing={}){
-    const selected=s.vehicles[s.active], follow=viewMode==='close',cols=follow?8:job.width,rows=follow?6.5:job.height;
+export function paintSite(canvas,job,s,camera,motion,effect,visitor,guide,departing={}){
+    const selected=s.vehicles[s.active],span=Math.min(1,1/camera.zoom);
     const px=motion?.id===s.active?motion.x:selected.x,py=motion?.id===s.active?motion.y:selected.y;
-    const cx=follow?Math.max(cols/2,Math.min(job.width-cols/2,px+.5)):cols/2;
-    const cy=follow?Math.max(rows/2,Math.min(job.height-rows/2,py+.5)):rows/2;
-    const v=isometricBoard(canvas,cols,rows,cx,cy,.93);if(!v)return null;
+    const center=(target,size)=>Math.max(size*span/2,Math.min(size-size*span/2,target));
+    const cx=center(camera.follow?px+.5:camera.x,job.width),cy=center(camera.follow?py+.5:camera.y,job.height);
+    const v=isometricBoard(canvas,job.width,job.height,cx,cy,.93,camera.zoom);if(!v)return null;
+    v.siteCamera={x:cx,y:cy,zoom:camera.zoom};
     const things=[],pending=taskList(job,s),targets=new Set(pending.map(t=>t.x+','+t.y));
     const advised=new Set(guide?.vehicle===s.active?guide.choices.map(t=>t.x+','+t.y):[]);
     function shadow(x,y,z,width,depth,ground){

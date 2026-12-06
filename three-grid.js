@@ -170,10 +170,10 @@ export function createThreeGrid(canvas, onLoss) {
         box, prism, face, ring, shadow, badge, surfaceImage, saveTerrain, beginActors:()=>reset(true), finish,
         get scale() { return board.pixelsPerUnit*.865; }
     };
-    function begin(cols, rows, cx, cy, fit) {
+    function begin(cols, rows, cx, cy, fit, zoom = 1) {
         surface.style.left = canvas.offsetLeft+'px'; surface.style.top = canvas.offsetTop+'px';
         surface.style.width = canvas.clientWidth+'px'; surface.style.height = canvas.clientHeight+'px';
-        if (!board.frame(cols,rows,cx,cy,fit)) return null;
+        if (!board.frame(cols,rows,cx,cy,fit,false,zoom)) return null;
         reset(false);
         return view;
     }

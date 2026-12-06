@@ -94,27 +94,35 @@ export function createSite(job,builtSites=[]) {
     if(job.id==='farmbridge' && builtSites.includes('footbridge')){
         for(const x of [8,9])edits[key(x,2)]={...terrain(job)[2*job.width+x],height:0,prop:null,build:['beam','deck'],footpath:true};
     }
-    return {layout:2,stage:0,done:{},edits,vehicles,active:ops.has('tip')&&job.stages[0].tasks[0].op==='tip'?'loader':operators[job.stages[0].tasks[0].op],
+    return {layout:3,stage:0,done:{},edits,vehicles,active:ops.has('tip')&&job.stages[0].tasks[0].op==='tip'?'loader':operators[job.stages[0].tasks[0].op],
         stock:{gravel,soil:0,topsoil:job.soilStock||0},haul:null,won:false};
 }
 export function upgradeSite(job,s){
-    if(s.layout===2)return s;
-    const active=s.vehicles[s.active];
-    for(const v of Object.values(s.vehicles)){
-        if(v!==active)[v.x,v.y]=bays[v.id];
+    if(s.layout===3)return s;
+    if(s.layout!==2){
+        const active=s.vehicles[s.active];
+        for(const v of Object.values(s.vehicles)){
+            if(v!==active)[v.x,v.y]=bays[v.id];
+        }
+        if(Object.values(s.vehicles).some(v=>v!==active && v.x===active.x && v.y===active.y))[active.x,active.y]=bays[active.id];
+        if(siteDepots(job).some(p=>p.x===active.x && p.y===active.y))[active.x,active.y]=bays[active.id];
     }
-    if(Object.values(s.vehicles).some(v=>v!==active && v.x===active.x && v.y===active.y))[active.x,active.y]=bays[active.id];
-    if(siteDepots(job).some(p=>p.x===active.x && p.y===active.y))[active.x,active.y]=bays[active.id];
     if(job.id==='driveway'||job.id==='quarry'){
         const driveway=job.id==='driveway',oldEnd=driveway?10:11;
-        const added=job.stages[0].tasks[0].cells.filter(([x,y])=>x<8 || x>oldEnd || y!==(driveway?6:5));
+        const cells=job.stages[0].tasks[0].cells;
+        const added=s.layout===2?cells.slice(12):cells.filter(([x,y])=>x<8 || x>oldEnd || y!==(driveway?6:5));
         if(driveway && !s.stage)s.stock.gravel+=added.length;
-        if(s.stage>0)for(const [x,y] of added){
-            const ground=s.stage===1?(driveway?'grass':'bedrock'):s.stage===2?'loose-gravel':'road';
-            patch(job,s,x,y,{prop:null,height:0,ground,units:s.stage===1?1:0,pile:s.stage===1?'gravel':null,reserved:driveway&&s.stage===1});
+        for(const [x,y] of added){
+            const k=key(x,y),edit=s.edits[k];
+            if(edit?.units && Object.hasOwn(s.stock,edit.pile))s.stock[edit.pile]+=edit.units;
+            delete s.edits[k];
+            if(s.stage>0){
+                const ground=s.stage===1?(driveway?'grass':'bedrock'):s.stage===2?'loose-gravel':'road';
+                patch(job,s,x,y,{prop:null,height:0,ground,units:s.stage===1?1:0,pile:s.stage===1?'gravel':null,reserved:driveway&&s.stage===1});
+            }
         }
     }
-    s.layout=2;return s;
+    s.layout=3;return s;
 }
 const depotCache=new WeakMap();
 export function siteDepots(job){
