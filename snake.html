@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Snake</title>
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="board-puzzle.css">
+    <script src="ui.js"></script>
+    <script defer src="isometric-board.js"></script>
+    <script defer src="snake.js"></script>
+    <style>
+        #world { position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 42%,#e0eac9,#9db9a6); }
+        #field { display: block; width: 100%; height: clamp(270px,60vw,65vh); touch-action: none; }
+        .snake-status, .snake-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--panel); }
+        .snake-status { border-bottom: 1px solid var(--border); }
+        .snake-actions { justify-content: center; border-top: 1px solid var(--border); }
+        .snake-actions .dpad { margin: 0 auto 0 0; }
+        .snake-actions button { min-height: 44px; margin: 0; }
+    </style>
+</head>
+<body class="game-page">
+    <details class="game-rules" data-game-menu="all"><summary>How to play</summary>
+        <p>Steer with the arrow keys, WASD, swipes or the arrow pad. Steer onto the loose striped section on the pale square. It joins your tail and keeps its stripe color. Hitting a wall or your own body ends the run. The snake can turn left or right at each square. Fill the field to win.</p>
+        <p>Press Space or Pause to take a break.</p>
+    </details>
+    <main class="board-puzzle compact-board">
+        <header class="board-heading"><h1 id="game-title">Snake</h1></header>
+        <aside data-game-menu="all"><button id="restart" type="button">Restart</button></aside>
+        <section class="board-stage" aria-labelledby="game-title">
+            <div class="snake-status"><strong id="message" role="status">Ready to play?</strong><span>Sections collected · <strong id="score">0</strong></span></div>
+            <div id="world"><canvas id="field" tabindex="0" aria-label="Snake field. Use arrows or WASD to steer. Space pauses or resumes."></canvas></div>
+            <div class="snake-actions">
+                <div class="dpad" role="group" aria-label="Steer the snake">
+                    <button data-dir="up" aria-label="Up">↗</button><button data-dir="left" aria-label="Left">↖</button>
+                    <button data-dir="down" aria-label="Down">↙</button><button data-dir="right" aria-label="Right">↘</button>
+                </div>
+                <button id="play" type="button" class="ui-primary">Start</button>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

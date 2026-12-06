@@ -1,9 +1,10 @@
 .delivery-options, .delivery-options label { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
 .delivery-options select { min-width: 0; width: 100%; }
+.delivery-options input { width: 100%; min-height: 44px; padding: 6px 10px; font: inherit; color: var(--text); background: var(--btn-bg-alt); border: 1px solid var(--border); border-radius: 8px; }
 .delivery-mission, .delivery-actions { display: flex; align-items: center; gap: 14px; padding: 12px clamp(12px, 2vw, 26px); background: var(--panel); }
 .delivery-mission { border-bottom: 1px solid var(--border); }
 .math-mission { justify-content: space-between; flex-wrap: wrap; }
-.math-mission #expression { font-size: clamp(1.35rem, 3vw, 2.45rem); line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--text); }
+.math-mission > strong { font-size: clamp(1.35rem, 3vw, 2.45rem); line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--text); }
 #picture-clue { flex: none; width: clamp(68px, 10vh, 105px); height: auto; aspect-ratio: 1; object-fit: contain; padding: 6px; background: #f7edd4; border-radius: 14px; }
 .delivery-mission #instruction { margin: 0; color: var(--text); font-weight: 700; font-size: clamp(1rem, 2vw, 1.4rem); }
 .delivery-mission #controls-hint { margin: 4px 0 0; font-size: .88rem; }

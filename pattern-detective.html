@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pattern Detective</title>
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="board-puzzle.css">
+    <link rel="stylesheet" href="delivery-board.css">
+    <script src="ui.js?v=robot-bips"></script>
+    <script defer src="isometric-board.js"></script>
+    <script defer src="delivery-board.js"></script>
+    <script defer src="pattern-detective.js"></script>
+</head>
+<body class="game-page delivery-page">
+    <details class="game-rules" data-game-menu="all">
+        <summary>How to play</summary>
+        <p>Read the repeating emoji cards. In Easy, find the next card. In Challenge, fill the gap inside the pattern. Carry a card to the gap with Space or the action button, then step on ✓ to check.</p>
+        <p>Finish six patterns. A correct answer on your first try earns one point.</p>
+    </details>
+    <main class="board-puzzle compact-board">
+        <header class="board-heading"><h1 id="game-title">Pattern Detective</h1></header>
+        <aside class="delivery-options" data-game-menu="all">
+            <label>Difficulty <select id="difficulty"><option>Easy</option><option>Challenge</option></select></label>
+            <button type="button" id="restart">Restart</button>
+            <span id="score"></span>
+            <details><summary>Picture credits</summary><a href="licenses/noto-emoji.txt">Google Noto Emoji · Apache 2.0</a></details>
+        </aside>
+        <section class="board-stage" aria-labelledby="game-title">
+            <div class="delivery-mission math-mission">
+                <strong id="round"></strong>
+                <div><p id="instruction" role="status"></p><p id="controls-hint"></p></div>
+            </div>
+            <div id="world">
+                <canvas id="playfield" tabindex="0" aria-describedby="board-description controls-hint"></canvas>
+            </div>
+            <p class="delivery-sr" id="board-description"></p>
+            <div class="delivery-actions">
+                <div class="dpad" role="group" id="directions" aria-label="Move the robot">
+                    <button type="button" data-dir="up" aria-label="Up">↗</button>
+                    <button type="button" data-dir="left" aria-label="Left">↖</button>
+                    <button type="button" data-dir="down" aria-label="Down">↙</button>
+                    <button type="button" data-dir="right" aria-label="Right">↘</button>
+                </div>
+                <button type="button" id="interact" disabled><span id="action-label"></span> <kbd>Space</kbd></button>
+                <button type="button" id="next" class="ui-primary" hidden>Next pattern</button>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

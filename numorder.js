@@ -1,0 +1,90 @@
+'use strict';
+
+function makeNumberOrderBoard(count) {
+    const lineWidth = Math.min(count,10), lines = Math.ceil(count/10);
+    const cols = Math.max(5,lineWidth+1,Math.ceil(Math.sqrt(count*3)));
+    const tiles = Array.from({length:count},(_,i)=>({
+        x:i%10, y:Math.floor(i/10)*2, text:String(i+1), block:null, mark:null, hidden:i>=10
+    }));
+    // Leave the last column and every odd row open, giving each tile an approach square.
+    const sites = [];
+    let rows = 0;
+    while (sites.length<Math.ceil(count*1.35)) {
+        const first = rows<lines*2 ? lineWidth : 0;
+        for (let x=first;x<cols-1;x++) sites.push({x,y:rows});
+        rows += 2;
+    }
+    const positions = shuffle(sites).slice(0,count);
+    if (count>1 && positions.every((p,i)=>!i || p.y*cols+p.x>positions[i-1].y*cols+positions[i-1].x)) {
+        [positions[0],positions[1]] = [positions[1],positions[0]];
+    }
+    const blocks = positions.map((p,i)=>({...p,text:String(i+1)}));
+    return {cols, rows, tiles, blocks, slot:tiles[0], switchTile:{x:cols-1,y:rows-1},
+        player:{x:Math.min(cols-1,lineWidth),y:1,dx:0,dy:1}, held:null, placed:null,
+        rowStart:0, sorting:true, canConfirm:false, solved:false, camera:'overview'};
+}
+
+(() => {
+    const byId = id=>document.getElementById(id);
+    const last = byId('last-number'), camera = byId('camera'), again = byId('again');
+    const game = createDeliveryGame(checkRow,placeNumber);
+    let board;
+    const labels = {...deliveryEnglish,
+        blocks:'Loose numbers', blank:'empty space', check:'Check row',
+        hint:'Tap a tile to walk to it, or use arrows / WASD and Space.',
+        touchHint:'Tap a number, then a space. Tap ✓ to send the robot to check.',
+        carrying:n=>'Carrying '+n+'. Choose a space in this row.'
+    };
+    function activeRow() { return board.tiles.slice(board.rowStart,board.rowStart+10); }
+    function rowPrompt() {
+        const row = activeRow();
+        byId('row-range').textContent = 'Row '+row[0].text+'–'+row[row.length-1].text;
+        board.slot = row.find(t=>t.mark==='wrong') || row.find(t=>!t.block);
+        board.canConfirm = row.some(t=>t.block && t.mark!=='correct');
+        labels.prompt = board.slot ? 'Find '+board.slot.text+' for the highlighted space.' :
+            'Walk onto the ✓ button in the bottom corner to check.';
+    }
+    function start() {
+        board = makeNumberOrderBoard(Number(last.value));
+        board.camera = camera.value;
+        again.hidden = true;
+        rowPrompt();
+        game.start(board,labels);
+    }
+    function placeNumber(tile) {
+        const previous = tile.block;
+        tile.block = board.held;
+        if (tile.block) tile.block.onTile = true;
+        if (previous) previous.onTile = false;
+        board.held = previous;
+        tile.mark = null;
+        board.wrong = false;
+        rowPrompt();
+    }
+    function checkRow() {
+        const row = activeRow();
+        for (const tile of row) {
+            if (tile.block) tile.mark = tile.block.text===tile.text ? 'correct' : 'wrong';
+        }
+        board.wrong = row.some(t=>t.mark==='wrong');
+        board.checkedAt = board.wrong ? performance.now() : undefined;
+        rowPrompt();
+        if (board.wrong) return 'Move or swap the red tiles, then check again.';
+        if (row.some(t=>!t.block)) return 'The green tiles are correct. '+labels.prompt;
+        board.rowStart += row.length;
+        if (board.rowStart===board.tiles.length) {
+            board.solved = true;
+            again.hidden = false;
+            again.focus({preventScroll:true});
+            celebrateWin();
+            return 'Every number is in order!';
+        }
+        activeRow().forEach(t=>{ t.hidden=false; });
+        rowPrompt();
+        return labels.prompt;
+    }
+    byId('setup').onsubmit = event=>{ event.preventDefault(); start(); game.focusBoard(); };
+    again.onclick = ()=>{ last.value=board.tiles.length; start(); game.focusBoard(); };
+    camera.onchange = ()=>{ board.camera=camera.value; game.redraw(); game.focusBoard(); };
+    start();
+})();

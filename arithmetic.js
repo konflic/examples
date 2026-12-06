@@ -43,7 +43,10 @@
             choices.add(candidate);
         }
         tokens[gap] = number(answer);
-        game.start(makeDeliveryBoard(tokens,gap,shuffle([...choices].map(number))),labels);
+        const board = makeDeliveryBoard(tokens,gap,shuffle([...choices].map(number)));
+        const middle = board.tiles[Math.floor(board.tiles.length/2)].x;
+        board.switchTile = {x:middle===board.slot.x ? middle+1 : middle, y:1};
+        game.start(board,labels);
         started = performance.now();
     }
     function check(board) {

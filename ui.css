@@ -596,12 +596,9 @@ html[data-game-sidebar] .puzzle-page .guess-slots .slot { width: var(--slot); he
 html[data-game-sidebar] .learning-page main { width: min(96%, 1060px); }
 html[data-game-sidebar] .learning-page #clue { min-height: clamp(190px, 35vh, 390px); }
 html[data-game-sidebar] .learning-page .illustration { font-size: clamp(96px, 15vh, 170px); }
-html[data-game-sidebar] .learning-page .frame { width: min(86%, 48vh, 530px); }
-html[data-game-sidebar] .learning-page .symbol { font-size: clamp(42px, 8vh, 86px); }
 html[data-game-sidebar] .counting-page #game { width: 100%; max-width: none; }
 html[data-game-sidebar] .counting-page #emoji-area { min-height: calc(100dvh - 100px); }
 html[data-game-sidebar] .counting-page .emoji { font-size: min(7rem, calc(60vw / var(--columns))); }
-html[data-game-sidebar] .numorder-page #game-container { height: calc(100dvh - 90px); margin: 0 auto 8px; }
 html[data-game-sidebar] .findletter-page #gameContainer { min-height: calc(100dvh - 16px); }
 html[data-game-sidebar] .flyletters-page > .controls { flex-direction: row; margin: 0 auto 6px; padding: 3px; }
 html[data-game-sidebar] .flyletters-page .game-container { height: calc(100dvh - 78px); }
@@ -619,7 +616,7 @@ html[data-game-sidebar] .water-page #canvas { width: 100%; height: 100%; }
 html[data-game-sidebar] .water-page #toolbox { position: static; flex-flow: row wrap; gap: 5px; padding: 0; border: 0; }
 .water-page:has(#welcome-screen:not([hidden])) .game-menu-settings > :not(:has(> .game-rules)) { display: none; }
 html[data-game-sidebar] .life-page { height: 100dvh; }
-html[data-game-sidebar] .numorder-page #overlay, html[data-game-sidebar] .life-page :is(#setup,#settings-overlay) { left: var(--dock-width); width: auto; }
+html[data-game-sidebar] .life-page :is(#setup,#settings-overlay) { left: var(--dock-width); width: auto; }
 html[data-game-sidebar] .avoid-collision-page #gameContainer { width: 100%; height: calc(100dvh - 16px); max-height: none; }
 html[data-game-sidebar] body.bricks-page { padding: 0; }
 html[data-game-sidebar] .bricks-page #canvas { display: block; width: 100%; height: 100dvh; }
