@@ -1,7 +1,7 @@
 import {
     BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color,
     CylinderGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-    MeshStandardMaterial, RingGeometry, Sprite, SpriteMaterial, SRGBColorSpace
+    MeshStandardMaterial, PlaneGeometry, RingGeometry, Sprite, SpriteMaterial, SRGBColorSpace
 } from './vendor/three-0.187.0/three.module.js';
 import {createThreeBoard} from './three-board.js';
 
@@ -50,6 +50,17 @@ export function createThreeGrid(canvas, onLoss) {
     const cubes = batch('box', () => new BoxGeometry(1,1,1));
     function box(x,y,z,w,l,h,colors) {
         place(cubes, x,y,z+h/2, w,l,h, colors[0]);
+    }
+    function surfaceImage(image,x,y,z,size) {
+        let group = batches.get(image);
+        if (!group) {
+            const texture = new CanvasTexture(image);
+            texture.colorSpace = SRGBColorSpace;
+            const ink = new MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,
+                polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+            group = batch(image,() => new PlaneGeometry(1,1).rotateX(-Math.PI/2),ink);
+        }
+        place(group,x,y,z,size,size,1,'#ffffff');
     }
     function prism(x,y,z,base,top,h,colors,sides=8) {
         const widest = Math.max(base, top), a = base/widest, b = top/widest;
@@ -154,7 +165,7 @@ export function createThreeGrid(canvas, onLoss) {
     }
     const view = {
         ground:board.ground, project:(x,y,z=0)=>board.project(x,z,y), depth:(x,y)=>x*.58+y,
-        box, prism, face, ring, shadow, badge, saveTerrain, beginActors:()=>reset(true), finish,
+        box, prism, face, ring, shadow, badge, surfaceImage, saveTerrain, beginActors:()=>reset(true), finish,
         get scale() { return board.pixelsPerUnit*.865; }
     };
     function begin(cols, rows, cx, cy, fit) {

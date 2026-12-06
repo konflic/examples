@@ -92,19 +92,67 @@ function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView =
         face(colors[2], [[r,front,z],[r,back,z],[r,back,top],[r,front,top]]);
         face(colors[0], [[l,back,top],[r,back,top],[r,front,top],[l,front,top]]);
     }
-    return {ctx, scale, project, ground, face, box, topView, depth: (x, y) => x * skew + y};
+    function surfaceImage(image, x, y, z, size) {
+        const [u,v] = project(x-size/2,y-size/2,z);
+        const [rightX,rightY] = project(x+size/2,y-size/2,z);
+        const [frontX,frontY] = project(x-size/2,y+size/2,z);
+        ctx.save();
+        ctx.transform(rightX-u,rightY-v,frontX-u,frontY-v,u,v);
+        ctx.drawImage(image,0,0,1,1);
+        ctx.restore();
+    }
+    return {ctx, scale, project, ground, face, box, surfaceImage, topView, depth: (x, y) => x * skew + y};
 }
 
-function drawBoardRobot({box}, x, y, [dx,dy]) {
-    const robot = ['#c5b7ff','#9988d3','#7463ad'];
-    const ink = ['#344055','#293347','#20283a'], lamp = ['#bcfff0','#9bedda','#6ab9a8'];
-    box(x-.17,y,.01,.20,.43,.14,ink); box(x+.17,y,.01,.20,.43,.14,ink);
-    box(x,y,.14,.53,.45,.32,robot); box(x,y,.46,.60,.53,.33,robot);
-    box(x+dx*.27,y+dy*.245,.54,dx ? .08 : .42,dy ? .08 : .40,.16,ink);
-    for (const side of [-.11,.11]) {
-        box(x+dx*.307+(dy?side:0),y+dy*.285+(dx?side:0),.59,.055,.055,.05,lamp);
+function drawBoardRobot(view, x, y, [dx,dy], roofLoaded = false) {
+    const shell = ['#bbaafb','#9785ce','#6f609f'], trim = ['#ece4ff','#c6b8eb','#9d8bbd'];
+    const steel = ['#53677a','#394c61','#2b394d'], glass = ['#253c50','#182e40','#152636'];
+    const mint = ['#b9fff0','#82edda','#65cfc2'], amber = ['#ffd487','#ecad58','#bc7946'];
+    // Local dimensions rotate the whole chassis, including its feet and cargo shelf.
+    function part(side, forward, z, width, length, height, paint) {
+        view.box(x+dy*side+dx*forward,y-dx*side+dy*forward,z,
+            dx ? length : width, dx ? width : length,height,paint);
     }
-    box(x,y,.79,.19,.16,.045,lamp);
+    const nearSide = view.depth(dy,-dx)>0 ? 1 : -1;
+    const facingCamera = view.depth(dx,dy)>0;
+    for (const side of [-nearSide,nearSide]) {
+        part(side*.15,.025,.01,.21,.38,.095,steel);
+        part(side*.15,.08,.105,.19,.28,.065,shell);
+        part(side*.15,0,.17,.12,.15,.085,steel);
+    }
+    function arm(side) {
+        part(side*.285,-.015,.405,.13,.18,.13,shell);
+        part(side*.31,.005,.315,.095,.12,.09,steel);
+        part(side*.31,.045,.24,.14,.19,.09,trim);
+        part(side*.31,.10,.215,.105,.08,.045,steel);
+    }
+    function battery() {
+        part(0,-.205,.28,.26,.115,.22,steel);
+        for (const z of [.32,.40]) part(0,-.268,z,.17,.018,.024,mint);
+    }
+    function chest() {
+        part(0,.189,.34,.25,.032,.105,steel);
+        part(-.05,.212,.375,.09,.014,.032,amber);
+    }
+    arm(-nearSide);
+    if (facingCamera) battery(); else chest();
+    part(0,0,.245,.44,.36,.25,shell);
+    if (facingCamera) chest(); else battery();
+    arm(nearSide);
+    part(0,0,.495,.21,.21,.055,steel);
+    function visor() {
+        part(0,.224,.61,.45,.065,.185,glass);
+        for (const side of [-.115,.115]) part(side,.259,.666,.085,.022,.062,mint);
+    }
+    if (!facingCamera) visor();
+    part(0,0,.55,.55,.44,.28,shell);
+    part(nearSide*.284,-.015,.625,.046,.16,.12,amber);
+    if (facingCamera) visor();
+    part(0,-.015,.83,.47,.37,.065,trim);
+    if (!roofLoaded) {
+        part(-.17,-.135,.895,.042,.042,.12,steel);
+        part(-.17,-.135,1.015,.088,.088,.065,amber);
+    }
 }
 
 function enableBoardDirections(canvas, move) {

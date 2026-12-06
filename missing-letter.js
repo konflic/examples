@@ -3,9 +3,9 @@
 (() => {
     const byId = id => document.getElementById(id);
     const language = byId('language'), picker = byId('level'), field = byId('playfield');
-    const action = byId('interact'), check = byId('check-word'), next = byId('next-picture');
+    const action = byId('interact'), next = byId('next-picture');
     const instruction = byId('instruction'), count = missingLetterLevels.length;
-    const scene = createLetterBoardView(field,byId('glyphs'));
+    const scene = createLetterBoardView(field);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const directions = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
     const keys = {arrowup:'up', w:'up', arrowdown:'down', s:'down', arrowleft:'left', a:'left', arrowright:'right', d:'right'};
@@ -13,22 +13,22 @@
     const copy = {
         en: {
             title:'Missing Letter', language:'Language', level:'Level', credits:'Picture credits', rulesTitle:'How to play',
-            rules:'Look at the picture and read the word on the board. Move next to a letter block and press Space or Pick up. Carry it next to the gap, place it with Space, then choose Check. You can swap letters before checking.',
+            rules:'Look at the picture and read the word on the board. Move next to a letter block and press Space or Pick up. Carry it next to the gap, place it with Space, then walk onto the ✓ button to check the word. You can swap letters before checking.',
             hint:'Arrows or WASD to move · Space to pick up or place', touchHint:'Swipe or use the arrows to move. Tap the action to pick up or place.',
             progress:'Pictures solved', prompt:'Find the letter missing from the word.',
             take:'Pick up', put:'Place', back:'Return', swap:'Swap for', use:'Pick up / place', blank:'blank',
-            carrying:l=>'Carry '+l+' to the gap.', ready:'Read the word, then choose Check.', check:'Check',
+            carrying:l=>'Carry '+l+' to the gap.', ready:'Walk onto the green ✓ button to check the word.', check:'Check button',
             retry:'Try another letter. Bring it to the gap to swap.', correct:'Correct!', next:'Next picture', complete:'You completed every picture!', again:'Play again',
             controls:'Move the robot', directions:['Up','Left','Down','Right'], space:'Space', robot:'Robot', blocks:'Letter blocks', position:(x,y)=>'column '+x+', row '+y,
             alphabet:'abcdefghijklmnopqrstuvwxyz'
         },
         ru: {
             title:'Пропущенная буква', language:'Язык', level:'Уровень', credits:'Иллюстрации', rulesTitle:'Как играть',
-            rules:'Посмотри на картинку и прочитай слово на поле. Подойди к кубику с буквой и нажми пробел или «Взять». Поднеси кубик к пропуску, поставь его пробелом и нажми «Проверить». Букву можно заменить.',
+            rules:'Посмотри на картинку и прочитай слово на поле. Подойди к кубику с буквой и нажми пробел или «Взять». Поднеси кубик к пропуску, поставь его пробелом и встань на кнопку с галочкой, чтобы проверить слово. Букву можно заменить.',
             hint:'Стрелки или WASD — ходить · Пробел — взять или поставить', touchHint:'Ходи стрелками или свайпами. Кнопкой действия можно взять или поставить букву.',
             progress:'Решено', prompt:'Найди букву, которой не хватает в слове.',
             take:'Взять', put:'Поставить', back:'Вернуть', swap:'Взять взамен', use:'Взять / поставить', blank:'пропуск',
-            carrying:l=>'Поднеси '+l+' к пропуску.', ready:'Прочитай слово и нажми «Проверить».', check:'Проверить',
+            carrying:l=>'Поднеси '+l+' к пропуску.', ready:'Встань на зелёную кнопку с галочкой, чтобы проверить слово.', check:'Кнопка проверки',
             retry:'Попробуй другую букву. Принеси её к пропуску.', correct:'Верно!', next:'Дальше', complete:'Все картинки разгаданы!', again:'Играть снова',
             controls:'Движение робота', directions:['Вверх','Влево','Вниз','Вправо'], space:'Пробел', robot:'Робот', blocks:'Кубики', position:(x,y)=>'столбец '+x+', строка '+y,
             alphabet:'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'
@@ -71,8 +71,7 @@
         action.disabled = !target || solved;
         byId('directions').hidden = solved;
         byId('controls-hint').hidden = solved;
-        action.hidden = check.hidden = solved;
-        check.disabled = !placed || board.wrong || solved;
+        action.hidden = solved;
         next.hidden = !solved;
         instruction.textContent = message || (held ? labels.carrying(held.letter.toUpperCase()) :
             board.wrong ? labels.retry : placed ? labels.ready : labels.prompt);
@@ -80,7 +79,7 @@
         field.setAttribute('aria-label',labels.robot+' · '+position(player));
         const spelled = board.word.map(t=>t===slot ? placed?.letter || labels.blank : t.letter);
         byId('board-description').textContent = spelled.join(', ')+'. '+labels.blank+' · '+position(slot)+'. '+
-            labels.blocks+' · '+board.blocks.filter(b=>b!==held && b!==placed).map(b=>b.letter+' · '+position(b)).join('. ');
+            labels.check+' · '+position(board.switchTile)+'. '+labels.blocks+' · '+board.blocks.filter(b=>b!==held && b!==placed).map(b=>b.letter+' · '+position(b)).join('. ');
         redraw();
     }
     function move(direction) {
@@ -93,6 +92,10 @@
             motion = reduced.matches ? null : {x:p.x,y:p.y,start:performance.now()};
             p.x = x; p.y = y;
             uiAudio.robotStep(Boolean(board.held));
+            if (x===board.switchTile.x && y===board.switchTile.y && board.placed && !board.wrong) {
+                checkWord();
+                return;
+            }
         }
         update();
     }
@@ -116,7 +119,6 @@
         update();
     }
     function checkWord() {
-        if (!board.placed || board.solved || board.wrong) return;
         if (board.placed.letter !== board.slot.letter) {
             board.wrong = true;
             uiAudio.error();
@@ -145,7 +147,6 @@
         const random = makePRNG((index+1)*317+(lang==='ru' ? 83 : 0));
         motion = null;
         board = makeLetterBoard(marked,index,labels.alphabet,random);
-        scene.reset(board);
         const image = byId('picture-clue');
         image.alt = marked.toLowerCase();
         image.src = 'pictures/mystery/'+pair[0].toLowerCase()+'.webp';
@@ -175,7 +176,6 @@
         byId('directions').setAttribute('aria-label',labels.controls);
         byId('directions').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-label',labels.directions[i]));
         action.querySelector('kbd').textContent = labels.space;
-        check.textContent = labels.check;
         picker.replaceChildren(...missingLetterLevels.map((_,i)=>new Option(levelName(i),String(i))));
         showHint(); progress();
         showLevel(validLevel(saved?.level) ? saved.level : 0);
@@ -188,7 +188,6 @@
     language.onchange = () => { setLanguage(language.value); focusBoard(); };
     picker.onchange = () => { showLevel(Number(picker.value)); focusBoard(); };
     action.onclick = () => { interact(); focusBoard(); };
-    check.onclick = checkWord;
     next.onclick = () => { showLevel(following); focusBoard(); };
     document.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||

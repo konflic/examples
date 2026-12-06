@@ -11,7 +11,7 @@
     <script defer src="isometric-board.js"></script>
     <script defer src="missing-letter-levels.js"></script>
     <script defer src="missing-letter-board.js"></script>
-    <script defer src="missing-letter.js?v=robot-delivery"></script>
+    <script defer src="missing-letter.js?v=pressure-plate"></script>
 </head>
 <body class="game-page letter-page">
     <details class="game-rules" data-game-menu="all">
@@ -38,7 +38,6 @@
             </div>
             <div id="world">
                 <canvas id="playfield" tabindex="0" aria-describedby="board-description controls-hint"></canvas>
-                <div id="glyphs" aria-hidden="true"></div>
             </div>
             <p class="letter-sr" id="board-description"></p>
             <div class="letter-actions">
@@ -49,7 +48,6 @@
                     <button type="button" data-dir="right">↘</button>
                 </div>
                 <button type="button" id="interact" disabled><span id="action-label"></span> <kbd>Space</kbd></button>
-                <button type="button" id="check-word" class="ui-primary" disabled></button>
                 <button type="button" id="next-picture" class="ui-primary" hidden></button>
             </div>
         </section>
