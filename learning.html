@@ -17,6 +17,7 @@
         .play { padding: clamp(14px, 4vw, 24px); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
         h2 { font-size: clamp(1.2rem, 4vw, 1.6rem); margin: 0 0 16px; }
         #clue { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 86px; margin-block: 12px; font-size: clamp(1.9rem, 6vw, 3rem); font-weight: 700; }
+        .filled-letter { color: var(--accent2); text-decoration: underline; }
         .light-grid { display: grid; width: min(100%, 48vh, 500px); grid-template-columns: repeat(var(--columns), minmax(0,1fr)); gap: clamp(4px,1vw,9px); }
         .light-grid button { display: grid; place-items: center; aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); }
         .light-grid button:disabled { opacity: 1; cursor: default; }
@@ -98,7 +99,7 @@
     document.body.classList.toggle('word-game', game === 'words');
     language.hidden = byId('language-label').hidden = game !== 'words';
 
-    function choose(options) {
+    function choose(options, letterSlot) {
         for (const option of shuffle(options)) {
             const button = document.createElement('button');
             button.textContent = option.text;
@@ -111,21 +112,25 @@
                     return;
                 }
                 for (const child of choices.children) child.disabled = true;
-                completeRound();
+                if (letterSlot) {
+                    letterSlot.textContent = answer;
+                    letterSlot.className = 'filled-letter';
+                }
+                completeRound(Boolean(letterSlot));
             };
             choices.append(button);
         }
     }
 
-    function completeRound() {
+    function completeRound(celebrateAnswer = false) {
         if (firstTry) points++;
         byId('score').textContent = 'First try: ' + points;
         feedback.textContent = 'Correct!';
         next.textContent = round === rounds ? 'Play again' : 'Next round';
         if (round === rounds) {
             feedback.textContent = 'Finished! ' + points + ' of ' + rounds + ' on your first try.';
-            celebrateWin();
         }
+        if (celebrateAnswer || round === rounds) celebrateWin();
         next.hidden = false;
         next.focus();
     }
@@ -145,9 +150,16 @@
             promptEl.textContent = 'Which letter completes the word?';
             const missing = Math.floor(Math.random() * word[column].length);
             answer = word[column][missing];
-            clue.append(word[column].slice(0, missing) + '＿' + word[column].slice(missing + 1));
+            const spelling = document.createElement('span');
+            spelling.lang = language.value;
+            spelling.setAttribute('aria-live', 'polite');
+            spelling.setAttribute('aria-atomic', 'true');
+            const letterSlot = document.createElement('span');
+            letterSlot.textContent = '＿';
+            spelling.append(word[column].slice(0, missing), letterSlot, word[column].slice(missing + 1));
+            clue.append(spelling);
             const letters = [...new Set(words.flatMap(w => [...w[column]]))].filter(c => c !== answer);
-            choose([answer, ...shuffle(letters).slice(0, 2)].map(text => ({text})));
+            choose([answer, ...shuffle(letters).slice(0, 2)].map(text => ({text})), letterSlot);
         }
         choices.lang = language.value;
     }
@@ -211,6 +223,7 @@
     }
 
     function nextRound() {
+        document.querySelector('.win-salute')?.remove();
         round++;
         firstTry = true;
         byId('round').textContent = 'Round ' + round + ' of ' + rounds;
