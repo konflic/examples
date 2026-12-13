@@ -184,15 +184,23 @@
             if (won || anim) return;
             const [dx, dy] = d;
             facing = d;
-            const w = walls[player.y * cols + player.x];
+            const cell = player.y * cols + player.x;
+            const next = cell + dx + dy * cols;
+            const crosses = gate => (gate.a===cell && gate.b===next) || (gate.b===cell && gate.a===next);
+            const w = walls[cell];
             const blocked = dx === 1 ? (w & 2) : dx === -1 ? (w & 8) : dy === 1 ? (w & 4) : (w & 1);
             if (blocked) {
-                if (!held) { bump(); draw(); }
-                return;
+                if (shortcut && crosses(shortcut) && locks[locks.length-1].collected) {
+                    walls[shortcut.a] &= ~shortcut.bit;
+                    walls[shortcut.b] &= ~shortcut.opposite;
+                    message('Gold shortcut opened.');
+                    fitCanvas();
+                } else {
+                    if (!held) { bump(); draw(); }
+                    return;
+                }
             }
-            const cell=player.y*cols+player.x, next=cell+dx+dy*cols;
-            const door=locks.find(lock=>!lock.open && lock.b!==-1 &&
-                ((lock.a===cell && lock.b===next) || (lock.b===cell && lock.a===next)));
+            const door=locks.find(lock=>!lock.open && lock.b!==-1 && crosses(lock));
             if (door) {
                 const {name}=mazeKeyColors[door.color];
                 if (!door.collected) {
@@ -249,21 +257,18 @@
                         if (key) {
                             key.collected=true;
                             const {name}=mazeKeyColors[key.color];
-                            if (key.b===-1) {
-                                key.open=true;
-                                if (shortcut) {
-                                    walls[shortcut.a] &= ~shortcut.bit;
-                                    walls[shortcut.b] &= ~shortcut.opposite;
-                                }
-                                message(shortcut ? 'Key collected! The gold shortcut and exit are open.' :
-                                    'Gold key collected! The exit is open.');
-                            } else {
-                                message(name+' key collected! Walk through the matching door.');
-                            }
+                            message(shortcut ? 'Carry the gold key to the exit. It also opens the gold shortcut.' :
+                                key.b===-1 ? 'Gold key collected! Carry it to the exit.' :
+                                name+' key collected! Walk through the matching door.');
                             updateKeys(); fitCanvas(); uiAudio.success();
                         }
-                        if (tile===walls.length-1) {
-                            if (locks[locks.length-1].open) winLevel();
+                        const exit=locks[locks.length-1];
+                        if (tile===exit.a) {
+                            if (exit.collected) {
+                                exit.open=true;
+                                updateKeys(); fitCanvas();
+                                winLevel();
+                            }
                             else message('The exit is locked. Find the gold key.');
                         }
                     }
@@ -299,7 +304,7 @@
                 ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
                 ctx.drawImage(terrain, 0, 0, canvas.clientWidth, canvas.clientHeight);
             }
-            const key = !won && locks.find(lock => lock.collected && (!lock.open || lock.b===-1));
+            const key = locks.find(lock => lock.collected && !lock.open);
             drawBoardRobot(view, px+.5, py+.5, facing, key && (hands => drawHeldMazeKey(hands,mazeKeyColors[key.color].paint)));
             view.finish?.();
         }
