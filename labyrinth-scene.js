@@ -9,7 +9,7 @@ function drawHeldMazeKey(hands, paint) {
 }
 
 // Walls and landmarks stay still between pickups. Cache them for the large mazes.
-function drawMazeTerrain(view, cols, rows, walls, locks, shortcut) {
+function drawMazeTerrain(view, cols, rows, walls, locks, shortcut, mission) {
     const {box, face, project, ctx, scale} = view;
     const stone = ['#a0b7bc', '#70868e', '#506772'];
     const gold = mazeKeyColors.gold.paint;
@@ -20,7 +20,43 @@ function drawMazeTerrain(view, cols, rows, walls, locks, shortcut) {
     box(cols/2, rows/2, -.28, cols+.12, rows+.12, .27, ['#525e70', '#39455a', '#2b3547']);
     for (let y=0; y<rows; y++) {
         for (let x=0; x<cols; x++) {
-            floor(x+.01, y+.01, .98, .98, (x+y)%2 ? '#48576a' : '#4e5e70');
+            floor(x+.01, y+.01, .98, .98, mission.world.floor[(x+y)%2]);
+        }
+    }
+    const arrows = {east:[1,0], west:[-1,0], north:[0,-1], south:[0,1]};
+    for (const [cell, kind] of mission.tracks) {
+        const x = cell % cols + .5, y = Math.floor(cell / cols) + .5;
+        if (kind === 'ice') {
+            floor(x-.45, y-.45, .90, .90, '#87cde5');
+        } else {
+            const [dx,dy] = arrows[kind];
+            face('#ffd399', [[x+dx*.33,y+dy*.33,.02],
+                [x-dx*.22+dy*.24,y-dy*.22-dx*.24,.02],
+                [x-dx*.22-dy*.24,y-dy*.22+dx*.24,.02]]);
+        }
+    }
+    for (const lock of locks) {
+        if (lock.pad === undefined || lock.open) continue;
+        for (const cell of [lock.pad, lock.keyCell]) {
+            const x = cell % cols, y = Math.floor(cell/cols);
+            floor(x+.08,y+.08,.84,.84,mazeKeyColors[lock.color].paint[1]);
+            floor(x+.18,y+.18,.64,.64,'#334854');
+        }
+    }
+    for (const item of mission.pickups) {
+        if (item.taken) continue;
+        const x = item.cell % cols + .5, y = Math.floor(item.cell / cols) + .5;
+        if (item.robot) {
+            box(x,y,.04,.55,.5,.5,open);
+            box(x,y+.24,.26,.4,.06,.15,stone);
+            box(x,y,.54,.12,.12,.2,gold);
+        } else {
+            for (let i=0; i<5; i++) {
+                const a = i * Math.PI * .4;
+                face('#ffdb61', [[x+.4*Math.sin(a),y-.4*Math.cos(a),.12],
+                    [x+.19*Math.cos(a),y+.19*Math.sin(a),.12],
+                    [x-.19*Math.cos(a),y-.19*Math.sin(a),.12]]);
+            }
         }
     }
     const ex = cols-1, ey = rows-1;

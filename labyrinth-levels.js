@@ -95,7 +95,9 @@ function placeMazeLocks(walls, cols, colors) {
 }
 
 function createLabyrinthLevel(level) {
-    const cols=6+2*Math.floor((level-1)/10), rows=cols;
+    // Introduce the first interior door before increasing the board size.
+    const cols = level > 20 && level <= 25 ? 8 : 6 + 2 * Math.floor((level - 1) / 10);
+    const rows = cols;
     const rand=makePRNG(level*1013904223+7);
     if (level<=20) {
         const {walls,deadEnds,firstStep}=carveLabyrinth(cols,rows,rand,0);
@@ -118,4 +120,52 @@ function createLabyrinthLevel(level) {
         if (shortestDetour>=3+interiors) break;
     }
     return {cols,rows,walls:best.walls,locks:best.locks,shortcut:null};
+}
+
+const mazeWorlds = [
+    {name:'Robot workshop', floor:['#48576a','#4e5e70']},
+    {name:'Ancient garden', floor:['#335849','#3a6251']},
+    {name:'Crystal caves', floor:['#51456d','#5c5078']},
+    {name:'Frozen laboratory', floor:['#345675','#406582']},
+    {name:'Underground factory', floor:['#674f48','#765f54']},
+    {name:'Space station', floor:['#333956','#404769']}
+];
+
+function mazeMission(level, walls, cols, locks) {
+    const world = mazeWorlds[Math.floor((level - 1) / 20)];
+    const exit = walls.length - 1;
+    const {parent} = searchLabyrinth(walls, cols, [0]);
+    const path = [];
+    for (let cell = exit; cell !== -1; cell = parent[cell]) path.push(cell);
+    const {root, distance} = searchLabyrinth(walls, cols, path);
+    // Return pads stay in the same unlocked region as their key.
+    for (const lock of locks) {
+        if (level <= 20 || distance[lock.keyCell] < 3) continue;
+        lock.pad = path[root[lock.keyCell]];
+        if (lock.pad === exit) {
+            // Leave the final step to the player, even when the branch starts at the exit.
+            lock.pad = lock.keyCell;
+            while (parent[lock.pad] !== exit) lock.pad = parent[lock.pad];
+        }
+    }
+    const candidates = Array.from(walls.keys()).filter(cell =>
+        cell !== 0 && cell !== exit && !locks.some(lock => lock.keyCell === cell || lock.pad === cell));
+    candidates.sort((a,b) => distance[b] - distance[a]);
+    const pickups = candidates.slice(0, 2).map(cell => ({cell, taken:false}));
+    if (level > 100) {
+        const crew = level === 120 ? 3 : 1;
+        for (const cell of candidates.slice(2, 2 + crew)) pickups.push({cell, robot:true, taken:false});
+    }
+    const tracks = new Map();
+    if (level > 60) {
+        for (const cell of candidates) {
+            // Only straight, two-ended corridors can carry the robot automatically.
+            if (walls[cell] !== 5 && walls[cell] !== 10) continue;
+            if (pickups.some(item => item.cell === cell) || locks.some(lock => lock.a === cell || lock.b === cell)) continue;
+            const delta = parent[cell] - cell;
+            if (level <= 80 || (level > 100 && cell % 2)) tracks.set(cell, 'ice');
+            else tracks.set(cell, delta === 1 ? 'east' : delta === -1 ? 'west' : delta > 0 ? 'south' : 'north');
+        }
+    }
+    return {world, pickups, tracks};
 }
