@@ -190,6 +190,13 @@
         }
         .flyletters-page .game-area { background: var(--stage); border: 1px solid var(--border); }
         .flyletters-page .game-container { height: min(68vh, 710px); }
+        @media (max-width: 700px), (max-height: 520px) {
+            body.flyletters-page { padding: 10px; overflow-y: auto; }
+            .flyletters-page .game-container { height: max(300px, calc(100dvh - 200px)); }
+            .flyletters-page .controls { gap: 6px; margin-bottom: 8px; }
+            .letter-grid { width: 100%; gap: 3px; padding: 6px; }
+            .grid-cell { width: 100%; height: 38px; font-size: clamp(14px, 5vw, 22px); }
+        }
     </style>
 </head>
 <body class="game-page flyletters-page">
@@ -436,7 +443,7 @@
                 shapeElement.style.backgroundColor = color;
 
                 // Set consistent size - all boxes same size for uniformity
-                const size = 120;
+                const size = Math.max(44, Math.min(120, Math.floor(gameArea.clientWidth / 6), Math.floor(gameArea.clientHeight / 5)));
                 shapeElement.style.width = `${size}px`;
                 shapeElement.style.height = `${size}px`;
 
@@ -755,8 +762,8 @@
                     createShape(letter, true);
                 });
 
-                // Add exactly 10 distractor letters (letters not in target)
-                const distractorCount = 10;
+                // Leave room between targets on small boards.
+                const distractorCount = gameArea.clientWidth < 600 ? 4 : 10;
                 for (let i = 0; i < distractorCount; i++) {
                     let distractorLetter;
                     do {

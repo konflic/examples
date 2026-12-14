@@ -12,7 +12,9 @@
     <script defer src="labyrinth-scene.js?v=color-only"></script>
     <style>
         #maze { display: block; width: 100%; height: clamp(310px, 66vh, 690px); touch-action: none; }
-        #maze-locks { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: .82rem; }
+        #maze-locks { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; font-size: .82rem; }
+        .maze-stage #message { color: var(--accent2); margin: 0; min-height: 1.6em; font-size: .9rem; }
+        .maze-status { display: grid; gap: 6px; padding: 10px 14px 0; }
         #maze-locks[hidden] { display: none; }
         #maze-locks li { border-inline-start: 4px solid var(--key-color); padding-inline-start: 8px; }
         @media (max-width: 650px) { #maze { height: clamp(225px, 68vw, 350px); } }
@@ -31,8 +33,6 @@
         <aside id="campaign-panel" class="ui-panel" aria-label="Maze levels" data-game-menu="all">
             <label class="level-picker">Level <select id="level-input"></select></label>
             <button id="restart-btn">Restart</button>
-            <ul id="maze-locks" aria-label="Keys and doors" hidden></ul>
-            <p id="message" role="status"></p>
             <details><summary>Game stats</summary>
             <div class="stats">
                 <span>Moves <strong id="moves">0</strong></span>
@@ -43,8 +43,12 @@
             </details>
         </aside>
         <section class="board-stage maze-stage" aria-label="Maze">
+            <div class="maze-status">
+                <ul id="maze-locks" aria-label="Keys and doors" hidden></ul>
+                <p id="message" role="status"></p>
+            </div>
             <canvas id="maze" tabindex="0" aria-label="Isometric maze. Use arrow keys or WASD to move the robot."></canvas>
-            <div class="dpad" data-game-menu="all" role="group" aria-label="Move the robot">
+            <div class="dpad" role="group" aria-label="Move the robot">
                 <button data-dir="up" aria-label="Move up">↗</button>
                 <button data-dir="left" aria-label="Move left">↖</button>
                 <button data-dir="down" aria-label="Move down">↙</button>
@@ -133,8 +137,7 @@
 
         function updateKeys() {
             const list=document.getElementById('maze-locks');
-            list.hidden=locks.length===1;
-            if (list.hidden) { list.replaceChildren(); return; }
+            list.hidden=false;
             list.replaceChildren(...locks.map(lock=>{
                 const {name,paint}=mazeKeyColors[lock.color];
                 const item=document.createElement('li');

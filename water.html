@@ -143,7 +143,7 @@
 
         .rotate-button {
             position: absolute;
-            width: 28px; height: 28px;
+            width: 44px; height: 44px; padding: 0;
             background: var(--accent);
             color: #fff;
             border-radius: 50%;
@@ -166,7 +166,7 @@
 <body class="game-page water-page">
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
-        <p>Guide water from the tap to every plant. Choose a ramp or another tool, place it on the board, and adjust it to steer the drops. Test the path with six drops, then pour from the tank. Each plant needs 30 drops to bloom.</p>
+        <p>Guide water from the tap to every plant. Choose a ramp or another tool, place it on the board, and adjust it to steer the drops. Test the path with six drops, then pour from the tank. Each plant needs 30 drops to bloom. Save 30 drops per plant for two stars or 60 for three.</p>
     </details>
     <div id="game-container">
         <canvas id="canvas"></canvas>
@@ -189,7 +189,7 @@
             </button>
         </div>
         
-        <div id="controls" data-game-menu="all">
+        <div id="controls" data-game-menu>
             <button id="reset-button">Reset Level</button>
             <button id="water-button">Pour water</button>
             <button id="test-pour">Test 6 drops</button>
@@ -775,6 +775,9 @@
                 
                 const result = document.getElementById('level-complete');
                 if (allPlantsWatered && result.style.display !== 'block') {
+                    const stars = tank >= plants.length * 60 ? 3 : tank >= plants.length * 30 ? 2 : 1;
+                    result.querySelector('p').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars) +
+                        ' · All plants watered with ' + tank + ' drops left.';
                     celebrateWin();
                     stopWaterFlow();
                     result.style.display = 'block';
@@ -799,10 +802,19 @@
                     });
                 });
                 
-                // Canvas click/drag events
-                canvas.addEventListener('mousedown', handleMouseDown);
-                canvas.addEventListener('mousemove', handleMouseMove);
-                canvas.addEventListener('mouseup', handleMouseUp);
+                canvas.style.touchAction = 'none';
+                canvas.addEventListener('pointerdown', event => {
+                    if (!event.isPrimary || event.button !== 0) return;
+                    canvas.setPointerCapture(event.pointerId);
+                    handleMouseDown(event);
+                });
+                canvas.addEventListener('pointermove', event => {
+                    if (canvas.hasPointerCapture(event.pointerId)) handleMouseMove(event);
+                });
+                canvas.addEventListener('pointerup', event => {
+                    if (canvas.hasPointerCapture(event.pointerId)) handleMouseUp(event);
+                });
+                canvas.addEventListener('pointercancel', handleMouseUp);
                 
                 // Button controls
                 document.getElementById('reset-button').addEventListener('click', function() {
@@ -957,15 +969,16 @@
                 }
                 
                 // Create rotate button
-                rotateButton = document.createElement('div');
+                rotateButton = document.createElement('button');
+                rotateButton.setAttribute('aria-label', 'Rotate object');
                 rotateButton.className = 'rotate-button';
                 rotateButton.innerHTML = '↻';
-                rotateButton.style.left = (x + obj.width/2 + 10) + 'px';
-                rotateButton.style.top = (y - obj.height/2 - 10) + 'px';
+
                 document.getElementById('game-container').appendChild(rotateButton);
                 
                 // Set rotating object
                 rotatingObject = obj;
+                updateRotationButtonPosition(x, y);
                 
                 // Add rotation event handler
                 rotateButton.addEventListener('click', function(e) {
@@ -1011,8 +1024,10 @@
             
             function updateRotationButtonPosition(x, y) {
                 if (rotateButton && rotatingObject) {
-                    rotateButton.style.left = (x + rotatingObject.width/2 + 10) + 'px';
-                    rotateButton.style.top = (y - rotatingObject.height/2 - 10) + 'px';
+                    const left = (x + rotatingObject.width/2) * canvas.clientWidth / canvas.width;
+                    const top = (y - rotatingObject.height/2) * canvas.clientHeight / canvas.height;
+                    rotateButton.style.left = Math.max(0, Math.min(canvas.clientWidth - 44, left)) + 'px';
+                    rotateButton.style.top = Math.max(0, Math.min(canvas.clientHeight - 44, top - 22)) + 'px';
                 }
             }
             

@@ -158,10 +158,23 @@
 
             document.getElementById("restartButton").addEventListener("click", restart);
 
-            // Mouse event listeners for shape creation
-            canvas.addEventListener("mousedown", handleMouseDown);
-            canvas.addEventListener("mousemove", handleMouseMove);
-            canvas.addEventListener("mouseup", handleMouseUp);
+            canvas.style.touchAction = 'none';
+            canvas.addEventListener('pointerdown', event => {
+                if (!event.isPrimary || event.button !== 0) return;
+                canvas.setPointerCapture(event.pointerId);
+                handleMouseDown(event);
+            });
+            canvas.addEventListener('pointermove', event => {
+                if (canvas.hasPointerCapture(event.pointerId)) handleMouseMove(event);
+            });
+            canvas.addEventListener('pointerup', event => {
+                if (canvas.hasPointerCapture(event.pointerId)) handleMouseUp(event);
+            });
+            canvas.addEventListener('pointercancel', () => {
+                isMouseDown = false;
+                previewShape = null;
+                warningElement.style.display = 'none';
+            });
 
             // Create ground
             createGround();
