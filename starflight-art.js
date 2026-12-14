@@ -57,7 +57,8 @@ const starflightArt = (() => {
     }
 
     // Local coordinates keep the pilot, glass canopy and hull together as the saucer banks.
-    function pilot(c,x,y,size,tilt) {
+    function pilot(c,x,y,size,tilt,scarf=0) {
+        const [band,tip]=[['#e76962','#f98b77'],['#31bdac','#70fae4'],['#f5a244','#ffdf77']][scarf];
         c.save();c.translate(x,y);c.scale(size,size);c.rotate(tilt);
         const dome=gradient(c,-12,-29,14,1,[[0,'#d7fcfff2'],[.46,'#85dbebc9'],[1,'#519dbeb3']]);
         oval(c,0,-8,17,20,dome);
@@ -67,8 +68,8 @@ const starflightArt = (() => {
         oval(c,-5.7,-12,1.35,1.8,'#15273b');oval(c,1.9,-12,1.35,1.8,'#15273b');
         shape(c,'#f5a244',()=>{c.moveTo(-3.9,-9.6);c.quadraticCurveTo(-1.8,-11,.5,-9.4);c.lineTo(-2,-6.8);});
         oval(c,4.8,-8.7,1.8,.85,'#f2b1a3');
-        shape(c,'#e76962',()=>{c.moveTo(-10,-5);c.quadraticCurveTo(-2,-2.5,8,-5.7);c.lineTo(7,-3);c.quadraticCurveTo(-2,0,-10,-2.6);});
-        shape(c,'#f98b77',()=>{c.moveTo(6,-4);c.lineTo(14,-2);c.lineTo(11,1);c.lineTo(6,-1);});
+        shape(c,band,()=>{c.moveTo(-10,-5);c.quadraticCurveTo(-2,-2.5,8,-5.7);c.lineTo(7,-3);c.quadraticCurveTo(-2,0,-10,-2.6);});
+        shape(c,tip,()=>{c.moveTo(6,-4);c.lineTo(14,-2);c.lineTo(11,1);c.lineTo(6,-1);});
         c.beginPath();c.ellipse(0,-8,16.9,19.5,0,Math.PI,2*Math.PI);
         c.lineWidth=1.5;c.strokeStyle='#d5fff7';c.stroke();
         c.beginPath();c.ellipse(-.8,-8,13.3,15.9,0,3.68,4.48);c.strokeStyle='#ffffffa3';c.lineWidth=2;c.stroke();

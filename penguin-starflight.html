@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
     <script defer src="starflight-art.js"></script>
+    <script defer src="starflight-routes.js"></script>
     <script defer src="penguin-starflight.js"></script>
     <style>
         body.starflight { padding: 52px 7px 7px; margin: 0; }
@@ -27,7 +28,7 @@
         #flight-pause { position: absolute; top: clamp(12px,2.4vw,27px); right: clamp(12px,2.4vw,27px);
             min-width: 46px; min-height: 44px; margin: 0; border: 1px solid #9dbadc59; border-radius: 12px;
             color: #e4faff; background: #17213eee; font-size: 18px; }
-        .flight-card { position: absolute; left: 50%; top: 39%; transform: translate(-50%,-50%); width: min(390px,85%);
+        .flight-card { position: absolute; left: 50%; top: 48%; max-height: 94%; overflow: auto; transform: translate(-50%,-50%); width: min(390px,85%);
             box-sizing: border-box; padding: clamp(16px,3vw,32px); text-align: center; border-radius: 22px;
             background: linear-gradient(150deg,#1d3152f7,#151a38f5); border: 1px solid #a2d8e94d;
             box-shadow: 0 15px 48px #080c284d; }
@@ -37,6 +38,8 @@
         .flight-card button { min-width: 110px; min-height: 44px; margin: 0; border: 1px solid #b8ffde;
             background: #93efd0; color: #102e36; font-weight: 750; border-radius: 12px; }
         .flight-card button:hover:not(:disabled) { background: #b2ffe3; }
+        #flight-tally { margin-top: 5px; font-size: .85rem; color: #ffdf97; }
+        .flight-menu select { max-width: 100%; }
         .flight-menu { display: grid; gap: 12px; }
         .flight-menu p { margin: 0; line-height: 1.45; }
         .flight-menu button { justify-self: start; }
@@ -50,14 +53,19 @@
 <body class="game-page starflight">
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
-        <p id="flight-help">The saucer climbs on its own. Steer left or right with the arrow keys, A and D, or by touching and holding where you want to go. A planet pulls you toward it inside its dashed ring. Fly clear of the planets and reach the beacon at 2,400 m.</p>
+        <p id="flight-help">The saucer climbs on its own. Steer left or right with the arrow keys, A and D, or by touching and holding where you want to go. A planet pulls you toward it inside its dashed ring. Avoid rocks and planets. Fly through blue rings and rescue bubbles when they appear. Reach the beacon for one star, collect half the fish for two or all fish for three. Longer flights have checkpoints. Restart flight clears the checkpoint.</p>
     </details>
     <aside class="flight-menu" data-game-menu="all" aria-label="Flight controls">
+        <label>Mission <select id="flight-route"></select></label>
+        <label>Scarf <select id="scarf">
+            <option>Coral</option><option>Mint</option><option>Gold</option>
+        </select></label>
         <button type="button" id="restart-flight">Restart flight</button>
     </aside>
     <main class="flight-stage" aria-label="Penguin Starflight">
         <canvas id="sky" tabindex="0" aria-label="Space flight. Use the left and right arrows to steer." aria-describedby="flight-help"></canvas>
-        <div class="flight-hud"><strong id="height">0 m</strong> <span> / 2,400 m</span>
+        <div class="flight-hud"><strong id="height">0 m</strong> <span id="goal"></span>
+            <div id="flight-tally"></div>
             <progress id="climb" aria-label="Altitude to the beacon" value="0" max="2400"></progress>
         </div>
         <button type="button" id="flight-pause" aria-label="Pause flight" title="Pause flight (P)" hidden>Ⅱ</button>

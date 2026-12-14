@@ -6,16 +6,17 @@
     const card = document.querySelector('.flight-card'), title = document.getElementById('flight-title');
     const message = document.getElementById('flight-message'), launch = document.getElementById('launch');
     const pauseButton = document.getElementById('flight-pause'), altitude = document.getElementById('height');
-    const progress = document.getElementById('climb'), goal = progress.max, worldWidth = 500;
+    const progress = document.getElementById('climb'), worldWidth = 500;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const planets = [
-        [132,180,35,0], [344,353,43,1], [51,560,39,2], [418,616,37,3],
-        [245,762,50,2], [95,948,40,1], [369,1038,54,0], [230,1230,54,3],
-        [26,1382,46,2], [470,1495,49,1], [176,1615,43,3], [347,1780,54,2],
-        [92,1928,51,0], [243,2090,55,1], [429,2230,41,3]
-    ].map(([x,y,r,kind],i) => ({
-        x,y,r,kind,field:r+103, image:starflightArt.globe(kind,i+951)
-    }));
+    const picker = document.getElementById('flight-route'), tally = document.getElementById('flight-tally');
+    const scarf = document.getElementById('scarf');
+    const storageKey = 'starflight-flight-v1';
+    let saved;
+    try { saved = JSON.parse(gameStorage.getItem(storageKey)); } catch { /* Start fresh. */ }
+    if (!Array.isArray(saved?.records)) saved = {records:[], index:0, scarf:0};
+    starflightRoutes.forEach((route,i)=>picker.add(new Option(route.title, i)));
+    let route, goal, flight, record, planets;
+    const globes = new Map();
     const random = makePRNG(1529);
     const stars = Array.from({length:155}, () => ({
         x:random(), y:random(), size:.55+random()**3*1.65, layer:.09+random()*.23
@@ -25,13 +26,58 @@
     let width, height, scale, left, horizon, frame = 0, lastTime = null, elapsed = 0;
     let trailClock = 0, nearPlanet = null;
     const clamp = (n,low,high) => Math.max(low,Math.min(high,n));
-    function freshShip() { return {x:250, y:0, vx:0, vy:82}; }
+    function save() {
+        record.best=Math.max(record.best,Math.floor(ship.y));
+        const stars=saved.records.reduce((n,r)=>n+(r?.stars || 0),0);
+        const cleared=saved.records.filter(r=>r?.stars).length;
+        players.record({altitude:record.best,stars,cleared,total:starflightRoutes.length});
+        gameStorage.setItem(storageKey,JSON.stringify(saved));
+        starflightRoutes.forEach((r,i)=>{
+            picker.options[i].textContent=(i+1)+'. '+r.title+' '+'★'.repeat(saved.records[i]?.stars || 0);
+        });
+        for (const [i,name,needed] of [[1,'Mint',3],[2,'Gold',12]]) {
+            scarf.options[i].disabled=stars<needed;
+            scarf.options[i].textContent=name+(stars<needed?' · '+needed+' stars':'');
+        }
+    }
+    function reset(checkpoint) {
+        flight=createFlight(route,checkpoint);
+        ship=flight.ship; planets=flight.planets;
+        planets.forEach((p,i)=>{
+            const key=p.kind+'-'+i;
+            if(!globes.has(key)) globes.set(key,starflightArt.globe(p.kind,i+951));
+            p.image=globes.get(key);
+        });
+        trail.length=0; trailClock=0; nearPlanet=null;
+        refreshTally();
+    }
+    function fishCount() { return flight.items.filter(i=>i.kind==='fish' && i.taken).length; }
+    function refreshTally() {
+        const tasks=flight.items.filter(i=>i.kind!=='fish');
+        tally.textContent='Fish '+fishCount()+'/'+route.fish.length+
+            (tasks.length ? (route.rescue?' · Crew ':' · Rings ')+tasks.filter(i=>i.taken).length+'/'+tasks.length : '')+
+            (flight.checkpoint?' · ⚑ '+flight.checkpoint.y+' m':'');
+    }
+    function selectRoute(index) {
+        if (flight && state!=='won') save();
+        saved.index=picker.selectedIndex=index;
+        route=starflightRoutes[index];
+        record=saved.records[index] ??= {best:0,stars:0};
+        progress.max=goal=route.goal;
+        document.getElementById('goal').textContent=' / '+goal.toLocaleString('en-US')+' m';
+        reset(record.checkpoint);
+        save();
+        title.textContent=route.title;
+        message.textContent=route.brief+(record.best?' Best altitude '+record.best+' m.':'');
+        launch.textContent=record.checkpoint?'Continue from '+record.checkpoint.y+' m':'Launch';
+        setState('ready');
+    }
     function clearInput() {
         keys.clear(); targetX=null;
         if (pointerId!==null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
         pointerId=null;
     }
-    function setState(next) {
+    function setState(next, cause) {
         state=next;
         clearInput();
         lastTime=null; elapsed=0;
@@ -41,42 +87,46 @@
             canvas.focus({preventScroll:true});
         } else {
             if (state==='paused') {
+                save();
                 title.textContent='Flight paused'; message.textContent='Ready when you are.'; launch.textContent='Resume';
             } else if (state==='crashed') {
-                title.textContent='Caught by gravity';
-                message.textContent='You reached '+Math.floor(ship.y).toLocaleString('en-US')+' m. Steer away before you get close to a planet.';
-                launch.textContent='Try again';
+                save();
+                title.textContent={planet:'Caught by gravity',rock:'Asteroid ahead!',rescue:'Missed a penguin',rings:'Missed a ring'}[cause];
+                message.textContent='You reached '+Math.floor(ship.y)+' m. '+route.brief;
+                launch.textContent=record.checkpoint?'Retry from '+record.checkpoint.y+' m':'Try again';
             } else if (state==='won') {
-                title.textContent='Beacon reached!';
-                message.textContent='Your penguin made it all 2,400 m.'; launch.textContent='Fly again';
+                const stars=fishCount()===route.fish.length?3:fishCount()*2>=route.fish.length?2:1;
+                record.stars=Math.max(record.stars,stars);
+                delete record.checkpoint;
+                save();
+                title.textContent=route.title+' complete!';
+                message.textContent='★'.repeat(stars)+'☆'.repeat(3-stars)+' · '+goal+' m · '+fishCount()+' of '+route.fish.length+' fish';
+                launch.textContent=saved.index+1<starflightRoutes.length?'Next mission':'Fly again';
                 celebrateWin();
             }
             launch.focus({preventScroll:true});
         }
         requestDraw();
     }
-    function start() {
-        ship=freshShip(); trail.length=0; trailClock=0; nearPlanet=null; setState('flying');
+    function start(restart=false) {
+        if(restart) { delete record.checkpoint; save(); }
+        reset(record.checkpoint);
+        setState('flying');
     }
     function update(dt) {
-        let gx=0, gy=0, strongest=0;
-        nearPlanet=null;
-        for (const p of planets) {
-            const dx=p.x-ship.x, dy=p.y-ship.y, d=Math.hypot(dx,dy);
-            if (d>=p.field) continue;
-            const capture=p.r+14;
-            if (d<=capture) { setState('crashed'); return; }
-            const strength=305*((p.field-d)/(p.field-capture))**1.4;
-            gx+=strength*dx/d; gy+=strength*dy/d;
-            if (strength>strongest) { strongest=strength; nearPlanet=p; }
-        }
         let steer=Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a'));
         if (targetX!==null) steer=clamp((targetX-ship.x)/50,-1,1);
-        ship.vx+=((steer*217-ship.vx)*3.2+gx)*dt;
-        ship.vy=clamp(ship.vy+((82-ship.vy)*1.8+gy)*dt,38,148);
-        ship.x+=ship.vx*dt; ship.y+=ship.vy*dt;
-        if (ship.x<23 || ship.x>worldWidth-23) { ship.x=clamp(ship.x,23,worldWidth-23);ship.vx=0; }
-        if (ship.y>=goal) { ship.y=goal;setState('won');return; }
+        const before=flight.collected;
+        const outcome=flight.step(dt,steer);
+        nearPlanet=flight.nearPlanet;
+        if(flight.checkpoint && !record.checkpoint) {
+            record.checkpoint=flight.checkpoint;
+            save(); refreshTally();
+        }
+        if(flight.collected!==before) {
+            uiAudio.success();refreshTally();
+        }
+        if(outcome) { setState(outcome==='won'?'won':'crashed',outcome); return; }
         trailClock+=dt;
         if (trailClock>=.028) {
             trailClock-=.028; trail.push({x:ship.x,y:ship.y});
@@ -113,6 +163,41 @@
             c.lineTo(width,height);c.closePath();c.fillStyle=color;c.fill();
         }
     }
+    function drawObjects() {
+        if(route.checkpoint && !flight.checkpoint) {
+            const y=screenY(route.checkpoint);
+            c.fillStyle='#b8ffde';c.fillRect(left,y,width-2*left,1);
+            c.font='600 14px system-ui';c.fillText('⚑ Checkpoint',left+12,y-7);
+        }
+        for(const item of [...flight.items,...flight.rocks]) {
+            const y=screenY(item.y);
+            if(item.taken || y < -45*scale || y>height+45*scale) continue;
+            c.save();c.translate(left+item.x*scale,y);c.scale(scale,scale);
+            if(item.kind==='fish') {
+                c.fillStyle='#ffce62';
+                c.beginPath();c.ellipse(0,0,13,8,0,0,Math.PI*2);c.fill();
+                c.beginPath();c.moveTo(8,0);c.lineTo(19,-8);c.lineTo(19,8);c.fill();
+                c.fillStyle='#382650';c.beginPath();c.arc(-6,-1,2,0,Math.PI*2);c.fill();
+            } else if(item.kind) {
+                c.strokeStyle='#8feaff';c.lineWidth=4;c.fillStyle='#69ddff29';
+                c.beginPath();c.arc(0,0,32,0,Math.PI*2);c.fill();c.stroke();
+                if(item.kind==='rescue') starflightArt.pilot(c,0,5,.73,0);
+            } else {
+                c.fillStyle='#a1899c';c.strokeStyle='#ffd2af';c.lineWidth=2;
+                c.beginPath();
+                for(let i=0;i<9;i++){
+                    const angle=i*2*Math.PI/9, r=i%2?17:21;
+                    c.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+                }
+                c.closePath();c.fill();c.stroke();
+                c.fillStyle='#685870';
+                for(const [x,y,r] of [[-5,-6,6],[9,0,4],[-3,9,3]]) {
+                    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+                }
+            }
+            c.restore();
+        }
+    }
     function draw() {
         c.drawImage(starfieldBackground,0,0,width,height);
         for (const s of stars) {
@@ -139,6 +224,7 @@
             c.fillStyle=glow;c.fillRect(x-r*1.4,y-r*1.4,r*2.8,r*2.8);
             c.drawImage(p.image,x-r*128/120,y-r*128/120,r*256/120,r*256/120);
         }
+        drawObjects();
         const beaconY=screenY(goal);
         if(beaconY>-20 && beaconY<height+20){
             c.strokeStyle='#a1f7e0';c.lineWidth=2;c.setLineDash([6,8]);c.beginPath();
@@ -155,7 +241,7 @@
                 c.beginPath();c.arc(left+p.x*scale,screenY(p.y)+13*pilotScale,(1.8+3.3*t)*scale,0,Math.PI*2);c.fill();
             }
         }
-        starflightArt.pilot(c,sx,horizon,pilotScale,reduced.matches?0:ship.vx/1250);
+        starflightArt.pilot(c,sx,horizon,pilotScale,reduced.matches?0:ship.vx/1250,scarf.selectedIndex);
         const metres=Math.floor(ship.y);
         const text=metres.toLocaleString('en-US')+' m';
         if (altitude.textContent!==text) {altitude.textContent=text;progress.value=metres;}
@@ -214,14 +300,22 @@
     document.addEventListener('beforetoggle',event=>{
         if(event.target.id==='game-menu' && event.newState==='open')pause();
     },true);
-    launch.addEventListener('click',()=>{if(state==='paused')setState('flying');else start();});
+    launch.addEventListener('click',()=>{
+        if(state==='paused')setState('flying');
+        else if(state==='won' && saved.index+1<starflightRoutes.length) selectRoute(saved.index+1);
+        else start();
+    });
+    picker.onchange=()=>selectRoute(picker.selectedIndex);
+    scarf.onchange=()=>{ saved.scarf=scarf.selectedIndex; save(); requestDraw(); };
+    window.addEventListener('pagehide',save);
     pauseButton.addEventListener('click',pause);
     document.getElementById('restart-flight').addEventListener('click',()=>{
         const menu=document.getElementById('game-menu');
         if(menu?.matches(':popover-open'))menu.hidePopover();
-        start();
+        start(true);
     });
-    ship=freshShip();
+    selectRoute(starflightRoutes[saved.index] ? saved.index : 0);
+    scarf.selectedIndex=scarf.options[saved.scarf] && !scarf.options[saved.scarf].disabled ? saved.scarf : 0;
     new ResizeObserver(resize).observe(canvas);
     resize();
 })();
