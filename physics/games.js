@@ -14,8 +14,15 @@ export const marbleMail = {
     levels:[
         ['First delivery','2 + 3',[3,5],5], ['Across town','7 − 3',[4,6],4],
         ['Double delivery','4 + 4',[6,8,9,10],8], ['Afternoon post','12 − 5',[5,8,6,7],7],
-        ['Return address','6 + 7',[13,12,11,14],13], ['Last collection','18 − 9',[7,8,9,10],9]
-    ].map(([title,sum,bins,answer])=>named(title,{prompt:sum+' = ?',bins,answer})),
+        ['Return address','6 + 7',[13,12,11,14],13], ['Last collection','18 − 9',[7,8,9,10],9],
+        ['Open envelope','? + 5 = 12',[6,7,8,9],7], ['City gates','16 − ? = 7',[9,8,10,7],9],
+        ['Hidden street','? − 4 = 11',[13,14,16,15],15], ['House numbers','8 + ? = 21',[11,12,13,14],13],
+        ['Two stops','9 + 7 − 6',[10,12,9,11],10], ['Round trip','17 − 8 + 5',[12,15,14,13],14],
+        ['Stamp pairs','2 × 7',[12,14,16,9],14], ['Triple post','3 × 6',[9,12,15,18],18],
+        ['Stamp book','4 × 5',[20,15,9,25],20], ['Parcel stacks','? × 3 = 21',[6,8,7,9],7],
+        ['Six routes','6 × ? = 30',[4,6,7,5],5], ['Equal shares','24 ÷ 4',[8,6,7,5],6],
+        ['Sorted mail','36 ÷ ? = 6',[6,9,5,4],6], ['Priority mail','5 × 4 − 3',[13,16,17,19],17]
+    ].map(([title,sum,bins,answer])=>named(title,{prompt:sum.includes('?') ? sum : sum+' = ?',bins,answer})),
     controls:()=>[range('Ramp tilt',angleLabels,2)],
     build(level,[tilt]) {
         const s=new Workshop();
@@ -44,22 +51,36 @@ export const marbleMail = {
 
 export const balanceDock = {
     title:'Balance Dock', action:'Test balance',
-    rules:'Help the dock robot balance the beam. The numbered crates are fastened to the beam. Slide the movable crate to a numbered notch, then test. A crate farther from the pivot pulls harder.',
+    rules:'Help the dock robot balance the beam. The numbered crates are fastened to the beam. Slide each movable crate to a numbered notch, then test. Crates on the same notch stack. A crate farther from the pivot pulls harder.',
     levels:[
         ['Matching crates',[[2,2]],2], ['Long arm',[[4,1]],2], ['Heavy cargo',[[3,4]],4],
-        ['Two on deck',[[1,2],[2,3]],2], ['The far notch',[[3,2],[2,3]],3], ['Last shipment',[[2,1],[4,4]],6]
-    ].map(([title,loads,weight])=>named(title,{loads,weight,prompt:'Balance the beam with the '+weight+'-unit crate.'})),
-    controls:()=>[range('Crate notch',['1','2','3','4'])],
-    build(level,[notch]) {
+        ['Two on deck',[[1,2],[2,3]],2], ['The far notch',[[3,2],[2,3]],3], ['Last shipment',[[2,1],[4,4]],6],
+        ['Three parcels',[[1,1],[1,2],[2,3]],3], ['Stone pier',[[2,1],[3,2],[2,4]],4],
+        ['First pair',[[3,3]],1,2], ['Harbor twins',[[4,2]],2,2],
+        ['Stacking bay',[[3,4]],1,3], ['Two tugs',[[2,1],[2,4]],3,2],
+        ['Grain sacks',[[3,1],[2,3]],2,1], ['New mooring',[[4,1],[3,3]],1,3],
+        ['Fish market',[[1,3],[3,4]],3,2], ['Freight train',[[3,2],[4,3]],2,4],
+        ['Crane shift',[[1,1],[2,2],[3,4]],3,2], ['Island ferry',[[2,1],[1,2],[3,3]],2,3],
+        ['Tall ships',[[3,1],[3,2],[3,4]],3,4], ['Harbor master',[[2,1],[3,3],[3,4]],4,3]
+    ].map(([title,loads,weight,second])=>named(title,{loads,weight,second,
+        prompt:second ? 'Balance both crates. You can stack them on one notch.' : 'Balance the beam with the '+weight+'-unit crate.'})),
+    controls:level=>[level.weight,level.second].filter(Boolean).map((w,i)=>
+        range((i?'B':'A')+' · '+w+' units',['1','2','3','4'],i)),
+    build(level,[notch,other]) {
         const s=new Workshop(), y=6.6;
         s.marks.push({kind:'dock',x:8,y:5.7},{kind:'robot',x:1.55,y:7.95});
         const beam=s.piece('beam',8,y,11.5,.32,{dynamic:true,damping:1.2,mass:2});
         s.hinge(beam.body,null,8,5.7,.3);
         // Bolt each crate to the beam as a fixture. Its mass and lever arm determine the torque.
-        for (const [weight,offset] of [...level.loads.map(([v,n])=>[v,-n]),[level.weight,notch+1]]) {
-            const size=.9+Math.sqrt(weight)*.11;
-            s.piece('crate',0,0,size,size,{parent:beam,local:[offset*1.17,-.16-size/2],
-                mass:weight,label:String(weight),color:offset>0?colors[0]:colors[1]});
+        const crates=level.loads.map(([v,n])=>[v,-n,colors[1]]);
+        crates.push([level.weight,notch+1,colors[0]]);
+        if(level.second) crates.push([level.second,other+1,colors[2]]);
+        const heights=new Map();
+        for (const [weight,offset,color] of crates) {
+            const size=.9+Math.sqrt(weight)*.11, base=heights.get(offset)||0;
+            s.piece('crate',0,0,size,size,{parent:beam,local:[offset*1.17,-.16-base-size/2],
+                mass:weight,label:String(weight),color});
+            heights.set(offset,base+size);
         }
         s.marks.push({kind:'pin',x:8,y:5.7});
         s.check=()=>{
@@ -67,7 +88,7 @@ export const balanceDock = {
             if (s.time>1.3 && Math.abs(a)<.012 && Math.abs(beam.body.GetAngularVelocity())<.015) s.finish(true,'The beam stayed level!');
             else if (s.time>2.2) s.finish(false,(a<0?'The left side':'The right side')+' tipped down. Move the crate and test again.');
         };
-        s.tap=(x,y)=>x>8 && y>4 && y<8 ? [0,Math.max(0,Math.min(3,Math.round((x-8)/1.17)-1))] : null;
+        s.tap=(x,y)=>x>8 && y>3 && y<8 ? [level.second && y<5 ? 1 : 0,Math.max(0,Math.min(3,Math.round((x-8)/1.17)-1))] : null;
         return s;
     }
 };
@@ -78,7 +99,14 @@ export const dominoDelivery = {
     levels:[
         ['One missing link',[4],[2.5,4],false], ['Back across',[7],[7,4.5],true],
         ['Double gap',[2,7],[2,4.5,7],false], ['Return route',[3,8],[6.5,8,3],true],
-        ['Long delivery',[2,5,8],[3.5,8,2,5],false], ['Closing bells',[1,4,7],[4,2.5,7,1],true]
+        ['Long delivery',[2,5,8],[3.5,8,2,5],false], ['Closing bells',[1,4,7],[4,2.5,7,1],true],
+        ['Side street',[2,4,9],[9,2,7.5,4,5.5],false], ['Back lane',[1,5,8],[5,1,3.5,8,6.5],true],
+        ['Neighbors',[1,2,8],[1,8,5.5,2,3.5],false], ['Pair at dusk',[4,5,9],[7.5,4,1.5,9,5],true],
+        ['Two pairs',[1,2,7,8],[8,1,4.5,2,7],false], ['Harbor line',[2,4,5,8],[5,8,4,7.5,2],true],
+        ['Bell square',[1,4,7,9],[7,1,5.5,9,4,2.5],false], ['Riverside',[2,5,8,9],[8,3.5,2,9,5,6.5],true],
+        ['Tight rows',[4,7,8,9],[4,8,1.5,9,7,5.5],false], ['Steps',[1,2,4,5],[2,8.5,4,1,6.5,5],true],
+        ['Two bridges',[1,2,4,7,8],[7,2,8,5.5,4,1],false], ['Mountain pass',[2,4,5,8,9],[4,8,2,6.5,9,5],true],
+        ['Ring road',[1,4,5,7,9],[9,4,7,2.5,1,5,8.5],false], ['Grand chime',[1,2,4,5,7,8],[5,7,2,9.5,4,8,1],true]
     ].map(([title,gaps,sites,reverse])=>named(title,{gaps,sites,reverse,prompt:'Ring all three bells with '+gaps.length+' spare '+(gaps.length===1?'domino.':'dominoes.')})),
     controls:l=>l.sites.map((_,i)=>toggle('Space '+String.fromCharCode(65+i),['Empty','Placed'])),
     build(level,placed) {
@@ -124,7 +152,14 @@ export const craneLetters = {
     levels:[
         ['At the vet','CAT',1,'A pet that meows.','OAE'], ['Morning sky','SUN',0,'It shines in the sky.','MTS'],
         ['In the pond','FISH',2,'It swims and has fins.','SRL'], ['On the farm','GOAT',3,'A farm animal with horns.','DPT'],
-        ['Busy wings','ROBIN',1,'A garden bird with a red breast.','EAO'], ['Midnight visitor','MOUSE',3,'A tiny animal that squeaks.','SCT']
+        ['Busy wings','ROBIN',1,'A garden bird with a red breast.','EAO'], ['Midnight visitor','MOUSE',3,'A tiny animal that squeaks.','SCT'],
+        ['Along the shore','CRAB',0,'It has two claws.','GCK'], ['Hide and seek','BEAR',2,'A furry animal that loves honey.','EAO'],
+        ['Warm wool','SHEEP',4,'A farm animal with wool.','PTD'], ['Night light','MOON',1,'It orbits Earth.','UAO'],
+        ['Full steam','TRAIN',3,'It rides on rails.','IEA'], ['Rain maker','CLOUD',2,'It floats in the sky.','AEO'],
+        ['Winter feet','BOOTS',3,'A pair for deep snow.','RTD'], ['Desert trek','CAMEL',4,'It has a hump.','LNR'],
+        ['High branches','MONKEY',2,'It swings from tree to tree.','MNK'], ['Pond race','TURTLE',1,'It carries a shell.','OUA'],
+        ['Garden bed','FLOWER',3,'It has petals.','WVR'], ['At the desk','PENCIL',5,'You can sharpen it.','NLR'],
+        ['Take off','ROCKET',0,'It launches into space.','BPR'], ['River crossing','BRIDGE',4,'A road over water.','GDK']
     ].map(([title,word,gap,clue,letters])=>named(title,{word,gap,letters:[...letters],prompt:word.slice(0,gap)+'＿'+word.slice(gap+1)+' · '+clue})),
     controls:l=>[choice('Letter',l.letters),range('Trolley',Array.from(l.word,(_,i)=>String(i+1)),l.gap===0?l.word.length-1:0)],
     build(level,values) {
@@ -171,7 +206,21 @@ export const pinballPost = {
         ['Along the pier','SUN',[[3,8.5],[3,3],[12,3],[12,8.5]]],
         ['Night route','STAR',[[1.4,2],[12,2],[12,6],[4,6],[4,9]]],
         ['Express post','FROG',[[13,8.6],[13,3],[4,3],[4,7],[9.2,7]]],
-        ['Last letter','BIRD',[[2,8.5],[8,8.5],[8,2],[13.5,2],[13.5,7]]]
+        ['Last letter','BIRD',[[2,8.5],[8,8.5],[8,2],[13.5,2],[13.5,7]]],
+        ['Red sail','BOAT',[[2,2],[7,2],[7,8],[14,8],[14,3]]],
+        ['Silver trail','MOON',[[14,2],[4,2],[4,8],[11,8],[11,4]]],
+        ['Underwater','FISH',[[13,8],[13,2],[3,2],[3,6],[9,6]]],
+        ['Hilltop','TREE',[[2,2],[2,8],[9,8],[9,3],[14,3]]],
+        ['First fruit','APPLE',[[2,8],[2,2],[8,2],[8,8],[14,8],[14,3]]],
+        ['Upstream','RIVER',[[14,2],[14,8],[8,8],[8,2],[2,2],[2,7]]],
+        ['Steam line','TRAIN',[[1,2],[6,2],[6,8],[10,8],[10,3],[15,3]]],
+        ['Blue sky','CLOUD',[[14,8],[2,8],[2,2],[10,2],[10,5],[5,5]]],
+        ['Honey jar','HONEY',[[2,2],[14,2],[14,8],[6,8],[6,5],[11,5]]],
+        ['Ice shelf','WHALE',[[14,2],[10,2],[10,8],[5,8],[5,3],[1,3]]],
+        ['Launch day','ROCKET',[[1,8],[5,8],[5,2],[10,2],[10,8],[14,8],[14,3]]],
+        ['Dockyard','ANCHOR',[[14,2],[14,8],[2,8],[2,2],[10,2],[10,5],[5,5]]],
+        ['Fruit stand','ORANGE',[[2,8],[2,2],[14,2],[14,8],[6,8],[6,5],[11,5]]],
+        ['Special delivery','LETTER',[[15,8],[11,8],[11,2],[6,2],[6,8],[2,8],[2,3]]]
     ].map(([title,word,path])=>named(title,{word,path,prompt:'Light the targets in order · '+[...word].join(' → ')})),
     controls:l=>l.path.slice(1,-1).map((_,i)=>toggle('Bumper '+(i+1),['╱','╲'])),
     build(level,values) {

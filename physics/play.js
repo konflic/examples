@@ -79,6 +79,7 @@ function readyMessage() {
     if(game===games.domino) return (level.gaps.length-values.reduce((a,b)=>a+b,0))+' spare · Tap a marked space to place or remove a domino.';
     if(game===games.crane) return 'Choose a letter and move the trolley over the gap.';
     if(game===games.mail) return 'Set the tilt toward the answer, then release.';
+    if(game===games.balance && level.second) return 'Slide A and B. Multiply each weight by its notch and add each side.';
     if(game===games.balance) return 'Choose a notch on the right, then test the beam.';
     return 'Tap a bumper to turn it before launch.';
 }

@@ -9,7 +9,9 @@ function simulate(scene) {
     return scene.outcome.win;
 }
 for(const [id,game] of Object.entries(games)) {
+    assert.equal(game.levels.length,20);
     for(const level of game.levels) {
+        if(id==='pinball') assert.equal(level.word.length,level.path.length-1);
         const controls=game.controls(level);
         let wins=0, misses=0;
         function trySettings(values) {
