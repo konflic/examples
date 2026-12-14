@@ -517,7 +517,7 @@
             const difficultyOptions = document.querySelectorAll('.difficulty-option');
             
             // Load high score from local storage
-            const savedHigh = localStorage.getItem('avoidCollisionHighScore');
+            const savedHigh = gameStorage.getItem('avoidCollisionHighScore');
             if (savedHigh) {
                 highScore = parseInt(savedHigh) || 0;
                 document.getElementById('highScore').textContent = highScore;
@@ -1433,9 +1433,10 @@
             // High score
             if (score > highScore) {
                 highScore = score;
-                localStorage.setItem('avoidCollisionHighScore', highScore);
+                gameStorage.setItem('avoidCollisionHighScore', highScore);
                 document.getElementById('highScore').textContent = highScore;
             }
+            players.record({score: highScore});
             document.getElementById('bestScore').textContent = highScore;
             
             // Clear remaining obstacles, bullets, enemy bullets and popups

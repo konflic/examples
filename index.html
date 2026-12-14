@@ -12,6 +12,12 @@
         h1 { margin: 0; color: var(--text); font-size: clamp(2.2rem, 5vw, 3.8rem); line-height: 1.05; letter-spacing: -.065em; font-weight: 820; }
         .library-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
         #catalog-filter { cursor: pointer; font-size: .9rem; color: var(--muted); }
+        .player-tools, #recent-games { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+        .player-tools { margin-bottom: 12px; }
+        .player-tools input, .player-tools select { max-width: 13em; }
+        #recent-games { margin-bottom: 24px; }
+        #recent-games a { color: var(--accent); text-underline-offset: 3px; }
+        #player-error { color: var(--text); }
         .game-card { color: var(--text); text-decoration: none; }
         .shelves { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 28px 30px; }
         .shelf { scroll-margin-top: 72px; }
@@ -50,6 +56,13 @@
             <h1>Game library</h1>
             <label id="catalog-filter" hidden><input type="checkbox" id="show-all"> Show all games</label>
         </div>
+        <form class="player-tools" id="players">
+            <label>Player <select id="player"></select></label>
+            <input id="player-name" aria-label="New player name" placeholder="New player name" required maxlength="20">
+            <button type="submit">Add player</button>
+            <small id="player-error" role="status"></small>
+        </form>
+        <nav id="recent-games" aria-label="Recently played"></nav>
         <div id="games-grid" class="shelves"></div>
     </main>
     <script>
@@ -98,6 +111,23 @@
         ]]
     ];
     const mobile = matchMedia('(pointer: coarse)'), showAll = document.getElementById('show-all');
+    const playerPicker = document.getElementById('player');
+    playerPicker.onchange = () => players.select(playerPicker.selectedIndex);
+    document.getElementById('players').onsubmit = event => {
+        event.preventDefault();
+        document.getElementById('player-error').textContent =
+            players.add(document.getElementById('player-name').value.trim()) || '';
+    };
+    function playerSummary(url) {
+        const {cleared,total,stars,firstTry,score,altitude} = players.result(url);
+        return [
+            cleared ? (cleared === total ? '🏆 ' : '') + cleared + '/' + total + ' cleared' : '',
+            stars ? '★ ' + stars : '',
+            firstTry != null ? 'Best first try ' + firstTry + '/6' : '',
+            score ? 'High score ' + score : '',
+            altitude ? 'Best altitude ' + altitude + ' m' : ''
+        ].filter(Boolean).join(' · ');
+    }
     function card([url,name,description,art,device]) {
         const a = document.createElement('a');
         a.className = 'game-card'; a.href = url;
@@ -113,6 +143,13 @@
             a.firstElementChild.append(image);
         }
         a.querySelector('strong').textContent=name; a.querySelector('small').textContent=description;
+        const summary = playerSummary(url);
+        if (summary) {
+            const record = document.createElement('small');
+            record.className = 'device';
+            record.textContent = summary;
+            a.querySelector('.card-copy').append(record);
+        }
         if (device) {
             const note=document.createElement('small'); note.className='device'; note.textContent=device; a.querySelector('.card-copy').append(note);
         }
@@ -120,6 +157,21 @@
     }
     function render() {
         document.getElementById('catalog-filter').hidden=!mobile.matches;
+        playerPicker.replaceChildren(...players.profiles().map(name => new Option(name)));
+        playerPicker.selectedIndex = players.id;
+        const recent = document.getElementById('recent-games');
+        recent.replaceChildren();
+        const catalog = shelves.flatMap(shelf => shelf[2]);
+        for (const url of players.recent()) {
+            const entry = catalog.find(game => game[0] === url);
+            if (!entry || (mobile.matches && !showAll.checked && entry[4])) continue;
+            const link = document.createElement('a');
+            link.href = entry[0];
+            const resumes = ['labyrinth.html', 'valley-builders.html', 'missing-letter.html', 'pixelart.html'].includes(url)
+                || players.result(url).total;
+            link.textContent = (resumes ? 'Continue ' : 'Play ') + entry[1];
+            recent.append(link);
+        }
         const sections=[];
         for (const [family,title,games] of shelves) {
             const visible = games.filter(g => !mobile.matches || showAll.checked || !g[4]);
@@ -131,6 +183,11 @@
         }
         document.querySelector('.shelves').replaceChildren(...sections);
     }
+    window.addEventListener('pageshow', event => { if (event.persisted) render(); });
+    window.addEventListener('storage', event => {
+        if (event.key === 'game-player') location.reload();
+        else if (/game-players|recent-games|result-/.test(event.key)) render();
+    });
     showAll.addEventListener('change', render); mobile.addEventListener('change', render); render();
     </script>
 </body>

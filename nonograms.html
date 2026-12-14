@@ -147,8 +147,8 @@
         let cellEls = [], hintUsed = 0;
 
         function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
-        function load(k, d) { const v = localStorage.getItem(k); return v === null ? d : Number(v); }
-        function save(k, v) { localStorage.setItem(k, String(v)); }
+        function load(k, d) { const v = gameStorage.getItem(k); return v === null ? d : Number(v); }
+        function save(k, v) { gameStorage.setItem(k, String(v)); }
 
         // ---------- Puzzle generation ----------
         function lineClues(line) {
@@ -444,7 +444,7 @@
             save('nono_solved', solvedEl.textContent);
             const lIdx = Number(levelSelect.value);
             const bestKey = 'nono_best_' + lIdx;
-            const prev = localStorage.getItem(bestKey);
+            const prev = gameStorage.getItem(bestKey);
             if (prev === null || elapsed < Number(prev)) {
                 save(bestKey, elapsed);
                 bestEl.textContent = fmtTime(elapsed);
@@ -491,7 +491,7 @@
                 hintUsed = 0;
                 mistakesEl.textContent = 0;
                 const bestKey = 'nono_best_' + lIdx;
-                bestEl.textContent = localStorage.getItem(bestKey) !== null ? fmtTime(Number(localStorage.getItem(bestKey))) : '–';
+                bestEl.textContent = gameStorage.getItem(bestKey) !== null ? fmtTime(Number(gameStorage.getItem(bestKey))) : '–';
                 startTime = performance.now();
                 clearInterval(timerId);
                 timerId = setInterval(updateTimer, 1000);
@@ -525,7 +525,7 @@
         modeBtns.erase.addEventListener('click', () => setMode('erase'));
         function updateBest() {
             const bestKey = 'nono_best_' + levelSelect.value;
-            bestEl.textContent = localStorage.getItem(bestKey) !== null ? fmtTime(Number(localStorage.getItem(bestKey))) : '–';
+            bestEl.textContent = gameStorage.getItem(bestKey) !== null ? fmtTime(Number(gameStorage.getItem(bestKey))) : '–';
         }
         levelSelect.addEventListener('change', () => { updateBest(); newGame(); });
 

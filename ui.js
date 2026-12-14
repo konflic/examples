@@ -4,6 +4,76 @@
    before the game's own inline script.
    ============================================================ */
 
+// Player zero keeps the original unprefixed saves. Bind each open game to
+// its starting player so a late save in another tab cannot cross profiles.
+const players = (() => {
+    function read(key) {
+        try { return localStorage.getItem(key); } catch { return null; }
+    }
+    function write(key, value) {
+        try { localStorage.setItem(key, value); return true; } catch { return false; }
+    }
+    function profiles() {
+        try {
+            const names = JSON.parse(read('game-players'));
+            if (Array.isArray(names) && names.length && names.every(n => typeof n === 'string')) return names;
+        } catch { /* Start with the existing saves. */ }
+        return ['Player 1'];
+    }
+    function current() {
+        const id = Number(read('game-player'));
+        return Number.isInteger(id) && profiles()[id] ? id : 0;
+    }
+    const id = current();
+    const prefix = id ? 'player-' + id + ':' : '';
+    const game = new URLSearchParams(location.search).get('game');
+    const page = location.pathname.split('/').pop() + (game ? '?game=' + encodeURIComponent(game) : '');
+    function load(key, fallback) {
+        try { return JSON.parse(read(prefix + key)) ?? fallback; } catch { return fallback; }
+    }
+    function recent() {
+        const list = load('recent-games', []);
+        return Array.isArray(list) ? list : [];
+    }
+    function result(url = page) {
+        return load('result-' + url, {});
+    }
+    function record(values) {
+        const next = {...result()};
+        for (const [key, value] of Object.entries(values)) {
+            if (Number.isFinite(value)) next[key] = Math.max(next[key] || 0, value);
+        }
+        write(prefix + 'result-' + page, JSON.stringify(next));
+    }
+    return {
+        id, current, profiles, recent, result, record, read, write,
+        storage: {
+            getItem: key => read(prefix + key),
+            setItem: (key, value) => write(prefix + key, value),
+            removeItem(key) {
+                try { localStorage.removeItem(prefix + key); } catch { /* Optional storage. */ }
+            }
+        },
+        visit() {
+            const list = [page, ...recent().filter(url => url !== page)].slice(0, 4);
+            write(prefix + 'recent-games', JSON.stringify(list));
+        },
+        select(index) {
+            if (profiles()[index] && write('game-player', index)) location.reload();
+        },
+        add(name) {
+            const names = profiles();
+            if (!name || names.some(n => n.toLowerCase() === name.toLowerCase())) return 'Choose a different name.';
+            if (!write('game-players', JSON.stringify([...names, name]))) return 'Enable browser storage to add players.';
+            this.select(names.length);
+        }
+    };
+})();
+const gameStorage = players.storage;
+window.addEventListener('pageshow', event => {
+    if (event.persisted && players.current() !== players.id) location.reload();
+});
+
 const desktopGameLayout = matchMedia('(min-width: 901px) and (min-height: 521px) and (pointer: fine)');
 
 // Canvas and grid games use this when measuring the space available for play.
@@ -185,6 +255,7 @@ function initGameControls() {
     if (onHub) {
         header.append(btn);
     } else {
+        players.visit();
         const fullscreen = addFullscreenToggle(menu);
         mountGameSidebar(header, menu, trigger, fullscreen, btn, home);
     }
@@ -199,11 +270,11 @@ function initGameControls() {
         btn.title = label;
         btn.setAttribute('aria-label', label);
     }
-    showTheme(localStorage.getItem('ui-theme') || 'dark');
+    showTheme(players.read('ui-theme') || 'dark');
     btn.addEventListener('click', () => {
         const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
         showTheme(theme);
-        localStorage.setItem('ui-theme', theme);
+        players.write('ui-theme', theme);
     });
 }
 

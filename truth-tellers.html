@@ -537,10 +537,10 @@
         function saveBest() {
             try {
                 const key = 'tt.best.' + difficulty;
-                const prev = localStorage.getItem(key);
+                const prev = gameStorage.getItem(key);
                 const cur = { time: elapsed, checks: checksUsed, hints: hintsUsed };
                 if (prev === null || elapsed < Number(JSON.parse(prev).time)) {
-                    localStorage.setItem(key, JSON.stringify(cur));
+                    gameStorage.setItem(key, JSON.stringify(cur));
                 }
             } catch (e) { /* ignore */ }
         }
@@ -673,7 +673,7 @@
         });
         diffSelect.addEventListener('change', () => {
             seed = 1 + Math.floor(Math.random() * 999999);
-            try { localStorage.setItem('truth.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
+            try { gameStorage.setItem('truth.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
             newGame();
         });
 
@@ -687,7 +687,7 @@
         // ─────────────────────── Init ───────────────────────
 
         try {
-            const prefs = JSON.parse(localStorage.getItem('truth.prefs') || 'null');
+            const prefs = JSON.parse(gameStorage.getItem('truth.prefs') || 'null');
             if (prefs && prefs.difficulty) diffSelect.value = prefs.difficulty;
         } catch (e) { /* ignore */ }
         readURL();

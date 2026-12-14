@@ -776,6 +776,7 @@
                 const result = document.getElementById('level-complete');
                 if (allPlantsWatered && result.style.display !== 'block') {
                     const stars = tank >= plants.length * 60 ? 3 : tank >= plants.length * 30 ? 2 : 1;
+                    players.record({stars});
                     result.querySelector('p').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars) +
                         ' · All plants watered with ' + tank + ' drops left.';
                     celebrateWin();

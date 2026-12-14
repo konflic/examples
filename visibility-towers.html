@@ -673,8 +673,8 @@
         function saveBest() {
             try {
                 const key = 'vt.best.' + difficulty;
-                const prev = localStorage.getItem(key);
-                if (prev === null || elapsed < Number(prev)) localStorage.setItem(key, String(elapsed));
+                const prev = gameStorage.getItem(key);
+                if (prev === null || elapsed < Number(prev)) gameStorage.setItem(key, String(elapsed));
             } catch (e) { /* ignore */ }
         }
 
@@ -879,11 +879,11 @@
 
         // Load saved difficulty preference
         try {
-            const prefs = JSON.parse(localStorage.getItem('vt.prefs') || 'null');
+            const prefs = JSON.parse(gameStorage.getItem('vt.prefs') || 'null');
             if (prefs && prefs.difficulty) diffSelect.value = prefs.difficulty;
         } catch (e) { /* ignore */ }
         diffSelect.addEventListener('change', () => {
-            try { localStorage.setItem('vt.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
+            try { gameStorage.setItem('vt.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
         });
         readURL();
         newGame();

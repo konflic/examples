@@ -318,9 +318,9 @@
         const undoStack = [], redoStack = [];
         const undoButton = document.getElementById('undo');
         const redoButton = document.getElementById('redo');
-        let fine = localStorage.getItem('pixelart-grid-fine') === '1';
+        let fine = gameStorage.getItem('pixelart-grid-fine') === '1';
         try {
-            const rawDrawing = localStorage.getItem('pixelart-drawing');
+            const rawDrawing = gameStorage.getItem('pixelart-drawing');
             if (rawDrawing) {
                 const drawing = JSON.parse(rawDrawing);
                 // Old saves stored coordinates at the selected grid density.
@@ -338,7 +338,7 @@
         let lastKey = null;
         gridBtn.classList.toggle('active', fine);
         gridBtn.title = fine ? 'Switch to big squares' : 'Switch to small squares';
-        let level = parseInt(localStorage.getItem('pixelart-intensity'), 10) || 5;
+        let level = parseInt(gameStorage.getItem('pixelart-intensity'), 10) || 5;
         level = Math.min(5, Math.max(1, level));
         let selectedBase = CORE_COLORS[0];
         let selectedColor = colorAtIntensity(selectedBase, level);
@@ -347,7 +347,7 @@
         let saveTimer = null;
 
         function saveDrawing() {
-            localStorage.setItem('pixelart-drawing', JSON.stringify({pixels: [...painted]}));
+            gameStorage.setItem('pixelart-drawing', JSON.stringify({pixels: [...painted]}));
         }
 
         function scheduleSave() {
@@ -378,7 +378,7 @@
                 dot.classList.toggle('active', idx === i - 1);
             });
             refreshPalette();
-            localStorage.setItem('pixelart-intensity', i);
+            gameStorage.setItem('pixelart-intensity', i);
         }
 
         for (let i = 1; i <= 5; i++) {
@@ -430,10 +430,10 @@
             palette.classList.toggle('expanded', expanded);
             colorsToggle.textContent = expanded ? '−' : '+';
             colorsToggle.title = expanded ? 'Show fewer colors' : 'Show more colors';
-            localStorage.setItem('pixelart-colors-expanded', expanded ? '1' : '0');
+            gameStorage.setItem('pixelart-colors-expanded', expanded ? '1' : '0');
         }
 
-        setColorsExpanded(localStorage.getItem('pixelart-colors-expanded') === '1');
+        setColorsExpanded(gameStorage.getItem('pixelart-colors-expanded') === '1');
 
         colorsToggle.addEventListener('click', () => {
             setColorsExpanded(!palette.classList.contains('expanded'));
@@ -584,7 +584,7 @@
             fine = !fine;
             gridBtn.classList.toggle('active', fine);
             gridBtn.title = fine ? 'Switch to big squares' : 'Switch to small squares';
-            localStorage.setItem('pixelart-grid-fine', fine ? '1' : '0');
+            gameStorage.setItem('pixelart-grid-fine', fine ? '1' : '0');
             layout();
         });
 

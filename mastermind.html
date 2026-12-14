@@ -217,8 +217,8 @@
         function possibilities(c) { return c.dup ? Math.pow(c.colors, c.pegs) : factorial(c.colors) / factorial(c.colors - c.pegs); }
 
         // Persistence
-        function load(k, d) { const v = localStorage.getItem(k); return v === null ? d : Number(v); }
-        function save(k, v) { localStorage.setItem(k, String(v)); }
+        function load(k, d) { const v = gameStorage.getItem(k); return v === null ? d : Number(v); }
+        function save(k, v) { gameStorage.setItem(k, String(v)); }
 
         function buildLevelOptions() {
             LEVELS.forEach((c, i) => {
@@ -345,7 +345,7 @@
         function updateStats() {
             winsEl.textContent = load('mm_wins', 0);
             lossesEl.textContent = load('mm_losses', 0);
-            const best = localStorage.getItem('mm_best_' + levelSelect.value);
+            const best = gameStorage.getItem('mm_best_' + levelSelect.value);
             bestEl.textContent = best === null ? '–' : best;
             attemptsEl.textContent = attempts;
             maxAttemptsEl.textContent = cfg ? cfg.max : '–';
@@ -447,7 +447,7 @@
                 const t = cfg.time > 0 ? Math.max(0, cfg.time - timeLeft) : 0;
                 winsEl.textContent = load('mm_wins', 0) + 1;
                 save('mm_wins', winsEl.textContent);
-                const prevBest = localStorage.getItem('mm_best_' + levelSelect.value);
+                const prevBest = gameStorage.getItem('mm_best_' + levelSelect.value);
                 if (prevBest === null || attempts < Number(prevBest)) {
                     save('mm_best_' + levelSelect.value, attempts);
                     bestEl.textContent = attempts;

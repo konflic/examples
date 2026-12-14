@@ -16,7 +16,7 @@
     const backward = document.getElementById('backward');
     const forward = document.getElementById('forward');
     const topView = document.getElementById('top-view');
-    try { topView.checked = localStorage.getItem('parking-view') === 'top'; } catch { /* Optional preference. */ }
+    try { topView.checked = gameStorage.getItem('parking-view') === 'top'; } catch { /* Optional preference. */ }
     let cars, selected, history, spaces, solved, drag, level, groundTap;
     const campaign = createPuzzleCampaign({
         levels: parkingLevels,
@@ -259,7 +259,7 @@
         cancelDrag();
         view = null;
         groundTap = false;
-        try { localStorage.setItem('parking-view', topView.checked ? 'top' : 'angled'); } catch { /* Optional preference. */ }
+        try { gameStorage.setItem('parking-view', topView.checked ? 'top' : 'angled'); } catch { /* Optional preference. */ }
         showSelection();
     });
     const resize = new ResizeObserver(redraw);

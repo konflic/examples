@@ -20,13 +20,13 @@ function startBuilder(){
     const storage=id=>'valley-site-v1-'+id;
     const active=()=>s.vehicles[s.active];
     function save(){
-        try{localStorage.setItem(storage(job.id),JSON.stringify(s));}catch{/* Storage is optional. */}
+        try{gameStorage.setItem(storage(job.id),JSON.stringify(s));}catch{/* Storage is optional. */}
     }
     function read(j){
         const completed=jobs.filter((_,i)=>$('level-picker').options[i]?.textContent.endsWith('✓')).map(site=>site.id);
         const fresh=createSite(j,completed);
         try{
-            const data=JSON.parse(localStorage.getItem(storage(j.id)));
+            const data=JSON.parse(gameStorage.getItem(storage(j.id)));
             if(data && Number.isInteger(data.stage) && data.stage>=0 && data.stage<=j.stages.length &&
                 data.won===(data.stage===j.stages.length) && data.edits && data.done && data.stock &&
                 Object.keys(fresh.vehicles).every(id=>{
@@ -37,7 +37,7 @@ function startBuilder(){
         }catch{/* Begin a new site if the saved record is unreadable. */}
         return fresh;
     }
-    function forget(j){try{localStorage.removeItem(storage(j.id));}catch{/* Optional. */}}
+    function forget(j){try{gameStorage.removeItem(storage(j.id));}catch{/* Optional. */}}
     function focusBoard(){
         const menu=$('game-menu');if(menu?.matches(':popover-open'))menu.hidePopover();
         canvas.focus({preventScroll:true});
@@ -243,14 +243,14 @@ function startBuilder(){
     }
     const campaignKey = 'valley-builders-campaign-v2';
     // The original 16 projects were stored by their position on the map.
-    if (!localStorage.getItem(campaignKey)) {
+    if (!gameStorage.getItem(campaignKey)) {
         try {
-            const old = JSON.parse(localStorage.getItem('valley-builders-campaign-v1'));
+            const old = JSON.parse(gameStorage.getItem('valley-builders-campaign-v1'));
             if (old && Array.isArray(old.cleared)) {
                 const original = ['driveway','footbridge','garden','wall','shed','cottage','drain','retaining',
                     'library','quarry','farmbridge','wetland','terraces','fire','flood','square'];
                 const index = i => jobs.findIndex(job => job.id === original[i]);
-                localStorage.setItem(campaignKey, JSON.stringify({level:index(old.level), cleared:old.cleared.map(index)}));
+                gameStorage.setItem(campaignKey, JSON.stringify({level:index(old.level), cleared:old.cleared.map(index)}));
             }
         } catch { /* Start a fresh campaign if the old save is unavailable. */ }
     }

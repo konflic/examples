@@ -39,7 +39,8 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
     const validLevel = n => Number.isInteger(n) && n >= 0 && n < count;
     const storageKey = () => 'missing-letter-v1-' + lang;
     function save(resumeAt) {
-        try { localStorage.setItem(storageKey(), JSON.stringify({level:resumeAt,cleared:[...cleared]})); }
+        players.record({cleared: cleared.size, total: count});
+        try { gameStorage.setItem(storageKey(), JSON.stringify({level:resumeAt,cleared:[...cleared]})); }
         catch { /* Play still works without storage. */ }
     }
     function levelName(i) { return labels.level+' '+(i+1)+(cleared.has(i) ? ' ✓' : ''); }
@@ -81,8 +82,8 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
         labels = copy[lang];
         let saved;
         try {
-            saved = JSON.parse(localStorage.getItem(storageKey()));
-            localStorage.setItem('missing-letter-language',lang);
+            saved = JSON.parse(gameStorage.getItem(storageKey()));
+            gameStorage.setItem('missing-letter-language',lang);
         } catch { /* Start a fresh session. */ }
         cleared = new Set(Array.isArray(saved?.cleared) ? saved.cleared.filter(validLevel) : []);
         document.documentElement.lang = language.value = lang;
@@ -106,6 +107,6 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
     function nextPicture() { showLevel(following); game.focusBoard(); }
     next.onclick = nextPicture;
     let initial = navigator.language.startsWith('ru') ? 'ru' : 'en';
-    try { initial = localStorage.getItem('missing-letter-language') || initial; } catch { /* Use browser language. */ }
+    try { initial = gameStorage.getItem('missing-letter-language') || initial; } catch { /* Use browser language. */ }
     setLanguage(initial);
 })();

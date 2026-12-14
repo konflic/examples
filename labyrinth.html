@@ -102,7 +102,7 @@
         // ─────────────────────── State ───────────────────────
         let progress = { unlocked: 1, best: {} };
         try {
-            const p = JSON.parse(localStorage.getItem(STORE_KEY));
+            const p = JSON.parse(gameStorage.getItem(STORE_KEY));
             if (p && p.unlocked >= 1 && p.best) progress = p;
         } catch (e) { /* corrupted storage — start fresh */ }
 
@@ -125,7 +125,7 @@
 
         // ─────────────────────── Progress ───────────────────────
         function saveProgress() {
-            try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) { /* quota */ }
+            try { gameStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) { /* quota */ }
         }
 
         // ─────────────────────── Level lifecycle ───────────────────────
@@ -222,6 +222,8 @@
             }
             const b = keyedRecord();
             bestEl.textContent = b ? b[0] + ' / ' + fmtTime(b[1]) : '–';
+            players.record({cleared: Object.keys(progress.best).length, total: LEVELS,
+                stars: Object.values(stars).reduce((sum, n) => sum + n, 0)});
             solvedEl.textContent = Object.keys(progress.best).length + '/' + LEVELS;
         }
 
@@ -238,7 +240,7 @@
             clearInterval(timerId); timerId = null;
             elapsed = Date.now() - startTime;
             timerEl.textContent = fmtTime(elapsed);
-            celebrateWin();
+            celebrateWin(level % 20 === 0 ? 'World ' + level / 20 + ' complete!' : '');
             uiAudio.win();
             const prev = keyedRecord();
             const isRecord = !prev || moves < prev[0] || (moves === prev[0] && elapsed < prev[1]);

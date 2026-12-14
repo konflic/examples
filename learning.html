@@ -102,12 +102,12 @@
         const word = deck[round - 1][0];
         if (firstTry) review.delete(word);
         else review.add(word);
-        try { localStorage.setItem('word-review-' + language.value, JSON.stringify([...review])); }
+        try { gameStorage.setItem('word-review-' + language.value, JSON.stringify([...review])); }
         catch { /* Continue without saved practice. */ }
     }
     function practiceDeck() {
         let saved;
-        try { saved = JSON.parse(localStorage.getItem('word-review-' + language.value)); }
+        try { saved = JSON.parse(gameStorage.getItem('word-review-' + language.value)); }
         catch { /* Start with a new deck. */ }
         review = new Set(Array.isArray(saved) ? saved : []);
         const shuffled = shuffle(words);
@@ -163,7 +163,9 @@
         feedback.textContent = 'Correct!';
         next.textContent = round === rounds ? 'Play again' : 'Next round';
         if (round === rounds) {
-            feedback.textContent = 'Finished! ' + points + ' of ' + rounds + ' on your first try.';
+            const stars = points === rounds ? 3 : points >= 4 ? 2 : 1;
+            players.record({firstTry: points, stars});
+            feedback.textContent = '★'.repeat(stars) + ' Finished! ' + points + ' of ' + rounds + ' on your first try.';
         }
         if (celebrateAnswer || round === rounds) celebrateWin();
         next.hidden = false;

@@ -19,7 +19,7 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, 
     const valid = index => Number.isInteger(index) && index >= 0 && index < levels.length;
     let saved;
     try {
-        saved = JSON.parse(localStorage.getItem(storageKey)) || {};
+        saved = JSON.parse(gameStorage.getItem(storageKey)) || {};
     } catch {
         saved = {};
     }
@@ -27,8 +27,9 @@ function createPuzzleCampaign({levels, storageKey, loadLevel, undo, focusBoard, 
     let levelSolved = false;
     const cleared = new Set(Array.isArray(saved.cleared) ? saved.cleared.filter(valid) : []);
     function save() {
+        players.record({cleared: cleared.size, total: levels.length});
         try {
-            localStorage.setItem(storageKey, JSON.stringify({level, cleared: [...cleared]}));
+            gameStorage.setItem(storageKey, JSON.stringify({level, cleared: [...cleared]}));
         } catch { /* Play can continue with browser storage disabled. */ }
     }
     function optionName(index) {
