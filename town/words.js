@@ -139,6 +139,7 @@ function trainView(g) {
     });
     v.add('tunnel',8,4,{action:'tunnel',label:'➜'});
     v.wagons=g.train;
+    if(g.train.length) v.hint='🚂  '+g.train.join(' · ')+'    →    '+tr(g,'Tunnel','Тоннель');
     v.button('undo',tr(g,'Uncouple','Отцепить'));
     if(g.mode!=='repair') v.button('reverse',tr(g,'Reverse wagons','Развернуть вагоны'));
     v.read=g.target;

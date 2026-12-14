@@ -1,4 +1,4 @@
-import {tr,scene,win,effect,row,sum,shuffled,clamp,say} from './common.js';
+import {tr,scene,win,effect,row,sum,shuffled} from './common.js';
 
 const cargo=[
     ['melon','watermelons','арбузы'],['box','parcels','посылки'],['wheel','wheels','колёса'],
@@ -18,7 +18,7 @@ function startDelivery(g) {
     if(chapter===3) g.orders=[2+i%2,count-2-i%2];
     if(chapter===4) g.orders=[1+i%3,2+i%2,2+(i*3)%4];
     if(chapter===5) g.orders=[2+i%3,1+i%2,3+i%3];
-    g.trip=0;
+
 }
 function deliveryView(g) {
     const [model,en,ru]=cargo[g.cargo];
@@ -28,21 +28,23 @@ function deliveryView(g) {
     const hint=g.level>=30&&g.level<50 ?
         tr(g,'Load all orders in one trip. Each stop takes its share.','Загрузи все заказы за один рейс. На остановках оставляй нужное количество.') :
         tr(g,'Load one at a time. Drive to each address in order.','Бери по одному. Развези заказы по порядку.');
-    const v=scene(tr(g,en,ru)+'   '+order,loading || hint,'road','truck');
+    const v=scene(tr(g,en,ru)+'   →   '+order,loading || hint,'road','truck');
     v.load=Array(g.amount).fill(model);
     v.badge=g.amount+' / '+g.capacity;
     v.speed=1/(1+g.amount*.065);
     for(let i=0;i<(g.split?2:1);i++){
         const z=g.split?row(i,2,5):0;
-        v.add('warehouse',-7,z,{action:'load'+i,label:(g.split?'AB'[i]+' ':'')+'+1',color:'#509aae'});
-        v.add(model,-5.3,z,{scale:.7});
+        v.add('warehouse',-7,z,{action:'load'+i,dockX:-4,dock:z,label:(g.split?'AB'[i]+' ':'')+'+1',color:'#509aae'});
+        v.add(model,-6.85,z+1.53,{scale:.7,action:'load'+i,dockX:-4,dock:z});
     }
     g.orders.forEach((n,i)=>{
         const z=row(i,g.orders.length,3.8);
-        v.add('house',7,z,{action:i<g.stop?null:'stop'+i,label:address(g,i)+' '+(i<g.stop?'✓':n),
+        v.add('house',7,z,{action:i<g.stop?null:'stop'+i,dockX:3.85,dock:z,label:address(g,i)+' '+(i<g.stop?'✓':n),
             color:['#faab51','#7fa1d8','#ce7d83'][i]});
         for(let j=0;j<(g.delivered[i]||0);j++) v.add(model,5.25-j%3*.65,z+.5-Math.floor(j/3)*.65,{scale:.4});
     });
+    if(g.level>=30&&g.level<50) v.hint=tr(g,'Bring all orders. Set the quantity to leave at each stop before arriving.','Привези все заказы. Перед остановкой выбери, сколько оставить.');
+    if(g.level>=50) v.hint=tr(g,'Only five slots. Go back to the warehouse for the next load.','В кузове пять мест. Возвращайся на склад за грузом.');
     v.button('minus',tr(g,'Unload one','Выгрузить 1'));
     if(g.level>=30&&g.level<50) v.button('share',tr(g,'Set drop size','Сколько оставить')+' · '+(g.share||0));
     return v;
@@ -98,12 +100,13 @@ function jumpView(g) {
     const power=(g.double?'('+g.springs.join(' + ')+')':g.springs[0])+(g.mult>1?' × 2':'')+extra;
     const v=scene(power+'  →  ⚑ '+g.distance,
         tr(g,'Space winds the spring. Press Enter to jump exactly onto the flag.','Пробел сжимает пружину. Enter — прыгнуть точно к флагу.'),'jump',null);
-    v.add('platform',-8,0,{color:'#5d9bb4'});
-    for(let i=1;i<=g.distance;i++) v.add(i===g.distance?'platform':'pad',-8+i*1.28,0,
+    const start=-g.distance*.64;
+    v.add('platform',start,0,{color:'#5d9bb4'});
+    for(let i=1;i<=g.distance;i++) v.add(i===g.distance?'platform':'pad',start+i*1.28,0,
         {label:String(i),color:i===g.distance?'#70cc83':'#8bd2ef',scale:i===g.distance?.83:.76});
     const d=g.fx?.type==='jump'?g.fx.distance:0;
-    v.add('car',-8,0,{y:.7,angle:Math.PI/2,launch:d,hat:g.boost<0,scale:1.15});
-    v.add('flag',-8+g.distance*1.28,-1.7);
+    v.add('car',start,0,{y:.7,angle:Math.PI/2,launch:d,hat:g.boost<0,scale:1.15});
+    v.add('flag',-start,-1.7);
     if(g.mult>1) v.add('spring',-8,-2.5,{label:'×2'});
     if(g.boost>0) v.add('belt',-8,2.4,{label:'+'+g.boost});
     for(let i=0;i<g.springs.length;i++) if(i===0||g.double)

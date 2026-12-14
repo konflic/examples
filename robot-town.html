@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Robot Town</title>
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="town/town.css">
+    <script src="ui.js"></script>
+    <script type="module" src="town/play.js"></script>
+</head>
+<body class="game-page town-page">
+    <aside data-game-menu="all" id="town-menu">
+        <label><span id="travel-title">Travel to</span><select id="travel"></select></label>
+        <label><span id="lang-title">Language</span>
+            <select id="language"><option value="en">English</option><option value="ru">Русский</option></select>
+        </label>
+        <label><input id="voice" type="checkbox"> <span id="voice-title">Sound &amp; speech</span></label>
+        <label><input id="motion" type="checkbox"> <span id="motion-title">Less motion</span></label>
+        <button id="garage">Garage</button>
+        <button id="album">Album</button>
+        <details class="game-rules"><summary id="rules-title">How to play</summary><p id="rules"></p></details>
+    </aside>
+    <main id="town">
+        <header class="town-bar">
+            <button id="home">⌂ Town</button>
+            <h1 id="place">Robot Town</h1>
+            <select id="level" aria-label="Mission"></select>
+            <button id="free">Free play</button>
+            <button id="restart">↻ Restart</button>
+            <button id="stars">★ 0</button>
+        </header>
+        <section id="objective">
+            <div><h2 id="goal">Robot Town</h2><p id="instruction">Loading…</p></div>
+            <button id="listen">♫ Listen</button>
+        </section>
+        <div id="field">
+            <canvas id="world" tabindex="0" aria-label="Robot Town" aria-describedby="instruction rules"></canvas>
+            <canvas id="labels" aria-hidden="true"></canvas>
+            <output id="message" role="status"></output>
+        </div>
+        <footer id="actions"></footer>
+    </main>
+    <dialog id="collection" aria-labelledby="dialog-title">
+        <header><h2 id="dialog-title"></h2><button id="close" aria-label="Close">✕</button></header>
+        <section id="contents"></section>
+    </dialog>
+    <noscript>Robot Town needs JavaScript.</noscript>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import {places,place,tr,scene,win,clamp} from './common.js';
+import {places,place,tr,scene,clamp} from './common.js';
 import {words,yardOrder,inventions} from './words.js';
 import {numbers} from './numbers.js';
 import {studio} from './studio.js';
@@ -12,6 +12,7 @@ export function town(lang='en') {
 }
 export function quest(t) {
     const adventure=[
+        ['yard',0,'A mouse stole Pip’s parts. Make a cat to catch it!','Мышка утащила детали Пипа. Создай кота!'],
         ['yard',yardOrder(t).indexOf(11),'Pip needs a leg. Make one in the Junkyard.','Пипу нужна нога. Сделай её на свалке.'],
         ['delivery',0,'Take three bolts to the repair crew.','Отвези три болта мастерам.'],
         ['hospital',0,'Fit the new leg and batteries. Test Pip!','Установи ногу и батареи. Проверь Пипа!'],
@@ -38,7 +39,7 @@ export function view(t,g) {
     for(const p of places) {
         const done=Object.keys(t.done).filter(k=>k.startsWith(p.id+'-')).length;
         v.add('shop',p.x,p.z-.36,{action:p.id,color:p.color,sign:p.sign,kind:p.id,
-            label:(done===p.count?'★ ':'')+p[t.lang],dock:p.z+1.46,highlight:p.id===mission?.[0],built:done>0});
+            scale:.84,label:(done===p.count?'★ ':'')+p[t.lang],dock:p.z+1.46,highlight:p.id===mission?.[0],built:done>0});
     }
     if(t.friend) v.pet='bot';
     if(t.pet) v.companion=t.pet;
@@ -55,7 +56,7 @@ export function finish(t,g) {
     t.done[k]=true;
     if(g.id===mission?.[0]&&g.level===mission[1]) {
         t.story++;
-        if(t.story===3) t.friend=true;
+        if(t.story===4) t.friend=true;
     }
     if(g.id==='yard') {
         const model=inventions[g.item][0];
@@ -75,7 +76,7 @@ export function advance(g,dt) {
     if(g.fx.left<=0) g.fx=null;
 }
 export function dock(o) {
-    return {x:o.x,z:o.dock??Math.min(5.5,o.z+.95),action:o.action};
+    return {x:o.dockX??o.x,z:o.dock??Math.min(5.5,o.z+.95),action:o.action};
 }
 export function move(g,dx,dz,dt,speed=1) {
     const length=Math.hypot(dx,dz);

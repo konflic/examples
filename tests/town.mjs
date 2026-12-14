@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict';
 import {places,total,sum} from '../town/common.js';
 import {town,start,perform,advance,view,finish,quest,dock} from '../town/world.js';
+import {model} from '../town/models.js';
+import {actors} from '../town/stage.js';
 import {word,inventions} from '../town/words.js';
 
+function render(t,g) {
+    const v=view(t,g);
+    for(const o of actors(g,v,0)) {
+        const parts=model(o);
+        assert.ok(parts.length && Number.isFinite(o.x+o.z),o.type);
+        for(const [type,color,...coords] of parts) {
+            assert.ok(type&&color&&coords.every(Number.isFinite),o.type+' has invalid geometry');
+        }
+    }
+}
 function play(t,g) {
     // All choices must be available as a button or a reachable object in this scene.
     return function act(action) {
@@ -14,6 +26,8 @@ function play(t,g) {
             g.x=point.x;g.z=point.z;
         }
         perform(g,action);
+        advance(g,.11);
+        render(t,g);
         advance(g,10);
     };
 }
@@ -85,11 +99,12 @@ function solve(t,g) {
 
 for(const lang of ['en','ru']) {
     const t=town(lang);
+    render(t,start(t));
     for(const p of places) for(let n=0;n<p.count;n++) solve(t,start(t,p.id,n));
     assert.equal(Object.keys(t.done).length,total);
     console.log(lang,total,'missions solved');
     const story=town(lang);
-    for(let i=0;i<4;i++) {
+    for(let i=0;i<5;i++) {
         const [id,n]=quest(story);
         solve(story,start(story,id,n));
     }

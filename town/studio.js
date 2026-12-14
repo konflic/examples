@@ -25,7 +25,7 @@ function hospitalView(g) {
     v.add('turntable',0,1);
     v.add('patient',0,1,{parts:g.parts,scale:1.55,y:.4});
     parts.forEach(([model],i)=>{
-        const label=g.level<4&&!g.free?(g.parts[i]+' / '+g.goal[i]):partName(g,i)+' '+g.parts[i];
+        const label=partName(g,i)+' '+g.parts[i]+(g.free?'':'/'+g.goal[i]);
         v.add(model,i<3?-6.5:6.5,row(i%3,3,3.8),{label,action:'part'+i,scale:1.1});
     });
     v.button('plus',tr(g,'+ Attach','+ Добавить'),!g.remove);
@@ -43,7 +43,7 @@ function hospitalAct(g,a) {
         effect(g,'fit',partName(g,i)+' '+g.parts[i],.42,{model:parts[i][0],from:i<3?-6.5:6.5,z:row(i%3,3,3.8)});
     }
     if(a==='test') {
-        const [wheels,arms,legs,eyes,batteries,fans]=g.parts;
+        const [wheels,,legs,,batteries,fans]=g.parts;
         const motion=!batteries?'sleep':fans?'fly':wheels?'roll':legs%2?'spin':legs>2?'crawl':legs?'walk':'hop';
         const i=g.goal.findIndex((n,i)=>g.parts[i]!==n);
         const ok=i===-1||g.free;
@@ -76,7 +76,8 @@ function trafficView(g) {
     };
     const v=scene(goals[g.mode],tr(g,'Green moves one vehicle. Red closes the gate and checks the count.','Зелёный пропускает одну машину. Красный закрывает ворота и проверяет счёт.'),'traffic',null);
     v.add('signal',-1,-1.7,{green:g.green,label:g.sent.map(c=>c.letter).join('')||String(g.sent.length)});
-    g.queue.slice(0,4).forEach((car,i)=>v.add(car.type,-2-i*2.15,1,{angle:Math.PI/2,color:car.blue?'#318ceb':'#f4814e',label:car.letter,scale:.82}));
+    g.queue.slice(0,4).forEach((car,i)=>v.add(car.type,-2-i*2.15,1,{angle:Math.PI/2,color:car.blue?'#318ceb':'#f4814e',label:car.letter||(g.mode==='route'?tr(g,['Car','Bus','Truck'],['Авто','Автобус','Грузовик'])[vehicles.indexOf(car.type)] : ''),scale:.82}));
+    if(g.mode==='route') v.hint=tr(g,'Pick a destination, then press green.','Выбери адрес и нажми зелёную кнопку.');
     if(g.mode==='route') destinations.forEach((d,i)=>{
         v.add('house',7,row(i,3,3.8),{label:tr(g,...d),action:'route'+i,color:g.route===i?'#fbba46':'#849eb2'});
         v.button('route'+i,tr(g,...d),g.route===i);
