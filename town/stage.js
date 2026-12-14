@@ -188,6 +188,11 @@ export function actors(g,v,time) {
             const point=g.trail[start];
             const valid=point&&Math.hypot(point.x-x,point.z-z)>=1.2;
             x=valid?point.x:x-1.44;z=valid?point.z:z;
+            if(fx.type==='tunnel') {
+                const u=clamp(t*2-i/v.wagons.length,0,1);
+                x+=(8-x)*u;z+=(4-z)*u;
+                if(u===1)return;
+            }
             add('wagon',x,z,{scale:.79,label:String(label),angle:point?.angle||0});
         });
     }

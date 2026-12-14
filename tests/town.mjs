@@ -39,6 +39,7 @@ function solve(t,g) {
         act('take'+g.letters.indexOf(g.target[g.gap]));act('make');act('use');break;
     case 'train':
         for(const c of g.mode==='repair'?[g.target[g.missing]]:g.target) act('link'+g.letters.indexOf(c));
+        if(g.level>=8) repeat(g.target.length-2,'switch');
         act('tunnel');break;
     case 'monster':
         act('food'+[0,1,2,3,4,5,6,7,8][g.level]);act('feed');break;
@@ -117,3 +118,53 @@ for(const lang of ['en','ru']) {
     });
     assert.ok(!sandbox.won);
 }
+
+// A mistake must leave the relevant controls usable without a restart.
+{
+    const t=town(),g=start(t,'yard'),a=play(t,g);
+    a('take'+g.letters.findIndex(c=>c!=='T'));a('make');
+    assert.equal(g.made,undefined);
+    assert.equal(g.carry,null);
+    solve(t,g);
+}
+{
+    const t=town(),g=start(t,'delivery'),a=play(t,g);
+    for(let i=0;i<4;i++)a('load0');
+    a('stop0');assert.ok(!g.won);
+    a('minus');a('stop0');assert.ok(g.won);
+}
+{
+    const t=town(),g=start(t,'hospital',5),a=play(t,g);
+    a('part1');a('test');assert.ok(!g.won);
+    solve(t,g);
+}
+{
+    const t=town(),g=start(t,'train',14),a=play(t,g);
+    const original=[...g.letters];
+    a('link0');a('reverse');a('undo');
+    assert.deepEqual(g.letters,original);
+    solve(t,g);
+}
+{
+    const t=town(),g=start(t,'jump'),a=play(t,g);
+    a('pump0');a('jump');assert.ok(!g.won);
+    solve(t,g);
+}
+{
+    const t=town(),g=start(t,'race',4),a=play(t,g);
+    a('gate'+g.options.findIndex(c=>c!==g.answer));
+    assert.equal(g.gate,0);
+    solve(t,g);
+}
+{
+    const t=town(),g=start(t,'monster'),a=play(t,g);
+    a('food'+g.menu.find(i=>![0,5,6,7].includes(i)));a('feed');assert.ok(!g.won);
+    a('food7');a('feed');assert.ok(g.won);
+}
+{
+    const t=town(),g=start(t,'movie',0,true),a=play(t,g);
+    for(let i=0;i<3;i++)a('cycle0');
+    a('play');assert.ok(!g.won);
+    finish(t,g);assert.deepEqual(t.done,{});
+}
+console.log('Mistakes, retries, alternate solutions and free play passed');

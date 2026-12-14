@@ -129,7 +129,7 @@ function startTrain(g) {
     g.missing=n%g.target.length;
     if(g.train.length) g.train[g.missing]='＿';
     g.letters=nextLetters(g,g.mode==='repair'?[g.target[g.missing]]:[...g.target],Math.min(10,g.target.length+2));
-    g.history=[];
+    g.history=[];g.track=2;
 }
 function trainView(g) {
     const cue=g.mode==='sound'? '♫  '+tr(g,'Listen','Послушай') : g.mode==='repair'?g.train.join(' '):g.target.split('').join(' ');
@@ -138,6 +138,11 @@ function trainView(g) {
         if(letter) v.add('tile',row(i%5,5,3.55),i<5?-2.8:1.4,{label:letter,action:'link'+i});
     });
     v.add('tunnel',8,4,{action:'tunnel',label:'➜'});
+    if(g.level>=8) {
+        v.add('switch',-7.5,4,{action:'switch',label:tr(g,'Track','Путь')+' '+g.track});
+        v.button('switch',tr(g,'Track length','Длина пути')+' · '+g.track);
+        v.goal+='   ·   '+tr(g,'Match the track length','Подбери длину пути');
+    }
     v.wagons=g.train;
     if(g.train.length) v.hint='🚂  '+g.train.join(' · ')+'    →    '+tr(g,'Tunnel','Тоннель');
     v.button('undo',tr(g,'Uncouple','Отцепить'));
@@ -150,6 +155,7 @@ function trainAct(g,a) {
         const {i,train}=g.history.pop();
         g.letters[i]=g.original[i];g.train=train;
     }
+    if(a==='switch') g.track=g.track===8?2:g.track+1;
     if(a==='reverse') g.train.reverse();
     if(a.startsWith('link')) {
         if(g.train.length===g.target.length && !g.train.includes('＿')) {
@@ -163,7 +169,11 @@ function trainAct(g,a) {
         say(g,g.letters[i]);g.letters[i]=null;
     }
     if(a==='tunnel') {
-        if(g.train.join('')===g.target) {say(g,g.target);win(g,g.target+'!');}
+        if(g.level>=8&&g.train.length!==g.track) {
+            effect(g,'bump',tr(g,'Count the wagons and switch tracks.','Посчитай вагоны и переведи стрелку.'));
+        } else if(g.train.join('')===g.target) {
+            say(g,g.target);effect(g,'tunnel',g.target,1.3);win(g,g.target+'!');
+        }
         else {
             const i=[...g.target].findIndex((c,i)=>g.train[i]!==c);
             effect(g,'bump',tr(g,'Check wagon ','Проверь вагон ')+(i+1));

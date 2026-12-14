@@ -15,7 +15,7 @@ try {saved=JSON.parse(gameStorage.getItem(storage));}catch { /* Start in town. *
 const t=saved?.town?.done?saved.town:town();
 t.reduced??=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let g=saved?.game||start(t);
-let v,near,hover,route=[],lastTime=0,frame=0,dirty=true,noteUntil=0,repeat=0;
+let v,near,hover,route=[],lastTime=0,frame=0,dirty=true,noteUntil=0;
 const text=(en,ru)=>tr(t,en,ru);
 const townName=()=>text('Robot Town','Город роботов');
 const count=()=>Object.keys(t.done).length;
@@ -24,7 +24,7 @@ const currentQuest=()=>quest(t);
 const direct=()=>!v.vehicle;
 function save() {
     if(isTown()) t.home=[g.x,g.z];
-    gameStorage.setItem(storage,JSON.stringify({town:t,game:{...g,fx:null,speak:''}}));
+    gameStorage.setItem(storage,JSON.stringify({town:t,game:{...g,fx:null,photo:false,speak:''}}));
 }
 function updateLibrary() {
     players.record({cleared:count(),total,stars:count()});
@@ -35,6 +35,13 @@ function speak(line) {
     speechSynthesis.cancel();
     const speech=new SpeechSynthesisUtterance(line);
     speech.lang=t.lang==='ru'?'ru-RU':'en-US';speech.rate=.82;
+    const current=g;
+    speech.onerror=event=>{
+        if(g===current&&g.mode==='sound'&&!['canceled','interrupted'].includes(event.error)) {
+            g.showCue=true;
+            refresh();
+        }
+    };
     speechSynthesis.speak(speech);
 }
 function button(parent,label,fn,selected=false) {
@@ -89,12 +96,11 @@ function actions() {
     const add=(...args)=>button(footer,...args);
     const small=label=>{const el=document.createElement('small');el.textContent=label;footer.append(el);};
     if(g.won) {
-        if(g.fx) {small('★ '+g.note);return;}
+        if(g.fx) {small(g.note);return;}
         add(text('↻ Again','↻ Ещё раз'),()=>open(g.id,g.level));
         add(text('⌂ Town','⌂ Город'),()=>open('town'));
         const q=currentQuest();
-        if(g.storyStep&&q) add('★ '+place(q[0])[t.lang],()=>open(q[0],q[1]),true);
-        add(text('Next →','Далее →'),next,!g.storyStep||!q);
+        add(g.storyStep&&q?'★ '+place(q[0])[t.lang]+' →':text('Next →','Далее →'),next,true);
         return;
     }
     if(isTown()) {
@@ -113,6 +119,10 @@ function actions() {
 }
 function refresh() {
     v=view(t,g);near=nearest();
+    if(g.mode==='sound') {
+        if(!t.voice||!window.speechSynthesis||g.showCue) v.goal=v.read;
+        else v.button('reveal',text('Show letters','Показать буквы'));
+    }
     $('goal').textContent=v.goal;
     $('instruction').textContent=v.hint;
     $('listen').hidden=!t.voice||!window.speechSynthesis;
@@ -129,7 +139,11 @@ function open(id,level=t.levels[id]||0,free=false) {
     labelUI();refresh();save();focus();
     if(g.mode==='sound') speak(v.read);
 }
-function next() {open(g.id,(g.level+1)%place(g.id).count);}
+function next() {
+    const q=currentQuest();
+    if(g.storyStep&&q) open(q[0],q[1]);
+    else open(g.id,(g.level+1)%place(g.id).count);
+}
 function snapshot() {
     const thumb=document.createElement('canvas');
     thumb.width=240;thumb.height=Math.round(240*canvas.height/canvas.width);
@@ -139,7 +153,10 @@ function snapshot() {
     gameStorage.setItem('town-photo-'+key(g),thumb.toDataURL('image/webp',.68));
 }
 function act(action) {
-    if(!action||g.fx||g.won) return;
+    if(!action||g.won) return;
+    if(g.fx&&!['load','coil','drop','fit'].includes(g.fx.type))return;
+    g.fx=null;
+    if(action==='reveal') {g.showCue=true;refresh();focus();return;}
     if(action==='book') {book();return;}
     if(isTown()) {
         const q=currentQuest();
@@ -184,10 +201,8 @@ function tick(now) {
     const dt=Math.min(.06,(now-lastTime)/1000);lastTime=now;
     if($('collection').open)return;
     if(g.fx) {
-        const type=g.fx.type;
-        advance(g,t.reduced?dt*4:dt);
+        advance(g,t.reduced?g.fx.duration:dt);
         if(!g.fx) {
-            if(g.won&&type==='jump') g.note='★ '+g.note.replace(/^★ /,'');
             actions();
         }
         dirty=true;
@@ -238,7 +253,9 @@ canvas.onpointermove=event=>{
 };
 canvas.onpointerleave=()=>{hover=null;redraw();};
 canvas.onpointerdown=event=>{
-    if(event.button!==0||g.fx||g.won)return;
+    if(event.button!==0||g.won)return;
+    if(g.fx&&!['load','coil','drop','fit'].includes(g.fx.type))return;
+    g.fx=null;
     focus();
     const xy=point(event),action=renderer.hit(...xy);
     if(action)driveTo(action);
