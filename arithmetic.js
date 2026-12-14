@@ -35,16 +35,17 @@
         const gap = tokens.indexOf('?');
         byId('expression').textContent = tokens.join(' ');
         const number = n => String(n).replace('-','−');
-        const choices = new Set([answer]);
-        const variance = Math.max(3,Math.floor(cfg.max/6));
-        while (choices.size<6) {
-            let candidate = answer + (randInt(-variance,variance) || 1);
-            if (negatives.checked && Math.random()<.2) candidate = -candidate;
-            if (Math.random()<.2) candidate += randInt(-3,3);
-            if (negatives.checked || candidate >= 0) choices.add(candidate);
+        // Even a zero answer needs five distinct alternatives without negative numbers.
+        const variance = Math.max(5,Math.floor(cfg.max/6));
+        const alternatives = [];
+        for (let offset=1; offset<=variance; offset++) {
+            alternatives.push(answer+offset);
+            if (negatives.checked || answer>=offset) alternatives.push(answer-offset);
         }
+        if (negatives.checked && Math.abs(answer)*2>variance) alternatives.push(-answer);
+        const choices = [answer, ...shuffle(alternatives).slice(0,5)];
         tokens[gap] = number(answer);
-        const board = makeDeliveryBoard(tokens,gap,shuffle([...choices].map(number)));
+        const board = makeDeliveryBoard(tokens,gap,shuffle(choices.map(number)));
         const middle = board.tiles[Math.floor(board.tiles.length/2)].x;
         board.switchTile = {x:middle===board.slot.x ? middle+1 : middle, y:1};
         game.start(board,labels);
