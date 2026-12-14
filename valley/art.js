@@ -232,6 +232,16 @@ export function paintSite(canvas,job,s,camera,motion,effect,visitor,guide,depart
         }else {
             const [dx,dy]=dir[visitor.d];
             const b=(side,fwd,h,w,l,t,k)=>chip(v,x+dy*side+dx*fwd,y-dx*side+dy*fwd,z+h,dx?l:w,dx?w:l,t,k);
+            if (job.visitor === 'bus') {
+                b(0,0,.16,.68,1.48,.57,'loader');
+                for (const side of [-.32,.32]) {
+                    for (const f of [-.5,.5]) b(side,f,0,.12,.25,.24,'tire');
+                    for (const f of [-.48,-.16,.16,.48]) b(side,f,.44,.05,.22,.21,'glass');
+                }
+                b(0,.74,.43,.57,.04,.22,'glass');
+                b(0,0,.73,.68,1.48,.05,'cream');
+                return;
+            }
             const fire=job.visitor==='firetruck',lorry=job.visitor==='lorry';
             for(const side of [-.27,.27])for(const f of [-.28,.28])b(side,f,0,.13,.22,.21,'tire');
             b(0,0,.17,.65,1.02,.16,fire?'coral':'tipper');b(0,.27,.32,.55,.42,.32,'glass');
@@ -293,7 +303,7 @@ export function projectIcon(canvas,job){
     machinery(v,job.stages.some(st=>st.tasks.some(t=>t.op==='lift'))?'crane':'loader',.7,1.8,.025,0,null,0,0);
 }
 
-export function paintMap(canvas){
+export function paintMap(canvas, count){
     const w=canvas.width=800,h=canvas.height=460,c=canvas.getContext('2d');
     const paper=c.createLinearGradient(0,0,w,h);paper.addColorStop(0,'#e1e5b7');paper.addColorStop(1,'#b3cfa4');
     c.fillStyle=paper;c.fillRect(0,0,w,h);
@@ -302,9 +312,10 @@ export function paintMap(canvas){
     c.lineJoin=c.lineCap='round';
     function trail(color,width){
         c.beginPath();c.strokeStyle=color;c.lineWidth=width;
-        for(let i=0;i<16;i++){
+        for(let i=0;i<count;i++){
             const row=Math.floor(i/4),col=row%2?3-i%4:i%4;
-            if(!i)c.moveTo(100,58);else c.lineTo((col+.5)*w/4,(row+.5)*h/4);
+            const x = (col+.5)*w/4, y = (row+.5)*h/Math.ceil(count/4);
+            if(!i)c.moveTo(x,y);else c.lineTo(x,y);
         }
         c.stroke();
     }

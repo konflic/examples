@@ -28,8 +28,11 @@ const drain=column(9,4,3),retaining=row(8,5,3),library=row(8,5,3);
 const quarry=row(8,5,18),boardwalk=[[8,4],[9,4],[9,5],[9,6],[10,6]];
 const terrace=[[9,3],[12,3]],plots=[[9,6],[12,6]],bays=row(9,5,3);
 const channel=column(10,3,5),squareHall=row(12,4,2),squarePath=row(8,7,4);
+const practice = row(7,6,3), washout = row(8,5,2), schoolRoad = row(8,6,6), pier = row(10,8,4);
 export const jobs=[
-    {...driveway,chapter:'Learn the yard'},footbridge,
+    job('practice','First driveway','Load three scoops into the tipper. Spread and roll a short practice lane.','orchard',road(practice),{
+        chapter:'Learn the yard',visitor:'van',route:row(6,6,5)
+    }),footbridge,
     job('garden','Garden bed','Save the meadow topsoil, then use it to plant the cottage garden.','orchard',[
         stage('Lift the two squares of topsoil',dig(bed,'topsoil')),stage('Plant the garden with the saved soil',plant(bed))
     ],{visitor:'gardener',route:row(6,6,5)}),
@@ -55,9 +58,10 @@ export const jobs=[
         stage('Install the floor sections',install(library,'floor')),stage('Lift glazed wall panels',install(library,'glasswall')),
         stage('Join the roof trusses',install(library,'libraryroof'))
     ],{visitor:'family',route:row(6,6,7)}),
+    {...driveway,chapter:'Cross the valley'},
     job('quarry','Quarry road','Break the boulders and use their stone to build the quarry road.','quarry',[
         stage('Break the bedrock into gravel',work('break',quarry,'gravel')),stage('Grade the crushed stone',grade(quarry)),stage('Compact the haul road',roll(quarry))
-    ],{visitor:'lorry',route:[[6,5],[7,5],...quarry,[26,5]],rocks:quarry,width:28,chapter:'Cross the valley'}),
+    ],{visitor:'lorry',route:[[6,5],[7,5],...quarry,[26,5]],rocks:quarry,width:28}),
     job('farmbridge','Farm bridge','Give the loaded farm truck a crossing above the muddy ford.','creek',[
         stage('Improve the muddy ford',delivery([[8,9],[9,9]])),stage('Firm up the ford',grade([[8,9],[9,9]])),
         stage('Excavate both abutments',dig(banks)),stage('Pour the abutments',pour(banks)),
@@ -81,6 +85,24 @@ export const jobs=[
         stage('Cover the pipe with gravel',delivery([[10,5]])),stage('Grade the crossing',grade([[10,5]])),
         stage('Roll the crossing',roll([[10,5]])),stage('Break through the inlet bank',work('open',[[10,2]],'water'))
     ],{width:26,height:18,watercourse:[[10,1],[10,2],...channel,[10,8]],visitor:'water',route:column(10,1,8)}),
+    job('washout','After the storm','Replace the missing bridge deck and repair the washed-out approach.','creek',[
+        stage('Set the replacement girders',install(washout,'girder')),
+        stage('Reconnect the banks',install(washout,'roaddeck')),
+        ...road(row(10,5,3))
+    ],{chapter:'Valley services',visitor:'lorry',route:row(6,5,8)}),
+    job('pier','Harbor landing','Build a timber pier out over the pond and a shelter on shore.','pond',[
+        stage('Drive piles into the lake bed',install(pier,'pile')),
+        stage('Lay the pier deck',install(pier,'deck')),
+        stage('Pour the shelter base',pour([[9,7]])),
+        stage('Raise the shelter frame',install([[9,7]],'frame')),
+        stage('Cover the shelter',install([[9,7]],'tinroof'))
+    ],{visitor:'walker',route:row(7,8,7)}),
+    job('school','School bus route','Clear fallen rocks and reopen the school road before the morning run.','village',[
+        stage('Break the rocks into gravel',work('break',schoolRoad,'gravel')),
+        stage('Spread the gravel',grade(schoolRoad)),
+        stage('Pack the road',roll(schoolRoad)),
+        stage('Plant the bus stop garden',plant([[12,5],[13,5]]))
+    ],{rocks:schoolRoad,soilStock:2,visitor:'bus',route:row(6,6,10)}),
     job('square','Village square','Build the town hall, pave the square, and choose two flower beds.','village',[
         stage('Prepare the hall and the plaza',pour(squareHall),delivery(squarePath)),
         stage('Raise the hall and spread the path',install(squareHall,'glasswall'),grade(squarePath)),
@@ -90,6 +112,10 @@ export const jobs=[
 ];
 
 export const openingDays={
+    practice:'Your first lane is ready. The orchard crew is taking a test drive.',
+    washout:'The first supply truck has crossed the repaired bridge.',
+    pier:'The landing is open for a walk over the pond.',
+    school:'The school bus can reach the village again.',
     driveway:'The orchard van can reach the farm.',footbridge:'The picnic trail is open across Alder Creek.',
     garden:'The gardener is planting the cottage beds.',wall:'The kitchen garden has a sheltered boundary.',
     shed:'The orchard crew has moved its tools into the shed.',cottage:'A family is moving into the hillside cottage.',

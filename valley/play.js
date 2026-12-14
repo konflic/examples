@@ -241,7 +241,20 @@ function startBuilder(){
         if(!history.length)return;
         stop();s=history.pop();finishTime=null;visitor=null;notice='Last command undone.';save();sync();
     }
-    campaign=createPuzzleCampaign({levels:jobs,storageKey:'valley-builders-campaign-v1',loadLevel:load,onRestart:forget,undo,focusBoard,showNextButton:false});
+    const campaignKey = 'valley-builders-campaign-v2';
+    // The original 16 projects were stored by their position on the map.
+    if (!localStorage.getItem(campaignKey)) {
+        try {
+            const old = JSON.parse(localStorage.getItem('valley-builders-campaign-v1'));
+            if (old && Array.isArray(old.cleared)) {
+                const original = ['driveway','footbridge','garden','wall','shed','cottage','drain','retaining',
+                    'library','quarry','farmbridge','wetland','terraces','fire','flood','square'];
+                const index = i => jobs.findIndex(job => job.id === original[i]);
+                localStorage.setItem(campaignKey, JSON.stringify({level:index(old.level), cleared:old.cleared.map(index)}));
+            }
+        } catch { /* Start a fresh campaign if the old save is unavailable. */ }
+    }
+    campaign=createPuzzleCampaign({levels:jobs,storageKey:campaignKey,loadLevel:load,onRestart:forget,undo,focusBoard,showNextButton:false});
     campaign.restart();
     $('tool').onclick=()=>s.won?report():issue(reachableTool(job,s,active(),$('earthworks').checked));
     $('repeat').onclick=repeat;
@@ -319,7 +332,7 @@ function startBuilder(){
             b.onclick=()=>{$('atlas').close();$('level-picker').value=i;$('level-picker').dispatchEvent(new Event('change'));};
             panel.append(b);
         });
-        $('atlas').showModal();paintMap(terrain);[...panel.querySelectorAll('button canvas')].forEach((c,i)=>projectIcon(c,jobs[i]));
+        $('atlas').showModal();paintMap(terrain,jobs.length);[...panel.querySelectorAll('button canvas')].forEach((c,i)=>projectIcon(c,jobs[i]));
     };
     $('atlas').addEventListener('keydown',e=>e.stopPropagation());
     window.addEventListener('pagehide',save);

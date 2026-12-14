@@ -3,7 +3,7 @@ import {jobs} from '../valley/jobs.js';
 import {actionsAt,bays,clearOpeningRoute,createSite,drive,isParked,operate,parkingSpot,routeTo,switchVehicle,taskList,tile,upgradeSite} from '../valley/site.js';
 import {orders} from '../valley/orders.js';
 
-assert.equal(new Set(jobs.map(j=>j.id)).size,16);
+assert.equal(new Set(jobs.map(j=>j.id)).size,20);
 for(const job of jobs){
     assert.ok(job.width>=22 && job.height>=16);
     const s=createSite(job);
@@ -35,7 +35,7 @@ const bridge=jobs.find(j=>j.id==='footbridge'), farm=jobs.find(j=>j.id==='farmbr
 assert.equal(tile(farm,createSite(farm),8,2).ground,'water');
 assert.ok(tile(farm,createSite(farm,[bridge.id]),8,2).build.includes('deck'));
 
-const yard=jobs[0],state=createSite(yard),loader=state.vehicles.loader,truck=state.vehicles.tipper;
+const yard=jobs.find(j=>j.id==='driveway'),state=createSite(yard),loader=state.vehicles.loader,truck=state.vehicles.tipper;
 const scoop=orders(yard,state).choices[0];
 assert.ok(operate(yard,state,loader,scoop));
 const transfer=orders(yard,state).choices[0];
