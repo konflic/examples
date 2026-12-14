@@ -353,8 +353,8 @@
         }
 
         function updateTimer() {
-            if (!cfg || cfg.time === 0 || timeLeft <= 0) {
-                timerEl.textContent = cfg && cfg.time > 0 ? fmtTime(cfg.time) : '∞';
+            if (!cfg || cfg.time === 0) {
+                timerEl.textContent = '∞';
                 return;
             }
             timerEl.textContent = fmtTime(timeLeft);
@@ -393,7 +393,7 @@
                 lossesEl.textContent = load('mm_losses', 0) + 1;
                 save('mm_losses', lossesEl.textContent);
                 loseSound();
-                revealSecret('Time up! The code was:');
+                revealSecret();
             }
         }
 
@@ -402,7 +402,7 @@
             r.className = 'guess-row lose-row';
             const num = document.createElement('div');
             num.className = 'guess-num';
-            num.textContent = '✕';
+            num.textContent = 'Code';
             r.appendChild(num);
             const slots = document.createElement('div');
             slots.className = 'guess-slots';
@@ -462,11 +462,11 @@
                 lossesEl.textContent = load('mm_losses', 0) + 1;
                 save('mm_losses', lossesEl.textContent);
                 loseSound();
-                revealSecret();
             } else {
                 errorSound();
             }
             renderBoard();
+            if (gameOver && !isWin) revealSecret();
             renderCurrentRow();
             updateStats();
         });
@@ -478,7 +478,7 @@
         });
 
         newBtn.addEventListener('click', newGame);
-        levelSelect.addEventListener('change', () => updateStats());
+        levelSelect.addEventListener('change', newGame);
 
         buildLevelOptions();
         newGame();

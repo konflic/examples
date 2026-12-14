@@ -197,7 +197,7 @@
         };
 
         // ─────────────────────── State ───────────────────────
-        let N = 4, difficulty = 'easy', seed = 1, rand = makePRNG(1);
+        let N = 4, difficulty = 'easy', seed = null, rand = makePRNG(1);
         let solution = [], clues = { top: [], right: [], bottom: [], left: [] };
         let board = [], notes = [], givens = new Set();
         let selected = null, notesMode = false, gameOver = false, complete = false;
@@ -663,10 +663,10 @@
                     <p>Moves: <b>${moveCount}</b> · Hints: <b>${hintsUsed}</b></p>
                     <p>Difficulty: <b>${cap(difficulty)}</b> · Seed: <b>${seed}</b></p>
                     <div class="controls">
-                        <button id="again-btn">Play Again</button>
+                        <button id="again-btn">New Puzzle</button>
                     </div>
                 `);
-                document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newGame(); });
+                document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newBtn.click(); });
             }
         }
 
@@ -790,7 +790,7 @@
             
             difficulty = diffSelect.value;
             N = DIFF[difficulty].N;
-            const sd = seed || Math.floor(Math.random() * 1000000);
+            const sd = seed || 1 + Math.floor(Math.random() * 999999);
             seed = sd;
             seedInput.value = sd;
             seedDisplayEl.textContent = sd;
@@ -836,7 +836,7 @@
         }
 
         // ─────────────────────── Events ───────────────────────
-        newBtn.addEventListener('click', () => { seed = Math.floor(Math.random() * 1000000); newGame(); });
+        newBtn.addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 999999); newGame(); });
         restartBtn.addEventListener('click', () => {  newGame(); });
         checkBtn.addEventListener('click', doCheck);
         hintBtn.addEventListener('click', doHint);
@@ -849,7 +849,7 @@
             const v = parseInt(seedInput.value, 10);
             if (v) { seed = v; newGame(); }
         });
-        diffSelect.addEventListener('change', () => { seed = Math.floor(Math.random() * 1000000); newGame(); });
+        diffSelect.addEventListener('change', () => { seed = 1 + Math.floor(Math.random() * 999999); newGame(); });
 
         // Keyboard navigation
         document.addEventListener('keydown', (e) => {
@@ -876,8 +876,7 @@
         });
 
         // ─────────────────────── Init ───────────────────────
-        readURL();
-        seed = seed || Math.floor(Math.random() * 1000000);
+
         // Load saved difficulty preference
         try {
             const prefs = JSON.parse(localStorage.getItem('vt.prefs') || 'null');
@@ -886,6 +885,7 @@
         diffSelect.addEventListener('change', () => {
             try { localStorage.setItem('vt.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
         });
+        readURL();
         newGame();
     });
     </script>

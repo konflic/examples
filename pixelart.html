@@ -60,7 +60,8 @@
 
         .top-row {
             display: flex;
-            gap: 10px;
+            flex-wrap: wrap;
+            gap: 6px;
         }
 
         .top-row .icon-btn {
@@ -249,6 +250,7 @@
                 overflow-x: auto;
             }
 
+            .top-row { flex-wrap: nowrap; }
             .palette {
                 display: flex;
                 flex-direction: row;
@@ -279,6 +281,9 @@
     <div class="app">
         <aside class="sidebar" data-game-menu>
             <div class="top-row">
+                <button class="icon-btn" id="undo" title="Undo" disabled>↶</button>
+                <button class="icon-btn" id="redo" title="Redo" disabled>↷</button>
+                <button class="icon-btn" id="export" title="Download PNG">↓</button>
                 <button class="icon-btn" id="grid-toggle" type="button" title="Switch to small squares">⊞</button>
             </div>
             <div class="intensity" id="intensity">
@@ -310,13 +315,27 @@
         const gridBtn = document.getElementById('grid-toggle');
 
         let painted = new Map(); // "r-c" -> color
+        const undoStack = [], redoStack = [];
+        const undoButton = document.getElementById('undo');
+        const redoButton = document.getElementById('redo');
+        let fine = localStorage.getItem('pixelart-grid-fine') === '1';
         try {
             const rawDrawing = localStorage.getItem('pixelart-drawing');
-            if (rawDrawing) painted = new Map(JSON.parse(rawDrawing));
+            if (rawDrawing) {
+                const drawing = JSON.parse(rawDrawing);
+                // Old saves stored coordinates at the selected grid density.
+                if (Array.isArray(drawing)) {
+                    for (const [key, color] of drawing) {
+                        const [row, col] = key.split('-').map(Number);
+                        for (const pixel of cellPixels(row, col)) painted.set(pixel, color);
+                    }
+                } else {
+                    painted = new Map(drawing.pixels);
+                }
+            }
         } catch (e) { /* corrupted saved drawing -> start fresh */ }
         let paintingPointer = null;
         let lastKey = null;
-        let fine = localStorage.getItem('pixelart-grid-fine') === '1';
         gridBtn.classList.toggle('active', fine);
         gridBtn.title = fine ? 'Switch to big squares' : 'Switch to small squares';
         let level = parseInt(localStorage.getItem('pixelart-intensity'), 10) || 5;
@@ -328,7 +347,7 @@
         let saveTimer = null;
 
         function saveDrawing() {
-            localStorage.setItem('pixelart-drawing', JSON.stringify(Array.from(painted.entries())));
+            localStorage.setItem('pixelart-drawing', JSON.stringify({pixels: [...painted]}));
         }
 
         function scheduleSave() {
@@ -430,10 +449,7 @@
                     cell.className = 'cell';
                     cell.dataset.r = r;
                     cell.dataset.c = c;
-                    const key = r + '-' + c;
-                    if (painted.has(key)) {
-                        cell.style.backgroundColor = painted.get(key);
-                    }
+                    renderCell(cell);
                     grid.appendChild(cell);
                 }
             }
@@ -455,17 +471,71 @@
             }
         }
 
-        function paintCell(cell) {
-            if (cell.style.backgroundColor === selectedColor) {
-                // Same color again -> erase this square
-                cell.style.backgroundColor = '';
-                painted.delete(cell.dataset.r + '-' + cell.dataset.c);
+        // Store every drawing on the fine grid. A large brush covers four pixels.
+        function cellPixels(row, col) {
+            if (fine) return [row + '-' + col];
+            return [0, 1, 2, 3].map(i => (row * 2 + Math.floor(i / 2)) + '-' + (col * 2 + i % 2));
+        }
+
+        function renderCell(cell) {
+            const pixels = cellPixels(Number(cell.dataset.r), Number(cell.dataset.c));
+            const colors = pixels.map(key => painted.get(key) || 'var(--cell-empty)');
+            if (colors.every(color => color === colors[0])) {
+                cell.style.background = colors[0];
             } else {
-                cell.style.backgroundColor = selectedColor;
-                painted.set(cell.dataset.r + '-' + cell.dataset.c, selectedColor);
+                const [a, b, c, d] = colors;
+                cell.style.background = 'conic-gradient(' + b + ' 25%, ' + d + ' 25% 50%, ' +
+                    c + ' 50% 75%, ' + a + ' 75%)';
             }
+        }
+
+        function paintCell(cell) {
+            const pixels = cellPixels(Number(cell.dataset.r), Number(cell.dataset.c));
+            const erase = pixels.every(key => painted.get(key) === selectedColor);
+            for (const key of pixels) {
+                if (erase) painted.delete(key);
+                else painted.set(key, selectedColor);
+            }
+            renderCell(cell);
             scheduleSave();
         }
+
+        function checkpoint() {
+            undoStack.push(new Map(painted));
+            if (undoStack.length > 40) undoStack.shift();
+            redoStack.length = 0;
+            undoButton.disabled = false;
+            redoButton.disabled = true;
+        }
+
+        function restore(from, to) {
+            if (!from.length || paintingPointer !== null) return;
+            to.push(painted);
+            painted = from.pop();
+            undoButton.disabled = !undoStack.length;
+            redoButton.disabled = !redoStack.length;
+            for (const cell of grid.children) renderCell(cell);
+            saveDrawing();
+        }
+        undoButton.onclick = () => restore(undoStack, redoStack);
+        redoButton.onclick = () => restore(redoStack, undoStack);
+        document.getElementById('export').onclick = () => {
+            const output = document.createElement('canvas');
+            const scale = 16;
+            output.width = 48 * scale;
+            const rows = [...painted.keys()].map(key => Number(key.split('-')[0]) + 1);
+            output.height = Math.max(Number(grid.dataset.rows) * (fine ? 1 : 2), ...rows) * scale;
+            const ctx = output.getContext('2d');
+            for (const [key, color] of painted) {
+                const [row, col] = key.split('-').map(Number);
+                ctx.fillStyle = color;
+                ctx.fillRect(col * scale, row * scale, scale, scale);
+            }
+            const link = document.createElement('a');
+            link.download = 'pixel-art.png';
+            link.href = output.toDataURL();
+            link.click();
+        };
 
         function handlePaint(cell) {
             const key = cell.dataset.r + '-' + cell.dataset.c;
@@ -478,6 +548,7 @@
             const cell = e.target.closest('.cell');
             if (!cell || paintingPointer !== null || e.button !== 0) return;
             e.preventDefault();
+            checkpoint();
             paintingPointer = e.pointerId;
             grid.setPointerCapture(e.pointerId);
             lastKey = null;
@@ -509,34 +580,8 @@
             saveDrawing();
         });
 
-        // Grid density toggle: split each square into 4 (or merge back)
-        function remapPainted(wasFine) {
-            const old = new Map(painted);
-            painted.clear();
-            old.forEach((color, key) => {
-                const parts = key.split('-');
-                const r = Number(parts[0]);
-                const c = Number(parts[1]);
-                if (wasFine) {
-                    // merging back: fine -> coarse
-                    const coarseKey = Math.floor(r / 2) + '-' + Math.floor(c / 2);
-                    if (!painted.has(coarseKey)) painted.set(coarseKey, color);
-                } else {
-                    // splitting: coarse -> fine
-                    for (let dr = 0; dr < 2; dr++) {
-                        for (let dc = 0; dc < 2; dc++) {
-                            painted.set((r * 2 + dr) + '-' + (c * 2 + dc), color);
-                        }
-                    }
-                }
-            });
-            scheduleSave();
-        }
-
         gridBtn.addEventListener('click', () => {
-            const wasFine = fine;
             fine = !fine;
-            remapPainted(wasFine);
             gridBtn.classList.toggle('active', fine);
             gridBtn.title = fine ? 'Switch to big squares' : 'Switch to small squares';
             localStorage.setItem('pixelart-grid-fine', fine ? '1' : '0');
@@ -544,11 +589,11 @@
         });
 
         refreshBtn.addEventListener('click', () => {
-            document.querySelectorAll('.cell').forEach(cell => {
-                cell.style.backgroundColor = '';
-            });
+            if (!painted.size) return;
+            checkpoint();
             painted.clear();
-            localStorage.removeItem('pixelart-drawing');
+            for (const cell of grid.children) renderCell(cell);
+            saveDrawing();
         });
 
         window.addEventListener('beforeunload', () => {

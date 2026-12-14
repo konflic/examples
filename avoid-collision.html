@@ -407,7 +407,7 @@
             <div class="reload-text">RELOAD</div>
         </div>
         
-        <div class="pause-overlay" id="pauseOverlay">PAUSED</div>
+        <div class="pause-overlay" id="pauseOverlay">Paused · Press P to resume</div>
         
         <div class="game-over" id="gameOver" style="display: none;">
             <h2>Game Over!</h2>
@@ -548,6 +548,12 @@
             document.addEventListener('keyup', handleKeyUp);
         });
         
+        function pauseOnLeave() {
+            if (gameActive && !paused && !upgradeDialog.open) togglePause();
+        }
+        window.addEventListener('blur', pauseOnLeave);
+        document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnLeave(); });
+
         function handleKeyPress(e) {
             if (!gameActive || upgradeDialog.open) return;
             

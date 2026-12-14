@@ -308,7 +308,7 @@
         }
 
         // ─────────────────────── State ───────────────────────
-        let difficulty = 'easy', seed = 1;
+        let difficulty = 'easy', seed = null;
         let source = null, ciphertext = '', decode = {}, guesses = {}, revealed = new Set();
         let selectedCipher = null, hintsUsed = 0, checksUsed = 0, hintLevel = 0;
         let gameOver = false, complete = false, guessChanges = 0;
@@ -620,7 +620,7 @@
                         <button id="again-btn">New Puzzle</button>
                     </div>
                 `);
-                document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newPuzzle(); });
+                document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newBtn.click(); });
                 document.getElementById('copy-btn').addEventListener('click', copyResult);
             }
         }
@@ -760,7 +760,7 @@
                             <button id="again-btn">New Puzzle</button>
                         </div>
                     `);
-                    document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newPuzzle(); });
+                    document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newBtn.click(); });
                     document.getElementById('copy-btn').addEventListener('click', copyResult);
                 }
             }
@@ -792,7 +792,7 @@
         function newPuzzle() {
             
             difficulty = diffSelect.value;
-            const sd = seed || Math.floor(Math.random() * 1000000);
+            const sd = seed || 1 + Math.floor(Math.random() * 999999);
             seed = sd;
             seedInput.value = sd;
             seedDisplayEl.textContent = sd;
@@ -822,7 +822,7 @@
         }
 
         // ─────────────────────── Events ───────────────────────
-        newBtn.addEventListener('click', () => { seed = Math.floor(Math.random() * 1000000); newPuzzle(); });
+        newBtn.addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 999999); newPuzzle(); });
         restartBtn.addEventListener('click', () => {
             
             setupPuzzle(difficulty, seed);
@@ -844,7 +844,7 @@
             freqBtn.classList.toggle('used', showFreq);
         });
         diffSelect.addEventListener('change', () => {
-            seed = Math.floor(Math.random() * 1000000);
+            seed = 1 + Math.floor(Math.random() * 999999);
             try { localStorage.setItem('cg.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
             newPuzzle();
         });
@@ -873,13 +873,13 @@
         function announce(msg) { liveEl.textContent = msg; }
 
         // ─────────────────────── Init ───────────────────────
-        readURL();
-        seed = seed || Math.floor(Math.random() * 1000000);
+
         try {
             const prefs = JSON.parse(localStorage.getItem('cg.prefs') || 'null');
             if (prefs && prefs.difficulty) diffSelect.value = prefs.difficulty;
             if (prefs && prefs.showFrequency) showFreq = true;
         } catch (e) { /* ignore */ }
+        readURL();
         newPuzzle();
     });
     </script>

@@ -93,7 +93,7 @@
             <label for="diff-select">Difficulty:</label>
             <select id="diff-select">
                 <option value="easy">Easy · 3×3</option>
-                <option value="medium">Medium · 4×4</option>
+                <option value="medium">Medium · 5×5</option>
                 <option value="hard">Hard · 5×5</option>
             </select>
         </div>
@@ -123,7 +123,7 @@
             <button id="seed-btn">Load</button>
         </div>
     </div>
-    <div id="message" class="message" role="status" data-game-menu="all"></div>
+    <div id="message" class="message" role="status"></div>
     <div id="live" aria-live="polite"></div>
 
     <div id="modal" class="modal">
@@ -164,8 +164,8 @@
         const CROSS_OFFSETS = [[0,0],[-1,0],[1,0],[0,-1],[0,1]];
         const DIFF = {
             easy:   { size: 3, minMoves: 2,  maxMoves: 4,  label: 'Easy' },
-            medium: { size: 5, minMoves: 6,  maxMoves: 12, label: 'Medium' },
-            hard:   { size: 5, minMoves: 10, maxMoves: 99, label: 'Hard' }
+            medium: { size: 5, minMoves: 6,  maxMoves: 9, label: 'Medium' },
+            hard:   { size: 5, minMoves: 10, maxMoves: 15, label: 'Hard' }
         };
         const FALLBACK_PUZZLES = {
             '3': [1,1,0, 0,1,1, 1,0,1],
@@ -174,12 +174,12 @@
         };
 
         // ─────────────────────── State ───────────────────────
-        let size = 3, difficulty = 'easy', seed = 1;
+        let size = 3, difficulty = 'easy', seed = null;
         let initialBoard = null, currentBoard = null, moveHistory = [], moveCount = 0;
         let minimumMoves = 0, hintsUsed = 0, restarts = 0;
         let gameOver = false, complete = false, hintStage = 0;
         let startTime = 0, elapsed = 0, timerId = null;
-        let tileEls = [], hintedTile = null, previewTile = null;
+        let tileEls = [], hintedTile = null, previewTile = null, previewNext = false;
 
         // ─────────────────────── Board model ───────────────────────
         function idx(r, c) { return r * size + c; }
@@ -269,6 +269,7 @@
 
         // ─────────────────────── Rendering ───────────────────────
         function renderBoard() {
+            previewTile = null;
             const area = boardWrap.closest('.game-area');
             const availW = (desktopGameLayout.matches ? area.clientWidth : Math.min(area.clientWidth, 900)) * 0.94 - 22;
             const availH = area.clientHeight - 42;
@@ -296,9 +297,17 @@
                     t.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}, ${currentBoard[idx(r, c)] === 1 ? 'on' : 'off'}`);
                     t.innerHTML = '<span class="icon">●</span>';
                     updateTile(t, r, c);
-                    t.addEventListener('click', () => onTile(r, c));
-                    t.addEventListener('pointerenter', () => { if (previewTile) doPreview(r, c); });
-                    t.addEventListener('pointerleave', () => clearPreview());
+                    t.addEventListener('click', () => {
+                        if (previewNext) {
+                            doPreview(r, c);
+                            messageEl.textContent = 'Preview only. Tap a tile to flip it or ask for another hint.';
+                            previewNext = false;
+                            return;
+                        }
+                        onTile(r, c);
+                    });
+                    t.addEventListener('pointerenter', () => { doPreview(r, c); });
+                    t.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') clearPreview(); });
                     b.appendChild(t);
                     tileEls[r][c] = t;
                 }
@@ -356,6 +365,7 @@
         }
 
         function doRestart() {
+            if (gameOver) return newPuzzle();
             
             currentBoard = cloneBoard(initialBoard);
             moveHistory = [];
@@ -370,6 +380,8 @@
 
         // ─────────────────────── Hints ───────────────────────
         function clearHinted() {
+            previewNext = false;
+            clearPreview();
             for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
                 const el = tileEls[r] && tileEls[r][c];
                 if (el) { el.classList.remove('hinted'); }
@@ -398,13 +410,18 @@
         }
 
         function doHint() {
+            previewNext = false;
+            clearPreview();
             if (gameOver) return;
             
+            hintsUsed++;
+            hintCountEl.textContent = hintsUsed;
             if (hintStage === 0) {
                 // Stage 1: preview mode is always on via hover; explain it
                 messageEl.textContent = 'Hint: hover any tile (or tap Hint then a tile) to preview which tiles it toggles.';
                 messageEl.style.color = 'var(--accent2)';
                 hintStage = 1;
+                previewNext = true;
             } else if (hintStage === 1) {
                 // Stage 2: recommend one move from a solution of the CURRENT board
                 const sol = solve(currentBoard, size);
@@ -432,8 +449,7 @@
                     clearHinted();
                 }
             }
-            hintsUsed++;
-            hintCountEl.textContent = hintsUsed;
+
         }
 
         // ─────────────────────── Completion ───────────────────────
@@ -464,8 +480,8 @@
                         <button id="copy-btn">Copy Result</button>
                     </div>
                 `);
-                document.getElementById('replay-btn').addEventListener('click', () => { hideModal(); doRestart(); });
-                document.getElementById('new-btn2').addEventListener('click', () => { hideModal(); newPuzzle(); });
+                document.getElementById('replay-btn').addEventListener('click', () => { hideModal(); newPuzzle(); });
+                document.getElementById('new-btn2').addEventListener('click', () => { hideModal(); newBtn.click(); });
                 document.getElementById('copy-btn').addEventListener('click', copyResult);
             }
         }
@@ -531,10 +547,13 @@
 
         // ─────────────────────── New game / load ───────────────────────
         function newPuzzle() {
+            previewNext = false;
+            previewTile = hintedTile = null;
+            document.querySelector('.win-salute')?.remove();
             
             difficulty = diffSelect.value;
             size = DIFF[difficulty].size;
-            const sd = seed || Math.floor(Math.random() * 1000000);
+            const sd = seed || 1 + Math.floor(Math.random() * 999999);
             seed = sd;
             seedInput.value = sd;
             seedDisplayEl.textContent = sd;
@@ -573,7 +592,7 @@
         }
 
         // ─────────────────────── Events ───────────────────────
-        newBtn.addEventListener('click', () => { seed = Math.floor(Math.random() * 1000000); newPuzzle(); });
+        newBtn.addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 999999); newPuzzle(); });
         undoBtn.addEventListener('click', doUndo);
         restartBtn.addEventListener('click', doRestart);
         hintBtn.addEventListener('click', doHint);
@@ -582,7 +601,7 @@
             if (v) { seed = v; newPuzzle(); }
         });
         diffSelect.addEventListener('change', () => {
-            seed = Math.floor(Math.random() * 1000000);
+            seed = 1 + Math.floor(Math.random() * 999999);
             try { localStorage.setItem('tt.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
             newPuzzle();
         });
@@ -602,12 +621,12 @@
         function announce(msg) { liveEl.textContent = msg; }
 
         // ─────────────────────── Init ───────────────────────
-        readURL();
-        seed = seed || Math.floor(Math.random() * 1000000);
+
         try {
             const prefs = JSON.parse(localStorage.getItem('tt.prefs') || 'null');
             if (prefs && prefs.difficulty) diffSelect.value = prefs.difficulty;
         } catch (e) { /* ignore */ }
+        readURL();
         newPuzzle();
     });
     </script>

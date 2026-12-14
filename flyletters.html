@@ -209,6 +209,7 @@
     </div>
 
     <div class="controls">
+        <label>Speed <select id="speed"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="1.5">Fast</option></select></label>
         <button id="start-btn" class="ui-primary">Start Game</button>
         <button id="reset-btn" data-game-menu>Reset</button>
     </div>
@@ -288,7 +289,8 @@
             let currentTargetIndex = 0;
             let gameInterval;
             let gridCells = [];
-            let animationFrameId;
+            let animationFrameId, finishTimer, lastFrame;
+            const speedControl = document.getElementById('speed');
             let lastCollisionTime = 0;
 
             // Word lists
@@ -504,7 +506,9 @@
             }
 
             // Main game animation loop
-            function gameLoop() {
+            function gameLoop(now) {
+                const frames = Math.min(now - lastFrame, 50) * .06 * Number(speedControl.value);
+                lastFrame = now;
                 // Move all shapes first
                 const gameRect = gameArea.getBoundingClientRect();
 
@@ -514,8 +518,8 @@
                     const prevY = shape.y;
 
                     // Move shape
-                    shape.x += shape.dx;
-                    shape.y += shape.dy;
+                    shape.x += shape.dx * frames;
+                    shape.y += shape.dy * frames;
 
                     // Bounce off walls (reverse direction but maintain speed)
                     let bounced = false;
@@ -581,6 +585,7 @@
                     // Correct letter! Play fun beep sound
                     playSuccessSound();
 
+                    shapeElement.style.pointerEvents = 'none';
                     shapeElement.classList.add('caught');
 
                     // Random animation types
@@ -607,9 +612,7 @@
 
                     if (currentTargetIndex >= targetLetters.length) {
                         // Game complete!
-                        setTimeout(() => {
-                            gameComplete();
-                        }, 700);
+                        finishTimer = setTimeout(gameComplete, 700);
                     }
                 } else {
                     // Wrong letter - shake animation and error sound
@@ -765,13 +768,15 @@
                 }
 
                 // Start game loop
-                gameLoop();
+                lastFrame = performance.now();
+                animationFrameId = requestAnimationFrame(gameLoop);
 
                 // No periodic spawning - fixed letters total
             }
 
             // Reset game
             function resetGame() {
+                clearTimeout(finishTimer);
                 // Clear existing shapes
                 shapes.forEach(shape => shape.remove());
                 shapes = [];

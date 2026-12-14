@@ -208,7 +208,7 @@
         };
 
         // ─────────────────────── State ───────────────────────
-        let difficulty = 'easy', seed = 1;
+        let difficulty = 'easy', seed = null;
         let characters = [], statements = [], hiddenRoles = {}, playerRoles = {};
         let checksUsed = 0, hintsUsed = 0, gameOver = false, complete = false;
         let startTime = 0, elapsed = 0, timerId = null, hintLevel = 0;
@@ -523,10 +523,10 @@
                     <p><b>Difficulty:</b> ${cap(difficulty)} · <b>Seed:</b> ${seed}</p>
                     <div class="panel" style="text-align:left;white-space:pre-line;margin:10px auto">${summary}</div>
                     <div class="controls">
-                        <button id="again-btn">Play Again</button>
+                        <button id="again-btn">New Puzzle</button>
                     </div>
                 `);
-                document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newGame(); });
+                document.getElementById('again-btn').addEventListener('click', () => { hideModal(); newBtn.click(); });
             } else {
                 messageEl.textContent = 'Your assignment is logically inconsistent (multiple interpretations).';
                 messageEl.style.color = 'var(--danger)';
@@ -623,7 +623,7 @@
         function newGame() {
             
             difficulty = diffSelect.value;
-            const sd = seed || Math.floor(Math.random() * 1000000);
+            const sd = seed || 1 + Math.floor(Math.random() * 999999);
             seed = sd;
             seedInput.value = sd;
             seedDisplayEl.textContent = sd;
@@ -657,7 +657,7 @@
         }
 
         // ─────────────────────── Events ───────────────────────
-        newBtn.addEventListener('click', () => { seed = Math.floor(Math.random() * 1000000); newGame(); });
+        newBtn.addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 999999); newGame(); });
         checkBtn.addEventListener('click', doCheck);
         hintBtn.addEventListener('click', doHint);
         resetBtn.addEventListener('click', () => {
@@ -672,7 +672,7 @@
             if (v) { seed = v; newGame(); }
         });
         diffSelect.addEventListener('change', () => {
-            seed = Math.floor(Math.random() * 1000000);
+            seed = 1 + Math.floor(Math.random() * 999999);
             try { localStorage.setItem('truth.prefs', JSON.stringify({ difficulty: diffSelect.value })); } catch (e) { /* ignore */ }
             newGame();
         });
@@ -685,12 +685,12 @@
         function announce(msg) { liveEl.textContent = msg; }
 
         // ─────────────────────── Init ───────────────────────
-        readURL();
-        seed = seed || Math.floor(Math.random() * 1000000);
+
         try {
             const prefs = JSON.parse(localStorage.getItem('truth.prefs') || 'null');
             if (prefs && prefs.difficulty) diffSelect.value = prefs.difficulty;
         } catch (e) { /* ignore */ }
+        readURL();
         newGame();
     });
     </script>
