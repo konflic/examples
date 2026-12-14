@@ -112,6 +112,9 @@ export function actors(g,v,time) {
             if(motion==='hop') o.y+=Math.abs(bounce)*2;
             if(['crawl','walk'].includes(motion)) o.roll=Math.sin(t*35)*.15;
         }
+        if(fx.type==='raft'&&(o.type==='flag'||(o.type==='platform'&&o.x>0)))
+            o.x+=(g.distance===8?1:-1)*2.56*(1-t);
+        if(fx.type==='ambulance'&&o.type==='ambulance')o.z+=10*t;
         if(o.launch!=null) {
             const end=Math.min(9-o.x,o.launch*1.28), u=Math.min(1,t*1.36);
             if(fx.type==='jump') {
@@ -158,30 +161,46 @@ export function actors(g,v,time) {
         if(model==='boat') z-=t*3;
         if(model==='car') x+=t*3;
     }
+    if(v.load)y-=Math.min(.11,v.load.length*.013);
+    if(v.wheels===2)y+=.1;
     const a=g.angle,sin=Math.sin(a),cos=Math.cos(a);
     const scale=g.id==='town'?.59:g.id==='magnet'?.73:.89;
-    add(v.vehicle,x,z,{y,scale,color:v.color,angle:a,hat:v.hat,player:true,
+    add(v.vehicle,x,z,{y,scale,color:v.color,angle:a,hat:v.hat,wheels:v.wheels,player:true,
         roll:fx.type==='bump'?bounce*.24:0,label:v.badge});
     if(v.carry) add('tile',x+(g.id==='yard'?1.26:0),z,{y:g.id==='yard'?.68:2.18,label:v.carry,scale:.68,wide:v.carry.length>1});
     if(v.pet) {
         const newborn=fx.type==='poof';
+        if(fx.type==='use'&&['cat','fox'].includes(v.pet)) {
+            add(v.pet,x-1.42+4.5*t,z-t*4.4,{scale:.89,y:.12+Math.abs(bounce)*.63,angle:2.26});
+        } else {
         const scale=v.pet==='whale'?1.65:.82;
         add(v.pet,newborn?x*t:x-1.42,newborn?-3+(z+3)*t:z-.33,{scale,y:newborn?arc*3:.25+Math.sin(time*3)*.06});
+        }
     }
     if(v.companion) add(v.companion,x+1.15,z-.54,{scale:.64});
     if(v.load&&fx.type==='load')add(fx.model,-6.85+(x+6.85)*t,z+1.53*(1-t),{scale:.5,y:1+arc*2.35});
     if(v.load) v.load.forEach((type,i)=>{
         if(fx.type==='load'&&i===v.load.length-1)return;
         const offset=i%2?.28:-.28;
-        add(type,x+offset*cos-sin*.52,z-offset*sin-cos*.52,{scale:.39,y:.89+Math.floor(i/2)*.49});
+        const sway=type==='cake'||type==='melon'?Math.sin(time*7+i)*.16:0;
+        add(type,x+offset*cos-sin*.52,z-offset*sin-cos*.52,{scale:.39,y:.89+Math.floor(i/2)*.49,roll:sway});
     });
-    if(['spill','delivery'].includes(fx.type)) for(let j=0;j<4;j++)add(fx.model||'box',x+row(j,4,1.2)*t,z-t*2,{y:1+2*arc,scale:.56,roll:j*t});
+    if(['spill','delivery'].includes(fx.type)) {
+        const n=fx.count||4;
+        for(let j=0;j<n;j++){
+            const jump=Math.abs(Math.sin(t*Math.PI*(1+j%3)))*(1-t);
+            const to=fx.type==='delivery'?2.4:row(j,n,.8);
+            const drift=fx.model==='chicken'?Math.sin(j*3+t*6)*1.8:0;
+            add(fx.model||'box',x+t*(to+drift),z+t*(j%3-1)*1.43,
+                {y:.35+2.6*jump,scale:.55,roll:fx.model==='chicken'?0:j+t*5});
+        }
+    }
     if(v.magnets) v.magnets.forEach((label,i)=>add('tile',x+Math.sin(i*1.65)*1.25,z+Math.cos(i*1.65),{y:Math.floor(i/4)*.79+.15,label,scale:.52}));
     if(v.wagons) {
         let start=0;
         v.wagons.forEach((label,i)=>{
             while(start+1<g.trail.length) {
-                const p=g.trail[start],q=g.trail[start+1];
+                const p=g.trail[start];
                 if(Math.hypot(p.x-x,p.z-z)>=1.37) break;
                 start++;
             }

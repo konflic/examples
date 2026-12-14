@@ -1,6 +1,7 @@
 import {places,place,tr,total,clamp} from './common.js';
 import {town,quest,vehicles,paint,start,view,perform,finish,move,dock,advance,key} from './world.js';
 import {inventions,word,icon} from './words.js';
+import {moveRaft} from './numbers.js';
 import {createRenderer} from './render.js';
 
 const $=id=>document.getElementById(id);
@@ -119,6 +120,10 @@ function actions() {
 }
 function refresh() {
     v=view(t,g);near=nearest();
+    if(g.moving&&t.reduced) {
+        v.buttons=v.buttons.filter(b=>b.action!=='brake');
+        v.hint=text('Use both the spring and the conveyor.','Используй пружину и ленту.');
+    }
     if(g.mode==='sound') {
         if(!t.voice||!window.speechSynthesis||g.showCue) v.goal=v.read;
         else v.button('reveal',text('Show letters','Показать буквы'));
@@ -200,6 +205,7 @@ function tick(now) {
     frame=0;
     const dt=Math.min(.06,(now-lastTime)/1000);lastTime=now;
     if($('collection').open)return;
+    if(!t.reduced&&moveRaft(g,dt))refresh();
     if(g.fx) {
         advance(g,t.reduced?g.fx.duration:dt);
         if(!g.fx) {
@@ -240,7 +246,7 @@ function tick(now) {
         renderer.draw(g,v,near,hover,t.reduced?0:now/1000);dirty=false;
         if(g.photo&&(!g.fx||g.fx.left<=g.fx.duration*.45)) {snapshot();g.photo=false;}
     }
-    if(g.fx||route.length||keys.size||(!g.won&&$('message').textContent)) request();
+    if((g.moving&&!g.braked&&!g.won&&!t.reduced)||g.fx||route.length||keys.size||(!g.won&&$('message').textContent)) request();
 }
 function request(){if(!frame)frame=requestAnimationFrame(tick);}
 function redraw(){dirty=true;request();}
@@ -330,6 +336,9 @@ function garage() {
         const needed=[0,1,3,6,9,12,16][i];
         option(names[i]+(needed>count()?' · ★ '+needed:''),t.car===i,()=>t.car=i,needed>count());
     });
+    heading(text('Wheels','Колёса'));
+    const wheelNames=text(['Classic','Rally','Monster'],['Обычные','Ралли','Вездеход']);
+    wheelNames.forEach((name,i)=>option(name+(i*3>count()?' · ★ '+i*3:''),(t.wheels||0)===i,()=>t.wheels=i,i*3>count()));
     heading(text('Hats','Шляпы'));
     ['—','🎩','👑','🎉'].forEach((hat,i)=>option(hat+(i*2>count()?' · ★ '+i*2:''),t.hat===i,()=>t.hat=i,i*2>count()));
     heading(text('Animal friends from the Junkyard','Друзья со свалки'));

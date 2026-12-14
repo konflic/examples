@@ -7,7 +7,9 @@ export function model(o) {
     const part=kind=>(c,x,y,z,w,h=w,d=w,rx=0,ry=0,rz=0)=>parts.push([kind,c,x,y,z,w,h,d,rx,ry,rz]);
     const box=part('box'),ball=part('ball'),disc=part('disc'),cone=part('cone');
     const wheel=(x,y,z,r=.29)=>{
-        disc(rubber,x,y,z,2*r,.22,2*r,0,0,half);
+        if(o.wheels===2)r*=1.43;
+        disc(rubber,x,y,z,2*r,o.wheels===2?.37:.22,2*r,0,0,half);
+        if(o.wheels)disc(o.wheels===1?red:yellow,x+Math.sign(x)*.2,y,z,1.3*r,.055,1.3*r,0,0,half);
         disc(white,x+Math.sign(x)*.12,y,z,r*1.14,.045,r*1.14,0,0,half);
     };
     function face(y,z,w=1,n=2) {
@@ -138,6 +140,8 @@ export function model(o) {
         for(const s of pair){disc(ink,s*.42,1.28,0,.83,.65,.83,half);disc(white,s*.42,1.28,.35,.48,.06,.48,half);}
         cone(ink,1.01,.5,0,.88,.81,.88,0,0,half);
         break;
+    case 'ambulance':
+        vehicle('bus');box(red,0,1.51,0,.82,.16,.3);box(red,0,1.52,0,.3,.16,.91);break;
     case 'patient': case 'bot':robot(o.type==='patient');break;
     case 'car':case 'van':case 'bus':case 'rover':case 'engine':case 'magnet':case 'truck':case 'tractor':case 'forklift':
         vehicle(o.type==='van'?'bus':o.type);break;

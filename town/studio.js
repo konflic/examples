@@ -78,6 +78,10 @@ function trafficView(g) {
     v.add('signal',-1,-1.7,{green:g.green,label:g.sent.map(c=>c.letter).join('')||String(g.sent.length)});
     g.queue.slice(0,4).forEach((car,i)=>v.add(car.type,-2-i*2.15,1,{angle:Math.PI/2,color:car.blue?'#318ceb':'#f4814e',label:car.letter||(g.mode==='route'?tr(g,['Car','Bus','Truck'],['Авто','Автобус','Грузовик'])[vehicles.indexOf(car.type)] : ''),scale:.82}));
     if(g.mode==='route') v.hint=tr(g,'Pick a destination, then press green.','Выбери адрес и нажми зелёную кнопку.');
+    if(g.ambulance||g.fx?.type==='ambulance'){
+        v.add('ambulance',1,-4,{color:'#fff7ed',label:'✚'});
+        v.hint=tr(g,'An ambulance is coming! Press red to let it through.','Скорая помощь! Нажми красную кнопку, чтобы пропустить её.');
+    }
     if(g.mode==='route') destinations.forEach((d,i)=>{
         v.add('house',7,row(i,3,3.8),{label:tr(g,...d),action:'route'+i,color:g.route===i?'#fbba46':'#849eb2'});
         v.button('route'+i,tr(g,...d),g.route===i);
@@ -93,6 +97,11 @@ function trafficView(g) {
     return v;
 }
 function trafficAct(g,a) {
+    if(g.ambulance) {
+        if(a==='stop') {g.green=false;g.ambulance=false;effect(g,'ambulance','✚',1.45);}
+        else g.note=tr(g,'Red light for the ambulance!','Красный свет! Пропусти скорую!');
+        return;
+    }
     if(a.startsWith('route')) { g.route=Number(a.slice(-1));return; }
     if(a==='stop') {
         g.green=false;
@@ -119,6 +128,7 @@ function trafficAct(g,a) {
         return;
     }
     g.green=true;g.sent.push(g.queue.shift());
+    if(g.level===7&&g.sent.length===3)g.ambulance=true;
     effect(g,'drive',String(g.sent.length),.68,{car,to:g.mode==='route'?row(g.route,3,3.8):1});
     if(g.mode==='route'&&g.sent.length===6) win(g);
 }
@@ -237,7 +247,11 @@ function movieView(g) {
         tr(g,'Click words to change the cast. Play any scene you like.','Меняй слова и запускай любые сценки.'),'stage',null);
     v.add(actors[ids[0]][0],-4,.7,{role:'actor',scale:ids[3]===1?2:ids[3]===3?.7:1.45,color:ids[3]===2?'#68d780':undefined});
     v.add(actors[ids[2]][0],4,.7,{role:'prop',scale:1.35});
-    for(const i of [3,0,1,2]) v.button('cycle'+i,line[i]);
+    const pictures=['🤖','🐕','🐈','🎂','🐓','🚜','🏠'];
+    for(const i of [3,0,1,2]) {
+        const clue=g.level<4&&(i===0||i===2)?pictures[ids[i]]+' ':'';
+        v.button('cycle'+i,clue+line[i]);
+    }
     v.button('play',tr(g,'▶ Play','▶ Мотор'),true);
     v.read=[line[3],...line.slice(0,3)].filter(x=>x!=='—').join(' ');
     return v;

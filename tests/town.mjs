@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {places,total,sum} from '../town/common.js';
 import {town,start,perform,advance,view,finish,quest,dock} from '../town/world.js';
 import {model} from '../town/models.js';
+import {moveRaft} from '../town/numbers.js';
 import {actors} from '../town/stage.js';
 import {word,inventions} from '../town/words.js';
 
@@ -79,6 +80,7 @@ function solve(t,g) {
         act('test');break;
     case 'traffic':
         for(let i=0;i<35&&!g.won;i++) {
+            if(g.ambulance){act('stop');continue;}
             const car=g.queue[0];
             if(g.mode==='route') act('route'+['car','bus','truck'].indexOf(car.type));
             else if(g.sent.length===(g.sequence.length||(g.mode==='ducks'?3:g.target))) {act('stop');break;}
@@ -168,3 +170,12 @@ for(const lang of ['en','ru']) {
     finish(t,g);assert.deepEqual(t.done,{});
 }
 console.log('Mistakes, retries, alternate solutions and free play passed');
+
+{
+    const t=town(),g=start(t,'jump',10);
+    assert.ok(moveRaft(g,4));advance(g,1);
+    assert.equal(g.distance,8);
+    play(t,g)('brake');
+    assert.equal(moveRaft(g,10),false);
+    solve(t,g);
+}

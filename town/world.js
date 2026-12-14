@@ -29,13 +29,13 @@ export function start(t,id='town',level=0,free=false,seed=1) {
 export function view(t,g) {
     if(g.id!=='town') {
         const v=activities[g.id].view(g);
-        v.color=paint[t.paint];v.hat=t.hat;
+        v.color=paint[t.paint];v.hat=t.hat;v.wheels=t.wheels;
         return v;
     }
     const mission=quest(t);
     const v=scene(mission?tr(g,mission[2],mission[3]):tr(g,'Explore Robot Town','Исследуй город роботов'),
         tr(g,'Click a building to drive there, or use arrows and Space.','Нажми на здание или используй стрелки и пробел.'),'town',vehicles[t.car]);
-    v.color=paint[t.paint];v.hat=t.hat;
+    v.color=paint[t.paint];v.hat=t.hat;v.wheels=t.wheels;
     for(const p of places) {
         const done=Object.keys(t.done).filter(k=>k.startsWith(p.id+'-')).length;
         v.add('shop',p.x,p.z-.36,{action:p.id,color:p.color,sign:p.sign,kind:p.id,

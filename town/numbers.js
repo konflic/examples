@@ -2,7 +2,7 @@ import {tr,scene,win,effect,row,sum,shuffled} from './common.js';
 
 const cargo=[
     ['melon','watermelons','арбузы'],['box','parcels','посылки'],['wheel','wheels','колёса'],
-    ['chicken','chickens','цыплята'],['bot','robots','роботы'],['bolt','bolts','болты']
+    ['chicken','chickens','цыплята'],['bot','robots','роботы'],['bolt','bolts','болты'],['cake','cakes','торты']
 ];
 const depotNames=[['Farm','Ферма'],['School','Школа'],['Shop','Магазин']];
 const address=(g,i)=>g.level===0?tr(g,'Hospital','Мастерская'):tr(g,...depotNames[i]);
@@ -11,8 +11,8 @@ function startDelivery(g) {
     g.cargo=n===0?5:(n+chapter)%cargo.length;
     const sizes=[3,1,4,2,5,2,4,5,3,5];
     const count=chapter===0?sizes[i]:chapter===1?i+1:5+i%6;
-    g.amount=0;g.stop=0;g.stock=[0,0];g.delivered=[];
-    g.capacity=chapter===5?5:12;
+    g.amount=0;g.stop=0;g.stock=[0,0];g.delivered=[];g.trips=0;g.loading=false;
+    g.capacity=chapter===5?5:g.free?20:12;
     g.orders=[count];
     if(chapter===2) g.split=[2+i%3,count-2-i%3];
     if(chapter===3) g.orders=[2+i%2,count-2-i%2];
@@ -45,11 +45,18 @@ function deliveryView(g) {
     });
     if(g.level>=30&&g.level<50) v.hint=tr(g,'Bring all orders. Set the quantity to leave at each stop before arriving.','Привези все заказы. Перед остановкой выбери, сколько оставить.');
     if(g.level>=50) v.hint=tr(g,'Only five slots. Go back to the warehouse for the next load.','В кузове пять мест. Возвращайся на склад за грузом.');
+    if(g.level>=50) v.hint+=' '+tr(g,'Trips','Рейсы')+' '+g.trips+' / '+Math.ceil(sum(g.orders)/g.capacity);
+    if(g.free) v.button('cargo',tr(g,'Change cargo','Сменить груз'));
     v.button('minus',tr(g,'Unload one','Выгрузить 1'));
     if(g.level>=30&&g.level<50) v.button('share',tr(g,'Set drop size','Сколько оставить')+' · '+(g.share||0));
     return v;
 }
 function deliveryAct(g,a) {
+    if(a==='cargo'&&g.free) {
+        const next=(g.cargo+1)%cargo.length;
+        startDelivery(g);g.cargo=next;g.share=0;g.sources=[];return;
+    }
+    const model=cargo[g.cargo][0];
     if(a==='minus'&&g.amount) {
         if(g.stop>0&&g.level<50) {g.note=tr(g,'Keep the remaining orders.','Оставь груз для других заказов.');return;}
         g.amount--;g.stock[g.sources.pop()]--;g.share=0;return;
@@ -57,11 +64,11 @@ function deliveryAct(g,a) {
     if(a==='share') {g.share=((g.share||0)+1)%(g.amount+1);return;}
     if(a.startsWith('load')) {
         if(g.amount>=g.capacity) {
-            effect(g,'spill',tr(g,'Full! Try a second trip.','Кузов полон! Сделай ещё один рейс.'));return;
+            effect(g,'spill',tr(g,'Full! Time to deliver.','Кузов полон! Пора в путь.'),1.2,{model,count:1});return;
         }
         if(g.stop>0&&g.level<50) {g.note=tr(g,'Deliver the remaining load.','Развези остаток груза.');return;}
         const i=Number(a.slice(4));
-        g.sources??=[];g.sources.push(i);g.stock[i]++;g.amount++;
+        g.loading=true;g.sources??=[];g.sources.push(i);g.stock[i]++;g.amount++;
         effect(g,'load',String(g.amount),.28,{model:cargo[g.cargo][0]});
         return;
     }
@@ -76,15 +83,18 @@ function deliveryAct(g,a) {
     }
     const amount=single?(g.share||0):g.level>=50?Math.min(g.amount,target):g.amount;
     if(amount!==target||amount>g.amount) {
-        effect(g,amount>target?'spill':'bump',amount>target?tr(g,'Too many!','Слишком много!'):tr(g,'A little more!','Нужно ещё!'));
+        effect(g,amount>target?'spill':'bump',amount>target?tr(g,'Too many!','Слишком много!'):tr(g,'A little more!','Нужно ещё!'),1.1,{model,count:Math.max(1,amount-target)});
         return;
     }
+    if(g.loading)g.trips++;
+    g.loading=false;
     g.amount-=target;g.share=0;g.delivered.push(target);g.stop++;
     for(let i=0;i<target;i++) g.stock[g.sources.pop()]--;
-    effect(g,'delivery',tr(g,'Delivered!','Доставлено!'),.8,{model:cargo[g.cargo][0]});
+    effect(g,'delivery',tr(g,'Delivered!','Доставлено!'),1.1,{model,count:target});
     if(g.stop===g.orders.length) {
-        win(g,g.orders.join(' + ')+' = '+sum(g.orders));
-        if(g.free) {g.stop=0;g.amount=0;g.stock=[0,0];g.sources=[];g.delivered=[];}
+        const best=g.level>=50&&g.trips===Math.ceil(sum(g.orders)/g.capacity);
+        win(g,g.orders.join(' + ')+' = '+sum(g.orders)+(best?tr(g,' · Shortest route!',' · Кратчайший путь!'):''));
+        if(g.free) {g.stop=0;g.amount=0;g.stock=[0,0];g.sources=[];g.delivered=[];g.trips=0;}
     }
 }
 
@@ -94,19 +104,24 @@ const jumps=[
 function startJump(g) {
     const [distance,boost=0,mult=1,double=false]=jumps[g.level];
     Object.assign(g,{distance,boost,mult,double,springs:[0,0]});
+    if(g.level===10) {g.moving=true;g.period=0;}
 }
 function jumpView(g) {
     const extra=g.boost<0?' 🪂 − 2':g.boost?' + '+g.boost:'';
     const power=(g.double?'('+g.springs.join(' + ')+')':g.springs[0])+(g.mult>1?' × 2':'')+extra;
     const v=scene(power+'  →  ⚑ '+g.distance,
         tr(g,'Space winds the spring. Press Enter to jump exactly onto the flag.','Пробел сжимает пружину. Enter — прыгнуть точно к флагу.'),'jump',null);
-    const start=-g.distance*.64;
+    if(g.moving) {
+        v.hint=tr(g,'The raft moves between 8 and 10. Brake to hold it still.','Плот ходит между 8 и 10. Останови его тормозом.');
+        v.button('brake',g.braked?tr(g,'Release brake','Отпустить тормоз'):tr(g,'Brake','Тормоз'),g.braked);
+    }
+    const start=g.moving?-6.4:-g.distance*.64;
     v.add('platform',start,0,{color:'#5d9bb4'});
     for(let i=1;i<=g.distance;i++) v.add(i===g.distance?'platform':'pad',start+i*1.28,0,
         {label:String(i),color:i===g.distance?'#70cc83':'#8bd2ef',scale:i===g.distance?.83:.76});
     const d=g.fx?.type==='jump'?g.fx.distance:0;
     v.add('car',start,0,{y:.7,angle:Math.PI/2,launch:d,hat:g.boost<0,scale:1.15});
-    v.add('flag',-start,-1.7);
+    v.add('flag',start+g.distance*1.28,-1.7);
     if(g.mult>1) v.add('spring',-8,-2.5,{label:'×2'});
     if(g.boost>0) v.add('belt',-8,2.4,{label:'+'+g.boost});
     for(let i=0;i<g.springs.length;i++) if(i===0||g.double)
@@ -117,7 +132,17 @@ function jumpView(g) {
     v.button('jump',tr(g,'Jump!','Прыжок!'),true);
     return v;
 }
+export function moveRaft(g,dt) {
+    if(!g.moving||g.braked||g.won||g.fx?.type==='jump')return false;
+    g.period+=dt;
+    if(g.period<4)return false;
+    g.period=0;
+    g.distance=g.distance===8?10:8;
+    effect(g,'raft','',.5);
+    return true;
+}
 function jumpAct(g,a) {
+    if(a==='brake')g.braked=!g.braked;
     if(a.startsWith('pump')) {
         const i=Number(a.slice(-1));
         g.springs[i]=Math.min(g.double?4:12,g.springs[i]+1);
