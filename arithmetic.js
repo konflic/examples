@@ -3,6 +3,7 @@
 (() => {
     const byId = id => document.getElementById(id);
     const levelSelect = byId('level-select');
+    const negatives = byId('negatives');
     const game = createDeliveryGame(check);
     const labels = {...deliveryEnglish,
         prompt:'Find the number that fills the gap.', blocks:'Number tiles',
@@ -38,9 +39,9 @@
         const variance = Math.max(3,Math.floor(cfg.max/6));
         while (choices.size<6) {
             let candidate = answer + (randInt(-variance,variance) || 1);
-            if (Math.random()<.2) candidate = -candidate;
+            if (negatives.checked && Math.random()<.2) candidate = -candidate;
             if (Math.random()<.2) candidate += randInt(-3,3);
-            choices.add(candidate);
+            if (negatives.checked || candidate >= 0) choices.add(candidate);
         }
         tokens[gap] = number(answer);
         const board = makeDeliveryBoard(tokens,gap,shuffle([...choices].map(number)));
@@ -54,14 +55,17 @@
             if (!board.placed.rejected) score--;
             board.placed.rejected = true;
             stats();
-            return labels.retry;
+            const value = Number(board.placed.text.replace('−', '-'));
+            const correct = Number(board.slot.text.replace('−', '-'));
+            return (value < correct ? 'Try a larger number. ' : 'Try a smaller number. ') +
+                'Bring it to the gap to swap.';
         }
         solved++;
         score += 2;
         totalTime += (performance.now()-started)/1000;
         stats();
         byId('expression').textContent = board.tiles.map(tile=>tile.text).join(' ');
-        celebrateWin();
+        celebrateAnswer();
         nextRound = setTimeout(nextQuestion,1200);
         return 'Correct! +2 points';
     }
@@ -124,7 +128,7 @@
             const expr = parts.join(' ');
             try {
                 const val = Function('return (' + expr + ')')();
-                if (Number.isFinite(val) && Math.abs(val) <= 9999 && Number.isInteger(val)) {
+                if ((negatives.checked || val >= 0) && Math.abs(val) <= 9999 && Number.isInteger(val)) {
                     return {expression: expr + ' = ?', value: val};
                 }
             } catch(e){ /* retry */ }
@@ -151,7 +155,7 @@
                 case 'x/a=b': x = a * b; question = `x ÷ ${a} = ${b}`; break;
                 case 'a/x=b': if (a % b === 0){ x = Math.floor(a / b); question = `${a} ÷ x = ${b}`; } break;
             }
-            if (x !== null && Number.isInteger(x) && Math.abs(x) <= 9999) {
+            if (x !== null && (negatives.checked || x >= 0) && Number.isInteger(x) && Math.abs(x) <= 9999) {
                 return {question, correct: x};
             }
         }
@@ -159,6 +163,6 @@
         const {expression, value} = generateExpression(cfg);
         return {question: expression, correct: value};
     }
-    byId('start-btn').onclick = levelSelect.onchange = () => { restart(); game.focusBoard(); };
+    byId('start-btn').onclick = levelSelect.onchange = negatives.onchange = () => { restart(); game.focusBoard(); };
     restart();
 })();

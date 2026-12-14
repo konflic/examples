@@ -6,6 +6,7 @@
     <title>Learning games</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
+    <script src="missing-letter-levels.js"></script>
     <style>
         body { min-height: 100dvh; padding: 28px 14px; display: grid; align-content: center; justify-items: center; }
         main { width: min(100%, 38rem); }
@@ -17,6 +18,10 @@
         .play { padding: clamp(14px, 4vw, 24px); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
         h2 { font-size: clamp(1.2rem, 4vw, 1.6rem); margin: 0 0 16px; }
         #clue { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 86px; margin-block: 12px; font-size: clamp(1.9rem, 6vw, 3rem); font-weight: 700; }
+        img.illustration { width: clamp(86px, 20vw, 170px); aspect-ratio: 1; object-fit: contain; }
+        .word-game #clue span[lang] { font-size: min(1em, 8vw); overflow-wrap: anywhere; }
+        .light-grid button.missed { outline: 3px dashed var(--accent2); outline-offset: -4px; }
+        .light-grid button.extra { outline: 3px solid var(--danger); outline-offset: -4px; }
         .filled-letter { color: var(--accent2); text-decoration: underline; }
         .light-grid { display: grid; width: min(100%, 48vh, 500px); grid-template-columns: repeat(var(--columns), minmax(0,1fr)); gap: clamp(4px,1vw,9px); }
         .light-grid button { display: grid; place-items: center; aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); }
@@ -67,6 +72,7 @@
                 <span id="light-timer" role="timer" hidden></span>
                 <button id="check-lights" hidden class="ui-primary">Check pattern</button>
                 <button id="restudy" hidden>Study again</button>
+                <button id="listen" hidden>Hear word</button>
                 <button id="next" hidden class="ui-primary">Next round</button>
             </div>
         </section>
@@ -82,17 +88,39 @@
     const byId = id => document.getElementById(id);
     const rules = {
         words: 'Choose the word that names the picture. In Challenge, choose the missing letter to complete its name.',
-        frames: 'Remember where the lights are for ten seconds. When the board goes dark, tap the same positions and choose Check pattern. Tap a light again to turn it off.'
+        frames: 'Remember the lights before the timer runs out. When the board goes dark, tap the same positions and choose Check pattern. Tap a light again to turn it off.'
     };
     byId('round-rules').textContent = rules[game];
     const clue = byId('clue'), promptEl = byId('prompt'), choices = byId('choices');
     const feedback = byId('feedback'), next = byId('next'), check = byId('check-lights'), restudy = byId('restudy'), timer = byId('light-timer');
     const level = byId('level'), language = byId('language');
-    const words = [
-        ['🐈', 'cat', 'кот'], ['🐕', 'dog', 'пёс'], ['☀️', 'sun', 'солнце'], ['🐋', 'whale', 'кит'],
-        ['🏠', 'house', 'дом'], ['🌲', 'tree', 'ель'], ['🦊', 'fox', 'лиса'], ['🐘', 'elephant', 'слон'],
-        ['🧀', 'cheese', 'сыр'], ['🐟', 'fish', 'рыба'], ['⚽', 'ball', 'мяч'], ['🦀', 'crab', 'краб']
-    ];
+    const words = missingLetterLevels.map(([en, ru]) => [en.toLowerCase(), ru.toLowerCase()]);
+    words.push(['house','дом','🏠'], ['tree','ель','🌲'], ['cheese','сыр','🧀'], ['ball','мяч','⚽']);
+    const listen = byId('listen');
+    let review;
+    function rememberAnswer() {
+        const word = deck[round - 1][0];
+        if (firstTry) review.delete(word);
+        else review.add(word);
+        try { localStorage.setItem('word-review-' + language.value, JSON.stringify([...review])); }
+        catch { /* Continue without saved practice. */ }
+    }
+    function practiceDeck() {
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem('word-review-' + language.value)); }
+        catch { /* Start with a new deck. */ }
+        review = new Set(Array.isArray(saved) ? saved : []);
+        const shuffled = shuffle(words);
+        const practice = shuffled.filter(word => review.has(word[0])).slice(0, 3);
+        return shuffle([...practice, ...shuffled.filter(word => !practice.includes(word)).slice(0, rounds - practice.length)]);
+    }
+    listen.onclick = () => {
+        const speech = new SpeechSynthesisUtterance(deck[round - 1][language.value === 'ru' ? 1 : 0]);
+        speech.lang = language.value === 'ru' ? 'ru-RU' : 'en-US';
+        speech.rate = .85;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(speech);
+    };
     const rounds = 6;
     let round, points, firstTry, answer, deck, studyTimer;
     document.body.classList.toggle('light-game', game==='frames');
@@ -112,10 +140,17 @@
                     return;
                 }
                 for (const child of choices.children) child.disabled = true;
-                if (letterSlot) {
+                if (!letterSlot) {
+                    const name = document.createElement('span');
+                    name.lang = language.value;
+                    name.textContent = answer;
+                    clue.append(name);
+                } else {
                     letterSlot.textContent = answer;
                     letterSlot.className = 'filled-letter';
                 }
+                rememberAnswer();
+                listen.hidden = !('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window);
                 completeRound(Boolean(letterSlot));
             };
             choices.append(button);
@@ -136,11 +171,16 @@
     }
 
     function wordRound(harder) {
-        const word = deck[round - 1], column = language.value === 'ru' ? 2 : 1;
+        const word = deck[round - 1], column = language.value === 'ru' ? 1 : 0;
         const alternatives = shuffle(words.filter(w => w !== word)).slice(0, 2);
-        const art = document.createElement('span');
+        const art = document.createElement(word[2] ? 'span' : 'img');
         art.className = 'illustration';
-        art.textContent = word[0];
+        if (word[2]) art.textContent = word[2];
+        else {
+            art.src = 'pictures/mystery/' + word[0] + '.webp';
+            art.alt = word[column];
+            art.lang = language.value;
+        }
         clue.append(art);
         if (!harder) {
             promptEl.textContent = 'Which word names the picture?';
@@ -178,7 +218,10 @@
             const cell=document.createElement('button');
             cell.type='button';
             cell.setAttribute('aria-label','Row '+(Math.floor(i/columns)+1)+', column '+(i%columns+1));
-            cell.onclick=()=>cell.setAttribute('aria-pressed',String(cell.getAttribute('aria-pressed')!=='true'));
+            cell.onclick = () => {
+                cell.classList.remove('missed', 'extra');
+                cell.setAttribute('aria-pressed', String(cell.getAttribute('aria-pressed') !== 'true'));
+            };
             grid.append(cell);
             return cell;
         });
@@ -189,9 +232,10 @@
             check.hidden = restudy.hidden = true;
             timer.hidden = false;
             cells.forEach((cell,i)=>{
+                cell.classList.remove('missed', 'extra');
                 cell.disabled=true; cell.setAttribute('aria-pressed',String(positions.includes(i)));
             });
-            const end = performance.now()+10000;
+            const end = performance.now() + (10 - Math.floor((round - 1) / 2) - (harder ? 2 : 0)) * 1000;
             function tick() {
                 const remaining = end-performance.now();
                 if (remaining>0) {
@@ -211,7 +255,16 @@
             const correct = cells.every((cell,i)=>(cell.getAttribute('aria-pressed')==='true')===positions.includes(i));
             if (!correct) {
                 firstTry=false; restudy.hidden=false;
-                feedback.textContent='Try moving a light, or study the pattern again.';
+                let missed = 0, extra = 0;
+                cells.forEach((cell, i) => {
+                    const lit = cell.getAttribute('aria-pressed') === 'true';
+                    const target = positions.includes(i);
+                    cell.classList.toggle('missed', target && !lit);
+                    cell.classList.toggle('extra', !target && lit);
+                    if (target && !lit) missed++;
+                    if (!target && lit) extra++;
+                });
+                feedback.textContent = missed + ' missing (dashed), ' + extra + ' extra (solid).';
                 return;
             }
             cells.forEach(cell=>{cell.disabled=true;});
@@ -224,6 +277,7 @@
 
     function nextRound() {
         document.querySelector('.win-salute')?.remove();
+        listen.hidden = true;
         round++;
         firstTry = true;
         byId('round').textContent = 'Round ' + round + ' of ' + rounds;
@@ -237,7 +291,7 @@
     }
     function restart() {
         round = points = 0;
-        if (game === 'words') deck = shuffle(words);
+        if (game === 'words') deck = practiceDeck();
         nextRound();
     }
     next.onclick = () => {

@@ -6,6 +6,7 @@
     <title>Memory Game</title>
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
+    <script src="missing-letter-levels.js"></script>
     <style>
         body {
             color: #ffffff;
@@ -158,7 +159,10 @@
         <div style="margin: 15px 0;" data-game-menu data-menu-owner="#setup">
             <label for="symbol-type">Card theme</label>
             <select id="symbol-type">
-                <option value="emoji">Emojis</option>
+                <option value="translations">English and Russian</option>
+                <option value="pictures">Picture and word</option>
+                <option value="quantities">Number and dots</option>
+                <option selected value="emoji">Emojis</option>
                 <option value="ru">Russian Letters (А-Я)</option>
                 <option value="numbers">Numbers (0–99)</option>
                 <option value="shapes">Shapes (●■▲◆)</option>
@@ -213,6 +217,16 @@
             startGameBtn.addEventListener('click', startGame);
             newGameBtn.addEventListener('click', resetGame);
 
+            function learningPairs(theme) {
+                if (theme === 'quantities') {
+                    return shuffle(Array.from({length: 12}, (_, i) =>
+                        [String(i + 1), '●'.repeat(i + 1).match(/.{1,4}/g).join('\n')]));
+                }
+                if (theme !== 'pictures' && theme !== 'translations') return null;
+                return shuffle(missingLetterLevels).map(([en, ru]) =>
+                    [en.toLowerCase(), theme === 'pictures' ? null : ru.toLowerCase()]);
+            }
+
             // Spaces separate whole emoji, including variation selectors and joined sequences.
             const emojiThemes = {
                 animals: '🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐧 🐢 🐬 🦒 🦓 🐘 🦋 🦀 🐌 🦔',
@@ -241,10 +255,15 @@
                     return;
                 }
 
+                const pairs = learningPairs(symbolType);
+                if (pairs && rows * cols > pairs.length * 2) {
+                    alert('Choose a board with at most ' + (pairs.length * 2) + ' cards for this theme.');
+                    return;
+                }
                 setupContainer.style.display = 'none';
                 gameContainer.style.display = 'flex';
 
-                initializeGame(rows, cols, symbolType);
+                initializeGame(rows, cols, symbolType, pairs);
             }
 
             function resetGame() {
@@ -298,7 +317,7 @@
                 }
             });
 
-            function initializeGame(rows, cols, symbolType) {
+            function initializeGame(rows, cols, symbolType, pairs) {
                 // Reset game state
                 boardElement.innerHTML = '';
                 boardElement.dataset.symbolType = symbolType;
@@ -325,7 +344,8 @@
                 // Generate symbols based on selected type
                 for (let i = 0; i < totalCards / 2; i++) {
                     const symbol = symbolSet[i % symbolSet.length];
-                    symbols.push(symbol, symbol);
+                    const sides = pairs ? pairs[i] : [symbol, symbol];
+                    for (const face of sides) symbols.push({face, match: sides[0]});
                 }
 
                 // Shuffle symbols
@@ -341,8 +361,23 @@
 
                     const cardContent = document.createElement('div');
                     cardContent.className = 'card-content';
-                    if (symbolType === 'numbers' && symbols[i].length === 2) cardContent.classList.add('two-digits');
-                    cardContent.textContent = symbols[i];
+                    const {face, match} = symbols[i];
+                    if (face === null) {
+                        const image = document.createElement('img');
+                        image.src = 'pictures/mystery/' + match + '.webp';
+                        image.alt = match;
+                        image.style.width = '80cqw';
+                        cardContent.append(image);
+                    } else {
+                        if (pairs) {
+                            cardContent.style.fontSize = Math.min(42, 136 / face.length) + 'cqw';
+                            if (face.startsWith('●')) {
+                                cardContent.style.whiteSpace = 'pre';
+                                cardContent.style.fontSize = '18cqw';
+                            }
+                        } else if (symbolType === 'numbers' && face.length === 2) cardContent.classList.add('two-digits');
+                        cardContent.textContent = face;
+                    }
 
                     card.appendChild(cardContent);
                     card.addEventListener('click', () => flipCard(card));
@@ -350,7 +385,7 @@
                     boardElement.appendChild(card);
                     cards.push({
                         element: card,
-                        symbol: symbols[i],
+                        symbol: face ?? match, match,
                         matched: false
                     });
                 }
@@ -377,7 +412,7 @@
                     turns++;
                     turnsElement.textContent = turns;
 
-                    if (flippedCards[0].symbol === flippedCards[1].symbol) {
+                    if (flippedCards[0].match === flippedCards[1].match) {
                         // Match found
                         flippedCards[0].matched = true;
                         flippedCards[1].matched = true;

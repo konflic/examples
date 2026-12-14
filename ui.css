@@ -422,6 +422,16 @@ body .ui-primary:hover:not(:disabled) { filter: brightness(1.09); background: va
 .replay-dialog .controls { flex-wrap: wrap; }
 .replay-dialog button { min-height: 44px; }
 
+.answer-sparks {
+    position: fixed; top: 28%; left: 50%; pointer-events: none; z-index: 11000;
+    color: #ffce56; font-size: clamp(26px, 5vw, 52px); white-space: pre;
+    text-shadow: 0 2px 6px #67450b88; animation: reward-rise .9s ease-out both;
+}
+@keyframes reward-rise {
+    from { transform: translate(-50%, 0) scale(.5); opacity: 0; }
+    30% { opacity: 1; }
+    to { transform: translate(-50%, -60px) scale(1.15); opacity: 0; }
+}
 .win-salute { position: fixed; inset: 0; z-index: 11000; overflow: hidden; pointer-events: none; }
 .win-notice {
     position: absolute; bottom: clamp(18px, 7vh, 68px); left: 50%; transform: translateX(-50%);

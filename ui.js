@@ -378,6 +378,17 @@ function drawWinFireworks(canvas, motionPreference) {
     requestAnimationFrame(frame);
 }
 
+// A short reward for rounds that advance automatically.
+function celebrateAnswer() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const sparks = document.createElement('div');
+    sparks.className = 'answer-sparks';
+    sparks.setAttribute('aria-hidden', 'true');
+    sparks.textContent = '✦  ✧  ★  ✧  ✦';
+    document.body.append(sparks);
+    setTimeout(() => sparks.remove(), 950);
+}
+
 // The overlay lets pointer and keyboard input pass straight through to the game.
 function celebrateWin(message = '') {
     document.querySelector('.win-salute')?.remove();

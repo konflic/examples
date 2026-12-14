@@ -228,7 +228,8 @@
             .option-btn { height: 54px; padding: 4px; font-size: 1.8rem; }
         }
         .emoji-area { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); align-content: center; justify-items: center; }
-        .emoji { position: static; font-size: min(5rem, calc(60vw / var(--columns))); line-height: 1.2; }
+        .emoji-area .emoji[aria-pressed="true"] { background: var(--surface); outline: 2px solid var(--accent2); opacity: .6; }
+        .emoji-area .emoji { padding: 0; min-height: 0; border: 0; background: transparent; position: static; font-size: min(5rem, calc(60vw / var(--columns))); line-height: 1.2; }
         .counting-page .setup-container { width: min(94vw, 430px); }
         .counting-page :is(.stats,.emoji-area,.game-left-panel) { background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }
         .counting-page .option-btn:not(.wrong,.correct) { color: var(--text); background: var(--btn-bg); }
@@ -238,7 +239,7 @@
 <body class="game-page counting-page">
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
-        <p>Count the objects on the board, then choose the number that matches. If your answer is off, count again and try another number. Each correct answer earns a point and starts a new round.</p>
+        <p>Tap objects to mark them as you count, then choose the number that matches. If your answer is off, count again and try another number. Each correct answer earns a point and starts a new round.</p>
     </details>
     <h1>Counting Game</h1>
 
@@ -335,9 +336,14 @@
                 const stagger = correctAnswer > 1 ? Math.min(0.05, 1 / (correctAnswer - 1)) : 0;
 
                 for (let i = 0; i < correctAnswer; i++) {
-                    const emojiSpan = document.createElement('span');
+                    const emojiSpan = document.createElement('button');
                     emojiSpan.className = 'emoji';
                     emojiSpan.textContent = selectedEmoji;
+                    emojiSpan.setAttribute('aria-pressed', 'false');
+                    emojiSpan.onclick = () => {
+                        const marked = emojiSpan.getAttribute('aria-pressed') === 'true';
+                        emojiSpan.setAttribute('aria-pressed', String(!marked));
+                    };
                     emojiSpan.style.animationDelay = `${i * stagger}s`;
 
                     emojiArea.appendChild(emojiSpan);
@@ -385,7 +391,8 @@
                     messageElement.textContent = '🎉 Correct! Well done!';
                     messageElement.style.color = '#03dac6';
 
-                    celebrateWin();
+                    uiAudio.success();
+                    celebrateAnswer();
 
                     // Disable all buttons
                     allButtons.forEach(btn => btn.disabled = true);

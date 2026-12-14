@@ -15,14 +15,21 @@
 <body class="game-page delivery-page">
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
-        <p>Start with 1. Carry each number to the highlighted space, from left to right. Walk onto the ✓ button in the bottom corner to check any time. Green numbers stay in place. Red numbers hop and can be moved or swapped. Finish each row to open the next ten spaces.</p>
+        <p>Choose a sequence and start with its first number. Carry each number to the highlighted space, from left to right. Walk onto the ✓ button in the bottom corner to check any time. Green numbers stay in place. Red numbers hop and can be moved or swapped. Finish each row to open the next ten spaces.</p>
         <p>Tap a number and then its space to send the robot, or face each one and use Space or the action button.</p>
     </details>
     <main class="board-puzzle compact-board">
         <header class="board-heading"><h1 id="game-title">Number Order</h1></header>
         <aside class="delivery-options" data-game-menu="all">
             <form id="setup" class="delivery-options">
-                <label for="last-number">Count from 1 to</label>
+                <label for="sequence">Sequence</label>
+                <select id="sequence">
+                    <option value="up">Counting up</option><option value="down">Counting down</option>
+                    <option value="even">Even numbers</option><option value="odd">Odd numbers</option>
+                    <option value="3">Multiples of 3</option><option value="5">Multiples of 5</option>
+                    <option value="10">Multiples of 10</option>
+                </select>
+                <label for="last-number">Number of tiles</label>
                 <input id="last-number" type="number" min="1" max="100" step="1" required value="10">
                 <button type="submit">New board</button>
             </form>

@@ -21,7 +21,8 @@
         round++;
         firstTry = true;
         const harder = difficulty.selectedIndex===1;
-        const cycle = harder ? deck[round-1] : [0,1];
+        const easyCycles = [[0,1], [0,1], [0,0,1], [0,1,1], [0,1,2], [0,1,0,2]];
+        const cycle = (harder ? deck : easyCycles)[round-1];
         const choices = shuffle([...art.keys()]).slice(0,3);
         const sequence = Array.from({length:cycle.length*2+1},(_,i)=>choices[cycle[i%cycle.length]]);
         const gap = harder ? 1+Math.floor(Math.random()*(sequence.length-2)) : sequence.length-1;

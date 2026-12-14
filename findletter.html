@@ -337,7 +337,7 @@
 <body class="game-page findletter-page">
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
-        <p>Look at the target letter above the grid. Tap every copy of that letter. The timer stops when you find the last one.</p>
+        <p>Look at the target letter above the grid. Tap every copy of that letter, including lowercase matches. The timer stops when you find the last one.</p>
     </details>
     <h1>Find Letter</h1>
 
@@ -357,6 +357,7 @@
             </label>
         </div>
 
+        <label><input id="mixed-case" type="checkbox"> Include lowercase letters</label>
         <button class="ui-primary start-btn" id="startBtn">Start Game</button>
     </div>
 
@@ -520,6 +521,9 @@
                     cell.dataset.isTarget = 'false';
                 }
 
+                if (document.getElementById('mixed-case').checked && Math.random() < .5) {
+                    cell.textContent = cell.textContent.toLowerCase();
+                }
                 cell.addEventListener('click', handleCellClick);
                 gameBoard.appendChild(cell);
             }

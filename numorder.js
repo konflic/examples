@@ -1,10 +1,16 @@
 'use strict';
 
-function makeNumberOrderBoard(count) {
+function makeNumberOrderBoard(count, sequence = 'up') {
+    function numberAt(i) {
+        if (sequence === 'down') return String(count - i);
+        if (sequence === 'odd') return String(2 * i + 1);
+        if (sequence === 'even') return String(2 * i + 2);
+        return String((i + 1) * (Number(sequence) || 1));
+    }
     const lineWidth = Math.min(count,10), lines = Math.ceil(count/10);
     const cols = Math.max(5,lineWidth+1,Math.ceil(Math.sqrt(count*3)));
     const tiles = Array.from({length:count},(_,i)=>({
-        x:i%10, y:Math.floor(i/10)*2, text:String(i+1), block:null, mark:null, hidden:i>=10
+        x:i%10, y:Math.floor(i/10)*2, text:numberAt(i), block:null, mark:null, hidden:i>=10
     }));
     // Leave the last column and every odd row open, giving each tile an approach square.
     const sites = [];
@@ -18,7 +24,7 @@ function makeNumberOrderBoard(count) {
     if (count>1 && positions.every((p,i)=>!i || p.y*cols+p.x>positions[i-1].y*cols+positions[i-1].x)) {
         [positions[0],positions[1]] = [positions[1],positions[0]];
     }
-    const blocks = positions.map((p,i)=>({...p,text:String(i+1)}));
+    const blocks = positions.map((p,i)=>({...p,text:numberAt(i)}));
     return {cols, rows, tiles, blocks, slot:tiles[0], switchTile:{x:cols-1,y:rows-1},
         player:{x:Math.min(cols-1,lineWidth),y:1,dx:0,dy:1}, held:null, placed:null,
         rowStart:0, sorting:true, canConfirm:false, solved:false, camera:'overview'};
@@ -45,7 +51,7 @@ function makeNumberOrderBoard(count) {
             'Walk onto the ✓ button in the bottom corner to check.';
     }
     function start() {
-        board = makeNumberOrderBoard(Number(last.value));
+        board = makeNumberOrderBoard(Number(last.value), byId('sequence').value);
         board.camera = camera.value;
         rowPrompt();
         game.start(board,labels);
