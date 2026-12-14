@@ -150,11 +150,14 @@ function mazeMission(level, walls, cols, locks) {
     }
     const candidates = Array.from(walls.keys()).filter(cell =>
         cell !== 0 && cell !== exit && !locks.some(lock => lock.keyCell === cell || lock.pad === cell));
-    candidates.sort((a,b) => distance[b] - distance[a]);
-    const pickups = candidates.slice(0, 2).map(cell => ({cell, taken:false}));
+    // The path starts at the exit. A branch rooted there can become inaccessible
+    // as soon as the player has the gold key, since stepping on the exit wins.
+    const sites = candidates.filter(cell => root[cell] !== 0);
+    sites.sort((a,b) => distance[b] - distance[a]);
+    const pickups = sites.slice(0, 2).map(cell => ({cell, taken:false}));
     if (level > 100) {
         const crew = level === 120 ? 3 : 1;
-        for (const cell of candidates.slice(2, 2 + crew)) pickups.push({cell, robot:true, taken:false});
+        for (const cell of sites.slice(2, 2 + crew)) pickups.push({cell, robot:true, taken:false});
     }
     const tracks = new Map();
     if (level > 60) {
