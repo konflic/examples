@@ -18,7 +18,7 @@
         .snake-status { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); }
         .snake-status span { margin-inline-start: auto; white-space: nowrap; color: var(--muted); }
         .snake-status button { min-height: 44px; }
-        .arrow-option { display: block; margin-top: 8px; }
+        .snake-option { display: flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }
         body:not(:has(#show-arrows:checked)) .dpad, .dpad[hidden] { display: none; }
         @media (pointer: fine) { .arrow-option { display: none; } }
     </style>
@@ -26,13 +26,14 @@
 <body class="game-page">
     <details class="game-rules" data-game-menu="all"><summary>How to play</summary>
         <p>Steer with the arrow keys, WASD or swipes. On a touch screen you can also turn on the arrow pad in the game menu. Steer onto the loose striped section on the pale square. It joins your tail and keeps its stripe color. Hitting a wall or your own body ends the run. The snake can turn left or right at each square. Fill the field to win.</p>
-        <p>Press Space or Pause to take a break.</p>
+        <p>Turn on Always slow in the game menu to move one square every half second, even as the snake grows. Press Space or Pause to take a break.</p>
     </details>
     <main class="board-puzzle compact-board">
         <header class="board-heading"><h1 id="game-title">Snake</h1></header>
         <aside data-game-menu="all">
             <button id="restart" type="button">Restart</button>
-            <label class="arrow-option"><input id="show-arrows" type="checkbox" aria-controls="steering"> Show arrow pad</label>
+            <label class="snake-option"><input id="always-slow" type="checkbox"> Always slow</label>
+            <label class="snake-option arrow-option"><input id="show-arrows" type="checkbox" aria-controls="steering"> Show arrow pad</label>
         </aside>
         <section class="board-stage" aria-labelledby="game-title">
             <div class="snake-status"><strong id="message" role="status">Ready to play?</strong><span>Sections · <strong id="score">0</strong></span><button id="play" type="button" class="ui-primary">Start</button></div>
