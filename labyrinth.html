@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="board-puzzle.css">
     <script src="ui.js?v=robot-bips"></script>
     <script defer src="isometric-board.js"></script>
+    <script defer src="robot-board.js"></script>
     <script defer src="labyrinth-levels.js?v=missions"></script>
     <script defer src="labyrinth-scene.js?v=missions"></script>
     <style>
@@ -93,12 +94,7 @@
         // ─────────────────────── Constants ───────────────────────
         const LEVELS = 120;
         const STORE_KEY = 'labyrinth-progress';
-        const KEY_DIRS = {
-            ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
-            w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
-            W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0]
-        };
-
+        const {directions,directionFor} = RobotBoard;
         // ─────────────────────── State ───────────────────────
         let progress = { unlocked: 1, best: {} };
         try {
@@ -364,7 +360,7 @@
                     }
                 }
                 if (!anim && !won && keysHeld.length) {
-                    tryMove(KEY_DIRS[keysHeld[keysHeld.length - 1]], true);
+                    tryMove(directions[keysHeld.at(-1).direction], true);
                 }
             }
             draw();
@@ -460,23 +456,23 @@
                 return;
             }
             if (e.key.toLowerCase() === 'e') { padButton.click(); return; }
-            const d = KEY_DIRS[e.key];
-            if (!d) return;
+            const direction = directionFor(e);
+            if (!direction) return;
             e.preventDefault();
-            if (!keysHeld.includes(e.key)) keysHeld.push(e.key);
-            tryMove(d, false);
+            const key = e.code || e.key;
+            if (!keysHeld.some(k=>k.key===key)) keysHeld.push({key,direction});
+            tryMove(directions[direction], false);
         });
 
         window.addEventListener('keyup', (e) => {
-            keysHeld = keysHeld.filter(k => k !== e.key);
+            keysHeld = keysHeld.filter(k => k.key !== (e.code || e.key));
         });
 
         window.addEventListener('blur', () => { keysHeld = []; });
         new ResizeObserver(fitCanvas).observe(canvas);
         enableBoardDirections(canvas, direction => {
             if (!modal.classList.contains('show')) {
-                const key = {up:'w', down:'s', left:'a', right:'d'}[direction];
-                tryMove(KEY_DIRS[key], false);
+                tryMove(directions[direction], false);
             }
         });
         for (let n=1; n<=LEVELS; n++) levelInput.add(new Option('Level ' + n, String(n)));

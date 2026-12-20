@@ -16,7 +16,7 @@ const document = {...element(),createElement:element,getElementById:id=>elements
 const window = element(), reduced = {matches:true,addEventListener(){}};
 const timers = new Map();
 let timer = 0;
-const script = readFileSync(new URL('../delivery-board.js',import.meta.url),'utf8');
+const script = ['robot-board.js','delivery-board.js'].map(file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')).join('\n');
 const {makeDeliveryBoard,createDeliveryGame,deliveryEnglish,deliveryHint} = runInNewContext(script+`
     createDeliveryBoardView = ()=>({tileAt:(x,y)=>[x,y],arrowAt(){}});
     ({makeDeliveryBoard,createDeliveryGame,deliveryEnglish,deliveryHint})
@@ -85,7 +85,7 @@ assert.equal(help.hidden,true);
 // A path across the pad must not grade a pending answer.
 const next=start();
 next.placed=next.blocks[1];
-next.switchTile={x:2,y:3};
+next.switchTile.x=2;
 tap({x:0,y:3});
 assert.equal(next.player.x,0);
 assert.equal(checks,2);

@@ -10,7 +10,7 @@ function makeDeliveryBoard(symbols, missing, choices, random = Math.random) {
     const blocks = choices.map((text, i) => ({
         x:Math.floor((i + .5) * cols / choices.length), y:(i + front) % 2 ? 2 : 4, text
     }));
-    return {cols, rows:5, tiles, slot, blocks, switchTile:{x:0,y:3}, player:{x:Math.floor(cols/2), y:3, dx:0, dy:1},
+    return {cols, rows:5, tiles, slot, blocks, switchTile:{x:0,y:3,stand:true}, player:{x:Math.floor(cols/2), y:3, dx:0, dy:1},
         held:null, placed:null, wrong:false, solved:false};
 }
 
@@ -220,28 +220,19 @@ function createDeliveryGame(onCheck, onPlace) {
     const field = byId('playfield'), action = byId('interact'), instruction = byId('instruction');
     const scene = createDeliveryBoardView(field);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const directions = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
-    const keys = {arrowup:'up', w:'up', arrowdown:'down', s:'down', arrowleft:'left', a:'left', arrowright:'right', d:'right'};
-    const physicalKeys = {KeyW:'up', KeyS:'down', KeyA:'left', KeyD:'right'};
     const help = document.createElement('button');
     help.type = 'button';
     help.className = 'delivery-help';
     help.setAttribute('aria-controls','controls-hint');
-    let board, labels, motion, frame = 0, travelTimer, hint, misses, dismissed;
+    let board, labels, robot, frame = 0, hint, misses, dismissed;
     function draw(now) {
         frame = 0;
         if (!board) return;
-        const p = board.player;
-        let x = p.x, y = p.y;
-        if (motion) {
-            const t = Math.min(1,(now-motion.start)/100);
-            x = motion.x+(p.x-motion.x)*t; y = motion.y+(p.y-motion.y)*t;
-            if (t < 1) redraw(); else motion = null;
-        }
+        const {x,y} = robot.position(now);
         const elapsed = now-board.checkedAt;
         const hopping = !reduced.matches && elapsed>=0 && elapsed<460;
         scene.draw(board,x,y,hopping ? .18*Math.sin(Math.PI*elapsed/460) : 0,hint);
-        if (hopping) redraw();
+        if (hopping || robot.moving) redraw();
     }
     function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
 
@@ -303,26 +294,9 @@ function createDeliveryGame(onCheck, onPlace) {
             labels.check+' · '+position(board.switchTile)+'. '+labels.blocks+' · '+board.blocks.filter(b=>!b.onTile && b!==held && b!==placed).map(b=>b.text+' · '+position(b)).join('. ');
         redraw();
     }
-    function canEnter(x,y) {
-        if (board.station && isPad(x,y)) return false;
-        const occupied = tile => !tile.hidden && tile.x===x && tile.y===y;
-        return x>=0 && x<board.cols && y>=0 && y<board.rows && !board.tiles.some(occupied) && !board.blocks.some(occupied);
-    }
-    function move(direction,{turnOnly=false,autoCheck=true}={}) {
+    function move(direction,turnOnly=false) {
         if (board.solved || board.busy) return;
-        const p = board.player, [dx,dy] = directions[direction];
-        p.dx = dx; p.dy = dy;
-        const x = p.x+dx, y = p.y+dy;
-        if (!turnOnly && canEnter(x,y)) {
-            motion = reduced.matches ? null : {x:p.x,y:p.y,start:performance.now()};
-            p.x = x; p.y = y;
-            uiAudio.robotStep(Boolean(board.held));
-            if (autoCheck && onPad() && readyToDeliver()) {
-                checkAnswer();
-                return;
-            }
-        }
-        update();
+        if (robot.move(direction,{turnOnly}) && onPad() && readyToDeliver()) checkAnswer();
     }
     function interact() {
         if (board.solved || board.busy) return;
@@ -352,7 +326,7 @@ function createDeliveryGame(onCheck, onPlace) {
         update();
     }
     function useAction() {
-        clearTimeout(travelTimer);
+        robot.cancel();
         if (board.busy || board.solved) return;
         if (board.canConfirm && onPad()) checkAnswer(); else interact();
     }
@@ -375,8 +349,9 @@ function createDeliveryGame(onCheck, onPlace) {
     }
     // Taps walk the same open aisles as the arrow keys.
     function walkToTile(u,v) {
+        if (board.solved || board.busy) return;
         const arrow = hint && scene.arrowAt(u,v);
-        if (arrow) return walkTo(arrow.x,arrow.y,arrow===board.switchTile ? null : arrow);
+        if (arrow) return robot.approach(arrow);
         const [bx,by] = scene.tileAt(u,v,.415), [sx,sy] = scene.tileAt(u,v,.15);
         const block = board.blocks.find(t=>!t.onTile && t!==board.placed && t.x===bx && t.y===by);
         const slot = board.tiles.find(t=>!t.hidden && t.x===sx && t.y===sy) ||
@@ -385,75 +360,24 @@ function createDeliveryGame(onCheck, onPlace) {
         const [gx,gy] = isPad(sx,sy) ? [sx,sy] : scene.tileAt(u,v,0);
         const pad = !target && isPad(gx,gy);
         if (!board.station && (target ? !canUseDeliveryTile(board,target) : pad && !readyToDeliver())) {
-            clearTimeout(travelTimer);
+            robot.cancel();
             return missedAction();
         }
-        if (board.station && !target) {
-            const spot = board.station.target(board,gx,gy);
-            if (spot && spot!==board.switchTile) return walkTo(gx,gy,spot);
-        }
-        walkTo(target?.x ?? gx,target?.y ?? gy,target);
+        if (target) return robot.approach(target);
+        if (pad) return robot.approach(board.switchTile);
+        const spot = board.station?.target(board,gx,gy);
+        if (spot) robot.approach(spot);
+        else if (robot.canEnter(gx,gy)) robot.walkTo(gx,gy);
     }
-    function walkTo(x,y,target) {
-        clearTimeout(travelTimer);
-        if (board.solved || board.busy) return;
-        // Both the screen and the platform use the same adjacent approach as a block.
-        if (board.station && isPad(x,y)) target = board.switchTile;
-        if (!target && isPad(x,y) && onPad() && readyToDeliver()) {
-            checkAnswer();
-            return;
-        }
-        if (!target && !canEnter(x,y)) return;
-        const start = board.player.y*board.cols+board.player.x, queue = [start];
-        const paths = new Map([[start,null]]);
-        for (const cell of queue) {
-            const cx=cell%board.cols, cy=Math.floor(cell/board.cols);
-            if (Math.abs(cx-x)+Math.abs(cy-y)===(target ? 1 : 0)) {
-                const steps=[];
-                for (let at=cell; at!==start; at=paths.get(at).from) steps.push(paths.get(at).direction);
-                const originalSlot = board.slot;
-                function arrive() {
-                    if (!target || board.busy || board.solved || board.slot!==originalSlot) return;
-                    const dx=x-board.player.x, dy=y-board.player.y;
-                    const turn=board.player.dx!==dx || board.player.dy!==dy;
-                    board.player.dx=dx; board.player.dy=dy;
-                    update();
-                    function useTarget() { if (target.empty || nearbyDeliveryTile(board)===target) interact(); }
-                    if (turn && !reduced.matches) travelTimer=setTimeout(useTarget,120);
-                    else useTarget();
-                }
-                // Only an explicit trip to the pad should submit an answer.
-                const submit = !target && isPad(x,y);
-                const step = ()=>move(steps.pop(),{autoCheck:submit});
-                function advance() {
-                    if (!steps.length || board.busy || board.solved || board.slot!==originalSlot) { arrive(); return; }
-                    step();
-                    travelTimer=setTimeout(advance,100);
-                }
-                if (reduced.matches) {
-                    while (steps.length && !board.busy && !board.solved && board.slot===originalSlot) step();
-                    arrive();
-                } else advance();
-                return;
-            }
-            for (const [direction,[dx,dy]] of Object.entries(directions)) {
-                const nx=cx+dx, ny=cy+dy, next=ny*board.cols+nx;
-                if (paths.has(next) || !canEnter(nx,ny)) continue;
-                paths.set(next,{from:cell,direction}); queue.push(next);
-            }
-        }
-        if (board.station) update('The path is blocked. Move a letter to clear the way.');
+    function arrive(target) {
+        if (!target || board.solved || board.busy) return;
+        if (target===board.switchTile && target.stand) {
+            if (readyToDeliver()) checkAnswer();
+        } else if (target.empty || nearbyDeliveryTile(board)===target) interact();
     }
-    document.addEventListener('keydown', e => {
-        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
-            e.target.closest('input, select, textarea, .collection-bar')) return;
-        const direction = keys[e.key.toLowerCase()] || physicalKeys[e.code];
-        if (direction) { e.preventDefault(); clearTimeout(travelTimer); move(direction,{turnOnly:board.station && e.shiftKey}); }
-        else if (e.code==='Space' || e.key===' ') {
-            if (e.target.closest('button,summary,a')) return;
-            e.preventDefault();
-            if (!e.repeat) useAction();
-        }
+    RobotBoard.bindKeys({
+        move:(direction,event)=>move(direction,board.station && event.shiftKey),
+        act:useAction, cancel:cancelTravel
     });
     action.onclick = () => { useAction(); focusBoard(); };
     const coarse = matchMedia('(pointer: coarse)');
@@ -463,7 +387,7 @@ function createDeliveryGame(onCheck, onPlace) {
         if (el.textContent!==text) el.textContent = text;
     }
     coarse.addEventListener('change',showHint);
-    enableBoardDirections(field,direction => { clearTimeout(travelTimer); move(direction); });
+    enableBoardDirections(field,move);
     let tap;
     field.addEventListener('pointerdown',e => {
         if (e.isPrimary && e.button===0) tap=[e.clientX,e.clientY];
@@ -479,16 +403,23 @@ function createDeliveryGame(onCheck, onPlace) {
     });
     function cancelTravel() {
         tap = null;
-        clearTimeout(travelTimer);
+        robot?.cancel();
     }
-    window.addEventListener('blur',cancelTravel);
-    document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancelTravel(); });
     new ResizeObserver(redraw).observe(field);
     enableThreeGrid(field,redraw);
     return {
         start(nextBoard,copy) {
             cancelTravel();
-            board = nextBoard; labels = copy; motion = null;
+            board = nextBoard; labels = copy;
+            robot = RobotBoard.create({
+                cols:board.cols, rows:board.rows, player:board.player, reduced,
+                objects:()=>[board.switchTile,...board.tiles,...board.blocks],
+                onStep:()=>uiAudio.robotStep(Boolean(board.held)),
+                onChange:update, onArrive:arrive,
+                onBlocked() {
+                    if (board.station) update('The path is blocked. Move a letter to clear the way.');
+                }
+            });
             if (!board.station) {
                 if (!help.isConnected) {
                     help.innerHTML = '<img src="pictures/delivery-guide.png" alt="" width="50" height="50"><span></span>';
@@ -500,7 +431,7 @@ function createDeliveryGame(onCheck, onPlace) {
             setHint(false);
             update();
         },
-        walkToPad() { walkTo(board.switchTile.x,board.switchTile.y); },
+        walkToPad() { if (!board.busy && !board.solved) robot.approach(board.switchTile); },
         focusBoard, redraw, update
     };
 }

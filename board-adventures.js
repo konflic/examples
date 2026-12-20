@@ -19,19 +19,21 @@
     canvas.setAttribute('aria-label',game.title+'. Tap an object to walk to it and use it. Arrow keys or WASD move. Face a plank and press Space to pick it up.');
 
     let state, player, targets=[], hitBoxes=[], view, undoStack=[];
-    let frame=0, motion=null, route=[], arrival=null, queuedTarget=null, turnTimer=0;
-    const directions=[[1,0],[0,1],[-1,0],[0,-1]];
+    let frame=0, robot, queuedTarget=null;
     const campaign=createPuzzleCampaign({
         levels:game.levels,storageKey:'board-adventure-planks-v1',focusBoard:()=>canvas.focus({preventScroll:true}),
         loadLevel(level) {
-            stop(); state=game.create(level); player={x:state.start[0],y:state.start[1],facing:[0,1]};
+            stop(); state=game.create(level); player={x:state.start[0],y:state.start[1],dx:0,dy:1};
+            setupRobot();
             undoStack=[];
             room.textContent=game.tip(state); refresh();
         },
         undo() {
             if (!undoStack.length) return;
             stop();
-            ({state,player}=undoStack.pop()); room.textContent='Last action undone.'; refresh();
+            ({state,player}=undoStack.pop());
+            setupRobot();
+            room.textContent='Last action undone.'; refresh();
         }
     });
     function refresh() {
@@ -54,83 +56,38 @@
         campaign.update(undoStack.length>0,Boolean(state.won));
         requestDraw();
     }
-    function stop() { clearTimeout(turnTimer); turnTimer=0; motion=null; route=[]; arrival=null; queuedTarget=null; }
-    function traversable(x,y) {
-        if (x<0 || y<0 || x>=state.width || y>=state.height) return false;
-        return game.tile(state,x,y)!=='water' && !targets.some(o=>!o.stand && o.x===x && o.y===y);
+    function setupRobot() {
+        robot=RobotBoard.create({
+            cols:state.width, rows:state.height, player, reduced, stepMs:105,
+            objects:()=>targets,
+            floor:(x,y)=>game.tile(state,x,y)!=='water',
+            onStep:()=>uiAudio.robotStep(state.held!==null),
+            onChange:requestDraw, onBlocked:blocked, onArrive:arrive
+        });
     }
-    function pathTo(test) {
-        const key=(x,y)=>y*state.width+x;
-        const start=key(player.x,player.y), queue=[[player.x,player.y]], previous=new Map([[start,null]]);
-        for (const [x,y] of queue) {
-            if (test(x,y)) {
-                const path=[]; let current=key(x,y);
-                while (current!==start) {
-                    path.push([current%state.width,Math.floor(current/state.width)]);
-                    current=previous.get(current);
-                }
-                return path.reverse();
-            }
-            for (const [dx,dy] of directions) {
-                const nx=x+dx,ny=y+dy,id=key(nx,ny);
-                if (!traversable(nx,ny) || previous.has(id)) continue;
-                previous.set(id,key(x,y));queue.push([nx,ny]);
-            }
-        }
-        return null;
+    function stop() {
+        robot?.cancel();
+        queuedTarget=null;
     }
     function blocked() {
         room.textContent='Finish the bridge before crossing the river.';
     }
     function approach(id) {
         if (state.won) return;
-        const o=targets.find(item=>item.id===id);
-        if (!o) return;
-        if ((motion || turnTimer) && arrival) {
-            if (id!==arrival) queuedTarget=id;
+        const target=targets.find(item=>item.id===id);
+        if (!target) return;
+        if (robot.destination) {
+            if (id!==robot.destination.id) queuedTarget=id;
             return;
         }
-        stop();
-        const path=pathTo((x,y)=>Math.abs(x-o.x)+Math.abs(y-o.y)===(o.stand?0:1));
-        if (!path) { blocked();requestDraw();return; }
-        travel(path,id);
+        robot.approach(target);
     }
-    function travel(path,id=null) {
-        route=path;arrival=id;
-        if (reduced.matches) {
-            for (const [x,y] of route) advance(x,y);
-            route=[];
-        }
-        nextStep(performance.now());
-    }
-    function advance(x,y) {
-        player.facing=[x-player.x,y-player.y];player.x=x;player.y=y;
-        uiAudio.robotStep(state.held !== null);
-    }
-    function nextStep(now) {
-        if (route.length) {
-            const [x,y]=route.shift();
-            motion={fromX:player.x,fromY:player.y,start:now};advance(x,y);
-        } else {
-            motion=null;
-            const target=targets.find(o=>o.id===arrival);
-            if (target && !target.stand) {
-                const dx=target.x-player.x, dy=target.y-player.y;
-                if (dx!==player.facing[0] || dy!==player.facing[1]) {
-                    player.facing=[dx,dy];
-                    if (!reduced.matches) {
-                        requestDraw();
-                        turnTimer=setTimeout(()=>{ turnTimer=0;nextStep(performance.now()); },120);
-                        return;
-                    }
-                }
-            }
-            const onFlag=targets.find(o=>o.id==='flag' && o.x===player.x && o.y===player.y);
-            const id=arrival || onFlag?.id, queued=queuedTarget; arrival=null; queuedTarget=null;
-            if (id) interact(id);
-            if (queued) approach(queued);
-        }
-        requestDraw();
+    function arrive(target) {
+        const flag=targets.find(o=>o.id==='flag' && o.x===player.x && o.y===player.y);
+        const id=target?.id || flag?.id, queued=queuedTarget;
+        queuedTarget=null;
+        if (id) interact(id);
+        if (queued) approach(queued);
     }
     function interact(id) {
         const o=targets.find(item=>item.id===id);
@@ -149,13 +106,10 @@
     function draw(now) {
         frame=0;
         if (!state) return;
-        if (motion && now-motion.start>=105) nextStep(now);
         view=isometricBoard(canvas,state.width,state.height,state.width/2,state.height/2,.92);
         if (!view) return;
         drawAdventureGround(view,game,state);
-        const t=motion ? Math.min(1,Math.max(0,(now-motion.start)/105)) : 1;
-        const px=motion ? motion.fromX+(player.x-motion.fromX)*t : player.x;
-        const py=motion ? motion.fromY+(player.y-motion.fromY)*t : player.y;
+        const {x:px,y:py}=robot.position(now);
         const objects=[...sceneDecor(),...targets,{x:px,y:py,art:'robot'}];
         objects.sort((a,b)=>view.depth(a.x,a.y)-view.depth(b.x,b.y) || Number(a.art==='robot')-Number(b.art==='robot'));
         hitBoxes=[];
@@ -169,7 +123,7 @@
             }
             if (o.art==='robot') {
                 const carried=game.carried(state);
-                drawBoardRobot(view,px+.5,py+.5,player.facing,carried && (hands => {
+                drawBoardRobot(view,px+.5,py+.5,[player.dx,player.dy],carried && (hands => {
                     const length=.32+.115*state.stock[state.held];
                     hands.box(0,0,0,length,.22,.095,adventureColors.wood);
                     for (let i=0;i<state.stock[state.held];i++) hands.box(-length/2+length*(i+.5)/state.stock[state.held],
@@ -189,7 +143,7 @@
             }
         }
         view.finish?.();
-        if (motion) requestDraw();
+        if (robot.moving) requestDraw();
     }
     function requestDraw() { if (!frame) frame=requestAnimationFrame(draw); }
 
@@ -200,28 +154,20 @@
         if (hit) { approach(hit.id);return; }
         const [x,y]=view.ground(u,v).map(Math.floor);
         if (x<0 || y<0 || x>=state.width || y>=state.height) return;
-        stop(); const path=pathTo((a,b)=>a===x && b===y);
-        if (path) travel(path); else { blocked();requestDraw(); }
+        stop();
+        robot.walkTo(x,y);
     });
-    document.addEventListener('keydown',event=>{
-        if (event.defaultPrevented || state.won || event.altKey || event.ctrlKey || event.metaKey ||
-            event.target.closest('select, input, .collection-bar')) return;
-        const keys={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],
-            ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
-        const direction=keys[event.key] || keys[event.key.toLowerCase()];
-        if (direction) {
-            event.preventDefault();
-            if (event.repeat && motion) return;
+    RobotBoard.bindKeys({
+        active:()=>!state.won, enter:true, cancel:stop,
+        move(direction,event) {
+            if (event.repeat && robot.moving) return;
             stop();
-            const x=player.x+direction[0],y=player.y+direction[1];
-            player.facing=direction;
-            if (traversable(x,y)) travel([[x,y]]);
-            else if (targets.some(o=>!o.stand && o.x===x && o.y===y)) requestDraw();
-            else { blocked();requestDraw(); }
-        } else if ((event.key===' ' || event.key==='Enter') && !event.target.closest('button')) {
-            event.preventDefault(); stop();
-            const [dx,dy]=player.facing;
-            const near=targets.find(o=>o.x===player.x+dx && o.y===player.y+dy) ||
+            if (robot.move(direction)) arrive(null);
+            else if (!targets.some(o=>o.x===player.x+player.dx && o.y===player.y+player.dy)) blocked();
+        },
+        act() {
+            stop();
+            const near=targets.find(o=>o.x===player.x+player.dx && o.y===player.y+player.dy) ||
                 targets.find(o=>o.stand && o.x===player.x && o.y===player.y);
             if (near) approach(near.id); else room.textContent='Face a plank or stand on a bridge post to use it.';
         }

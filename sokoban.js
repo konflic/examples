@@ -3,8 +3,7 @@
 (() => {
     const byId = id => document.getElementById(id);
     const canvas = byId('warehouse-board'), ctx = canvas.getContext('2d');
-    const directions = {up: [0,-1], down: [0,1], left: [-1,0], right: [1,0]};
-    const keys = {ArrowUp:'up', w:'up', ArrowDown:'down', s:'down', ArrowLeft:'left', a:'left', ArrowRight:'right', d:'right'};
+    const {directions} = RobotBoard;
     // Coordinates are cell indices with a one-cell void border.
     let stride, rows, player, pushes, history, crates, floors, goals, tiles, solved;
     let facing = 'down', motion = null, frame = 0;
@@ -123,13 +122,7 @@
     }
     function redraw() { if (!frame) frame=requestAnimationFrame(draw); }
 
-    document.addEventListener('keydown', e => {
-        if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('.collection-bar, details, select')) return;
-        const key=e.key.length===1 ? e.key.toLowerCase() : e.key;
-        if (keys[key]) move(keys[key]);
-        else return;
-        e.preventDefault();
-    });
+    RobotBoard.bindKeys({move,active:e=>!e.target.closest('details')});
     enableBoardDirections(canvas, move);
     new ResizeObserver(redraw).observe(canvas);
     campaign.restart();

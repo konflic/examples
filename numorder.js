@@ -41,7 +41,7 @@ function makeOrderBoard(symbols) {
         [positions[0],positions[1]] = [positions[1],positions[0]];
     }
     const blocks = positions.map((p,i)=>({...p,text:symbols[i]}));
-    return {cols, rows, tiles, blocks, slot:tiles[0], switchTile:{x:cols-1,y:rows-1},
+    return {cols, rows, tiles, blocks, slot:tiles[0], switchTile:{x:cols-1,y:rows-1,stand:true},
         player:{x:Math.min(cols-1,lineWidth),y:1,dx:0,dy:1}, held:null, placed:null,
         rowStart:0, sorting:true, canConfirm:false, solved:false, camera:'overview'};
 }

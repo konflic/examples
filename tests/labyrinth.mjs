@@ -76,6 +76,6 @@ function solveAll() {
 const init = 'enableThreeGrid(canvas, fitCanvas);';
 assert.ok(script.includes(init));
 const test = script.replace(init, 'globalThis.passed = (' + solveAll.toString() + ')();');
-runInNewContext(library + read('labyrinth-levels.js') + test,context,{timeout:15000});
+runInNewContext(library + read('robot-board.js') + read('labyrinth-levels.js') + test,context,{timeout:15000});
 assert.equal(context.passed,true);
 console.log('Labyrinth passed 120 three-star runs with gate, return pad and save checks');
