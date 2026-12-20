@@ -1,4 +1,4 @@
-import {bays,dir,partAxis,tile,terrain,siteDepots,taskList} from './site.js';
+import {inParkingRow,siteBays,dir,partAxis,tile,terrain,siteDepots,taskList} from './site.js';
 import {C,chip} from './materials.js';
 import {machinery} from './machines.js';
 
@@ -140,21 +140,12 @@ export function paintSite(canvas,job,s,camera,motion,effect,visitor,guide,depart
     }
     const mark=(x,y,z,ink)=>locator(v,x+.5,y+.5,z+.02,ink);
     const tiles=terrain(job);
-    const parking=new Map(Object.entries(bays).map(([id,cell])=>[cell.join(','),id]));
     for(let y=0;y<job.height;y++)for(let x=0;x<job.width;x++){
         const t=s.edits[x+','+y]||tiles[y*job.width+x],z=t.height*.29,n=x*11+y*17;
         meadow(v,x,y,z,t,n);
         if(t.ground==='road')roadTracks(v,x,y,z,job.route);
-        const bay=parking.get(x+','+y);
-        if(x>=2 && x<=5 && y>=4 && y<=6)
+        if(inParkingRow(job,x,y))
             v.box(x+.5,y+.5,z+.002,1,1,.012,['#8b9895','#798780','#788781']);
-        if(bay){
-            const north=y===4,stop=north?y+.095:y+.905,ink=bay===s.active?'loader':'cream';
-            chip(v,x+.5,y+.5,z+.014,.94,.93,.005,'gravel');
-            for(const edge of [.055,.945])chip(v,x+edge,y+.5,z+.019,.038,.86,.011,ink);
-            chip(v,x+.5,stop,z+.02,.88,.04,.012,ink);
-            for(const offset of [.25,.75])chip(v,x+offset,stop,z+.031,.22,.077,.055,'steel');
-        }
         if(!t.prop&&!t.build.length&&!t.units&&!targets.has(x+','+y)&&!advised.has(x+','+y))continue;
         things.push({x,y,draw(){
             const a=x+.5,b=y+.5;
@@ -196,9 +187,15 @@ export function paintSite(canvas,job,s,camera,motion,effect,visitor,guide,depart
             if(advised.has(x+','+y))mark(x,y,z,gold);
         }});
     }
-    // The parking sign faces the aisle, at the edge of the first row of stalls.
-    things.push({x:1.9,y:4,draw(){
-        const x=1.96,y=4.07,z=zAt(job,s,1,4);
+    for(const [id,[x,y]] of Object.entries(siteBays(job))){
+        const z=zAt(job,s,x,y)+.015,ink=id===s.active?'loader':'cream';
+        chip(v,x+.2,y+.5,z,1.94,1.80,.005,'gravel');
+        for(const edge of [-.35,1.35])chip(v,x+.2,y+edge,z+.005,1.84,.045,.011,ink);
+        chip(v,x-.70,y+.5,z+.005,.045,1.70,.012,ink);
+        for(const offset of [.20,.80])chip(v,x-.60,y+offset,z+.017,.10,.34,.06,'steel');
+    }
+    things.push({x:0,y:1,draw(){
+        const x=.45,y=1.18,z=zAt(job,s,0,1);
         chip(v,x,y,z,.055,.055,.87,'steel');
         chip(v,x,y,z+.67,.36,.065,.37,'steel');
         chip(v,x-.066,y+.039,z+.72,.041,.018,.25,'cream');

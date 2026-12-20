@@ -15,10 +15,27 @@ export const depots=[
     {x:3,y:8,material:'topsoil',name:'Topsoil bay'}, {x:5,y:2,material:'concrete',name:'Batch plant'},
     {x:6,y:2,material:'parts',name:'Lifting yard'}
 ];
-export const bays={loader:[2,4],tipper:[4,4],excavator:[5,4],dozer:[4,6],roller:[5,6],crane:[3,4],mixer:[2,6]};
-const parkedFacing=id=>id==='tipper'||id==='mixer'?3:1;
+const oldBays={loader:[2,4],tipper:[4,4],excavator:[5,4],dozer:[4,6],roller:[5,6],crane:[3,4],mixer:[2,6]};
+const bayCache=new WeakMap();
+export function siteBays(job){
+    if(!bayCache.has(job)){
+        const trucks=new Set(job.stages.flatMap(stage=>stage.tasks.map(t=>operators[t.op])));
+        if(trucks.has('tipper'))trucks.add('loader');
+        // Keep the fleet bar order, leaving a tile between machines for their tools.
+        const ids=Object.keys(fleet).filter(id=>trucks.has(id));
+        bayCache.set(job,Object.fromEntries(ids.map((id,i)=>[id,[1,2+2*i]])));
+    }
+    return bayCache.get(job);
+}
+export function inParkingRow(job,x,y,includeExit=false){
+    return x<=(includeExit?2:1) && y>=1 && y<=Object.values(siteBays(job)).at(-1)[1]+1;
+}
+function park(v){
+    [v.x,v.y]=v.bay;
+    v.facing=0;
+}
 export function isParked(v){
-    const [x,y]=bays[v.id];return v.x===x && v.y===y;
+    return v.x===v.bay[0] && v.y===v.bay[1];
 }
 export function switchVehicle(s,id){
     if(!s.vehicles[id] || !isParked(s.vehicles[s.active]) || !isParked(s.vehicles[id]))return false;
@@ -35,13 +52,14 @@ const hash=(x,y,n)=>Math.abs((x*73856093 ^ y*19349663 ^ n*83492791)>>>0);
 const terrainCache=new WeakMap();
 export function terrain(job) {
     if(terrainCache.has(job))return terrainCache.get(job);
-    const reserved=new Set([...Object.values(bays),...depots.map(p=>[p.x,p.y]),...job.route,
+    const reserved=new Set([...depots.map(p=>[p.x,p.y]),...job.route,
         ...job.stages.flatMap(s=>s.tasks.flatMap(t=>t.cells))].map(([x,y])=>key(x,y)));
     const tiles=[];
     for(let y=0;y<job.height;y++)for(let x=0;x<job.width;x++){
         const n=hash(x,y,job.id.length), edge=x===0||y===0||x===job.width-1||y===job.height-1;
         let ground='grass',height=0,prop=null;
-        if(x>=2 && x<=6 && y>=2 && y<=8) ground='yard';
+        const parking=inParkingRow(job,x,y,true);
+        if(parking || x>=2 && x<=6 && y>=2 && y<=8) ground='yard';
         if((job.land==='creek'||job.land==='wetland') && (x===8||x===9)){
             const ford=y===9||y===10;ground=ford?'clay':'water';height=ford?0:-1;
         }
@@ -54,7 +72,7 @@ export function terrain(job) {
         if(includes(job.high,x,y))height=1;
         if(includes(job.low,x,y))height=-1;
         if(includes(job.rocks,x,y)){ground='bedrock';prop='boulder';}
-        if(!reserved.has(key(x,y)) && (edge || x>job.width-5 || y>job.height-3)){
+        if(!parking && !reserved.has(key(x,y)) && (edge || x>job.width-5 || y>job.height-3)){
             if(ground==='water') {if(n%3===0)prop='reed';}
             else if(n%7<2)prop=job.land==='quarry'?'boulder':'tree';
             else if(n%13===0)prop='rock';
@@ -81,12 +99,10 @@ export function taskList(job,s) {
     });
 }
 export function createSite(job,builtSites=[]) {
-    const ops=new Set(job.stages.flatMap(s=>s.tasks.map(t=>t.op)));
-    const trucks=new Set([...ops].map(op=>operators[op]));
-    if(ops.has('tip'))trucks.add('loader');
     const vehicles={};
-    for(const id of Object.keys(fleet)) if(trucks.has(id)){
-        const [x,y]=bays[id]; vehicles[id]={id,x,y,facing:parkedFacing(id),load:null,amount:0};
+    for(const [id,bay] of Object.entries(siteBays(job))){
+        vehicles[id]={id,bay,load:null,amount:0};
+        park(vehicles[id]);
     }
     const gravel=job.stages.flatMap(s=>s.tasks).filter(t=>t.op==='tip'&&t.material==='gravel').reduce((n,t)=>n+t.cells.length,0);
     const edits={};
@@ -94,20 +110,28 @@ export function createSite(job,builtSites=[]) {
     if(job.id==='farmbridge' && builtSites.includes('footbridge')){
         for(const x of [8,9])edits[key(x,2)]={...terrain(job)[2*job.width+x],height:0,prop:null,build:['beam','deck'],footpath:true};
     }
-    return {layout:3,stage:0,done:{},edits,vehicles,active:ops.has('tip')&&job.stages[0].tasks[0].op==='tip'?'loader':operators[job.stages[0].tasks[0].op],
+    return {layout:4,stage:0,done:{},edits,vehicles,active:job.stages[0].tasks[0].op==='tip'?'loader':operators[job.stages[0].tasks[0].op],
         stock:{gravel,soil:0,topsoil:job.soilStock||0},haul:null,won:false};
 }
 export function upgradeSite(job,s){
-    if(s.layout===3)return s;
-    if(s.layout!==2){
-        const active=s.vehicles[s.active];
-        for(const v of Object.values(s.vehicles)){
-            if(v!==active)[v.x,v.y]=bays[v.id];
-        }
-        if(Object.values(s.vehicles).some(v=>v!==active && v.x===active.x && v.y===active.y))[active.x,active.y]=bays[active.id];
-        if(siteDepots(job).some(p=>p.x===active.x && p.y===active.y))[active.x,active.y]=bays[active.id];
+    const bays=siteBays(job);
+    for(const v of Object.values(s.vehicles))v.bay=bays[v.id];
+    if(s.layout===4)return s;
+    const active=s.vehicles[s.active], [oldX,oldY]=oldBays[s.active];
+    for(const v of Object.values(s.vehicles)){
+        if(v!==active)park(v);
     }
-    if(job.id==='driveway'||job.id==='quarry'){
+    if(active.x===oldX && active.y===oldY ||
+        Object.values(s.vehicles).some(v=>v!==active && v.x===active.x && v.y===active.y) ||
+        siteDepots(job).some(p=>p.x===active.x && p.y===active.y))park(active);
+    // Return stockpiles from the former meadow before paving the parking row.
+    for(const [k,edit] of Object.entries(s.edits)){
+        const [x,y]=k.split(',').map(Number);
+        if(!inParkingRow(job,x,y))continue;
+        if(edit?.units && Object.hasOwn(s.stock,edit.pile))s.stock[edit.pile]+=edit.units;
+        delete s.edits[k];
+    }
+    if(s.layout!==3 && (job.id==='driveway'||job.id==='quarry')){
         const driveway=job.id==='driveway',oldEnd=driveway?10:11;
         const cells=job.stages[0].tasks[0].cells;
         const added=s.layout===2?cells.slice(12):cells.filter(([x,y])=>x<8 || x>oldEnd || y!==(driveway?6:5));
@@ -122,7 +146,7 @@ export function upgradeSite(job,s){
             }
         }
     }
-    s.layout=3;return s;
+    s.layout=4;return s;
 }
 const depotCache=new WeakMap();
 export function siteDepots(job){
@@ -181,7 +205,7 @@ export function actionsAt(job,s,v,x,y,earthworks=false) {
     const truck=s.vehicles.tipper;
     if(truck && truck.x===x&&truck.y===y && ['loader','excavator'].includes(v.id) && v.amount && truck.amount<3 && (!truck.amount||truck.load===v.load))
         offer('transfer','Load tipper',{material:v.load});
-    if(earthworks && !depot && !includes(Object.values(bays),x,y) && !t.prop && !t.build.length && t.ground!=='water' &&
+    if(earthworks && !depot && !inParkingRow(job,x,y) && !t.prop && !t.build.length && t.ground!=='water' &&
         !Object.values(s.vehicles).some(p=>p.x===x && p.y===y) &&
         !job.stages.some(st=>st.tasks.some(task=>includes(task.cells,x,y)))){
         const loose=['gravel','soil','topsoil'];
@@ -195,7 +219,7 @@ export function actionsAt(job,s,v,x,y,earthworks=false) {
             if(t.height<0 || ['sand','clay'].includes(t.ground))offer('landfill','Grade the fill',{material:t.pile});
             else {
                 const [dx,dy]=dir[v.facing],nx=x+dx,ny=y+dy;
-                if(canDrive(job,s,v,nx,ny,x,y) && !job.stages.some(st=>st.tasks.some(task=>includes(task.cells,nx,ny)))){
+                if(canDrive(job,s,v,nx,ny,x,y) && !inParkingRow(job,nx,ny) && !job.stages.some(st=>st.tasks.some(task=>includes(task.cells,nx,ny)))){
                     const next=tile(job,s,nx,ny);
                     if(!next.build.length && (!next.units||next.pile===t.pile) && (next.units||0)<3)offer('push','Push pile forward',{material:t.pile});
                 }
@@ -262,12 +286,12 @@ export function operate(job,s,v,request) {
     if(request?.kind==='recover'){
         const spot=parkingSpot(job,s,v);
         if(routeTo(job,s,v,spot))return false;
-        v.x=spot.x;v.y=spot.y;v.facing=parkedFacing(v.id);return true;
+        park(v);return true;
     }
     if(!request || v.facing!==stance(v,request,v.x,v.y))return false;
     if(request.kind==='park'){
         if(!isParked(v))return false;
-        v.facing=parkedFacing(v.id);return true;
+        park(v);return true;
     }
     const a=actionsAt(job,s,v,request.x,request.y,true).find(a=>a.kind===request.kind && a.material===request.material && a.task?.op===request.task?.op);
     if(!a || a.task && Object.values(s.vehicles).some(p=>p!==v && p.x===a.x && p.y===a.y))return false;
@@ -304,7 +328,7 @@ export function operate(job,s,v,request) {
 }
 
 export function parkingSpot(job,s,v){
-    const [x,y]=bays[v.id];
+    const [x,y]=v.bay;
     return {x,y,kind:'park',label:'Park '+fleet[v.id]};
 }
 
