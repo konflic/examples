@@ -17,6 +17,7 @@ function makeDeliveryBoard(symbols, missing, choices, random = Math.random) {
 function nearbyDeliveryTile(board) {
     if (board.solved) return;
     const p = board.player;
+    if (board.station) return board.station.target(board,p.x+p.dx,p.y+p.dy);
     const available = board.blocks.filter(b => !b.onTile && b !== board.placed && (!b.rejected || b===board.held));
     if (board.sorting) {
         available.unshift(...board.tiles.filter(t => !t.hidden && t.mark!=='correct' && (board.held || t.block)));
@@ -87,12 +88,16 @@ function createDeliveryBoardView(canvas) {
             box(x+.5,y+.5,-.22,.978,.978,.22,(x+y)%2 ? floor : alternate);
         }
         const pad = board.switchTile, sx = pad.x+.5, sy = pad.y+.5;
-        const pressed = Math.abs(px-pad.x)+Math.abs(py-pad.y)<.45;
-        const ready = board.canConfirm || (board.placed && !board.wrong);
-        const cap = pressed ? .028 : .105;
-        box(sx,sy,0,.91,.91,.035,switchBase);
-        box(sx,sy,.035,.76,.76,cap,ready ? switchOn : switchOff);
-        surfaceImage(print('✓'),sx,sy,.035+cap,.52);
+        if (board.station) {
+            board.station.draw(v,sx,sy,board);
+        } else {
+            const pressed = Math.abs(px-pad.x)+Math.abs(py-pad.y)<.45;
+            const ready = board.canConfirm || (board.placed && !board.wrong);
+            const cap = pressed ? .028 : .105;
+            box(sx,sy,0,.91,.91,.035,switchBase);
+            box(sx,sy,.035,.76,.76,cap,ready ? switchOn : switchOff);
+            surfaceImage(print('✓'),sx,sy,.035+cap,.52);
+        }
         const target = nearbyDeliveryTile(board);
         const depth = tile => tile === board.player ? v.depth(px,py) : v.depth(tile.x,tile.y);
         const actors = [...board.tiles.filter(t=>!t.hidden),...board.blocks,board.player].sort((a,b) => depth(a)-depth(b));
@@ -117,6 +122,9 @@ function createDeliveryBoardView(canvas) {
                 if (board.sorting && !filled && !gap) continue;
                 const text = board.sorting ? tile.block?.text || tile.text : gap ? board.placed?.text || '?' : tile.text;
                 label(text,x,y,(filled ? .36 : .175)+lift,text.length>1 ? .78 : .61);
+            } else if (board.station) {
+                box(x,y,0,.77,.77,.415,tile===target ? mint : gold);
+                label(tile.text,x,y,.415,.58);
             } else {
                 // Empty racks stay in place so a swapped block always has a home.
                 box(x,y,0,.83,.83,.085,tile === target ? mint : empty);
@@ -169,22 +177,31 @@ function createDeliveryGame(onCheck, onPlace) {
     }
     function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
 
-    function atCheckButton() {
-        return board.canConfirm && board.player.x===board.switchTile.x && board.player.y===board.switchTile.y;
+    function onPad() {
+        return board.player.x===board.switchTile.x && board.player.y===board.switchTile.y;
+    }
+    function readyToDeliver() {
+        return board.station ? board.held : board.canConfirm || (board.placed && !board.wrong);
     }
     function update(message) {
         const {player,slot,held,placed,solved} = board;
         const target = nearbyDeliveryTile(board);
         let verb = labels.use, symbol = '';
-        if (target && board.tiles.includes(target)) {
+        if (target===board.switchTile) {
+            verb = labels.check;
+        } else if (target?.empty) {
+            verb = labels.put;
+            symbol = held.text;
+        } else if (target && board.tiles.includes(target)) {
             verb = held ? labels.put : labels.take;
             symbol = (held || target.block || placed).text;
         } else if (target) {
             verb = held === target ? labels.back : held ? labels.swap : labels.take;
             symbol = target.text;
         }
-        byId('action-label').textContent = atCheckButton() ? labels.check : (verb+' '+symbol.toUpperCase()).trim();
-        action.disabled = solved || (!target && !atCheckButton());
+        const checking = board.canConfirm && onPad();
+        byId('action-label').textContent = checking ? labels.check : (verb+' '+symbol.toUpperCase()).trim();
+        action.disabled = solved || board.busy || (!target && !checking);
         byId('directions').hidden = solved;
         byId('controls-hint').hidden = solved;
         action.hidden = solved;
@@ -193,7 +210,7 @@ function createDeliveryGame(onCheck, onPlace) {
         const position = t => labels.position(t.x+1,t.y+1);
         field.setAttribute('aria-label',labels.robot+' · '+position(player));
         const spelled = board.tiles.filter(t=>!t.hidden).map(t=>board.sorting ? t.block?.text || labels.blank : t===slot ? placed?.text || labels.blank : t.text);
-        byId('board-description').textContent = spelled.join(', ')+'. '+(slot ? labels.blank+' · '+position(slot)+'. ' : '')+
+        byId('board-description').textContent = (spelled.length ? spelled.join(', ')+'. ' : '')+(slot ? labels.blank+' · '+position(slot)+'. ' : '')+
             labels.check+' · '+position(board.switchTile)+'. '+labels.blocks+' · '+board.blocks.filter(b=>!b.onTile && b!==held && b!==placed).map(b=>b.text+' · '+position(b)).join('. ');
         redraw();
     }
@@ -201,16 +218,16 @@ function createDeliveryGame(onCheck, onPlace) {
         const occupied = tile => !tile.hidden && tile.x===x && tile.y===y;
         return x>=0 && x<board.cols && y>=0 && y<board.rows && !board.tiles.some(occupied) && !board.blocks.some(occupied);
     }
-    function move(direction) {
-        if (board.solved) return;
+    function move(direction,{turnOnly=false,autoCheck=true}={}) {
+        if (board.solved || board.busy) return;
         const p = board.player, [dx,dy] = directions[direction];
         p.dx = dx; p.dy = dy;
         const x = p.x+dx, y = p.y+dy;
-        if (canEnter(x,y)) {
+        if (!turnOnly && canEnter(x,y)) {
             motion = reduced.matches ? null : {x:p.x,y:p.y,start:performance.now()};
             p.x = x; p.y = y;
             uiAudio.robotStep(Boolean(board.held));
-            if (x===board.switchTile.x && y===board.switchTile.y && (board.canConfirm || board.placed && !board.wrong)) {
+            if (autoCheck && onPad() && readyToDeliver()) {
                 checkAnswer();
                 return;
             }
@@ -218,10 +235,13 @@ function createDeliveryGame(onCheck, onPlace) {
         update();
     }
     function interact() {
-        if (board.solved) return;
+        if (board.solved || board.busy) return;
         const target = nearbyDeliveryTile(board);
         if (!target) return;
-        if (board.tiles.includes(target)) {
+        if (board.station) {
+            if (target===board.switchTile) return checkAnswer();
+            onPlace(target);
+        } else if (board.tiles.includes(target)) {
             if (onPlace) {
                 update(onPlace(target));
                 return;
@@ -242,9 +262,11 @@ function createDeliveryGame(onCheck, onPlace) {
     }
     function useAction() {
         clearTimeout(travelTimer);
-        if (atCheckButton()) checkAnswer(); else interact();
+        if (board.busy || board.solved) return;
+        if (board.canConfirm && onPad()) checkAnswer(); else interact();
     }
     function checkAnswer() {
+        if (board.station) return onCheck(board);
         if (board.placed) {
             board.solved = board.placed.text === board.slot.text;
             board.wrong = !board.solved;
@@ -259,17 +281,27 @@ function createDeliveryGame(onCheck, onPlace) {
         if (menu?.matches(':popover-open')) menu.hidePopover();
         field.focus({preventScroll:true});
     }
-    // On the sorting board a tap walks the same open aisles as the arrow keys.
+    // Taps walk the same open aisles as the arrow keys.
     function walkToTile(u,v) {
-        clearTimeout(travelTimer);
         const [bx,by] = scene.tileAt(u,v,.415), [sx,sy] = scene.tileAt(u,v,.15);
         const block = board.blocks.find(t=>!t.onTile && t.x===bx && t.y===by);
         const slot = board.tiles.find(t=>!t.hidden && t.x===sx && t.y===sy) ||
             board.tiles.find(t=>t.block && t.x===bx && t.y===by);
         const target = block || slot;
         const [gx,gy] = sx===board.switchTile.x && sy===board.switchTile.y ? [sx,sy] : scene.tileAt(u,v,0);
-        const x = target?.x ?? gx, y = target?.y ?? gy;
-        if (!target && atCheckButton() && x===board.player.x && y===board.player.y) { checkAnswer(); return; }
+        if (board.station && !target) {
+            const spot = board.station.target(board,gx,gy);
+            if (spot && spot!==board.switchTile) return walkTo(gx,gy,spot);
+        }
+        walkTo(target?.x ?? gx,target?.y ?? gy,target);
+    }
+    function walkTo(x,y,target) {
+        clearTimeout(travelTimer);
+        if (board.solved || board.busy) return;
+        if (!target && x===board.switchTile.x && y===board.switchTile.y && onPad() && readyToDeliver()) {
+            checkAnswer();
+            return;
+        }
         if (!target && !canEnter(x,y)) return;
         const start = board.player.y*board.cols+board.player.x, queue = [start];
         const paths = new Map([[start,null]]);
@@ -280,22 +312,24 @@ function createDeliveryGame(onCheck, onPlace) {
                 for (let at=cell; at!==start; at=paths.get(at).from) steps.push(paths.get(at).direction);
                 const originalSlot = board.slot;
                 function arrive() {
-                    if (!target || board.solved || board.slot!==originalSlot) return;
+                    if (!target || board.busy || board.solved || board.slot!==originalSlot) return;
                     const dx=x-board.player.x, dy=y-board.player.y;
                     const turn=board.player.dx!==dx || board.player.dy!==dy;
                     board.player.dx=dx; board.player.dy=dy;
                     update();
-                    function useTarget() { if (nearbyDeliveryTile(board)===target) interact(); }
+                    function useTarget() { if (target.empty || nearbyDeliveryTile(board)===target) interact(); }
                     if (turn && !reduced.matches) travelTimer=setTimeout(useTarget,120);
                     else useTarget();
                 }
+                // Crossing the pad on the way to drop or swap a loose block is not a delivery.
+                const step = ()=>move(steps.pop(),{autoCheck:!board.station || !target});
                 function advance() {
-                    if (!steps.length || board.solved || board.slot!==originalSlot) { arrive(); return; }
-                    move(steps.pop());
+                    if (!steps.length || board.busy || board.solved || board.slot!==originalSlot) { arrive(); return; }
+                    step();
                     travelTimer=setTimeout(advance,100);
                 }
                 if (reduced.matches) {
-                    while (steps.length && !board.solved && board.slot===originalSlot) move(steps.pop());
+                    while (steps.length && !board.busy && !board.solved && board.slot===originalSlot) step();
                     arrive();
                 } else advance();
                 return;
@@ -306,12 +340,13 @@ function createDeliveryGame(onCheck, onPlace) {
                 paths.set(next,{from:cell,direction}); queue.push(next);
             }
         }
+        if (board.station) update('The path is blocked. Move a letter to clear the way.');
     }
     document.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
             e.target.closest('input, select, textarea, .collection-bar')) return;
         const direction = keys[e.key.toLowerCase()] || physicalKeys[e.code];
-        if (direction) { e.preventDefault(); clearTimeout(travelTimer); move(direction); }
+        if (direction) { e.preventDefault(); clearTimeout(travelTimer); move(direction,{turnOnly:board.station && e.shiftKey}); }
         else if (e.code==='Space' || e.key===' ') {
             if (e.target.closest('button,summary,a')) return;
             e.preventDefault();
@@ -346,6 +381,7 @@ function createDeliveryGame(onCheck, onPlace) {
             board = nextBoard; labels = copy; motion = null;
             showHint(); update();
         },
-        focusBoard, redraw
+        walkToPad() { walkTo(board.switchTile.x,board.switchTile.y); },
+        focusBoard, redraw, update
     };
 }
