@@ -15,8 +15,8 @@
 <body class="game-page delivery-page">
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
-        <p>Choose a sequence and start with its first number. Carry each number to the highlighted space, from left to right. Walk onto the ✓ button in the bottom corner to check any time. Green numbers stay in place. Red numbers hop and can be moved or swapped. Finish each row to open the next ten spaces.</p>
-        <p>Tap a number and then its space to send the robot, or face each one and use Space or the action button.</p>
+        <p>Choose a sequence and carry the tiles to the highlighted spaces from left to right. Walk onto the ✓ button in the bottom corner to check any time. Green tiles stay in place. Red tiles hop and can be moved or swapped. Finish each row to open the next one.</p>
+        <p>Tap a tile and then its space to send the robot, or face each one and use Space or the action button.</p>
     </details>
     <main class="board-puzzle compact-board">
         <header class="board-heading"><h1 id="game-title">Number Order</h1></header>
@@ -29,7 +29,7 @@
                     <option value="3">Multiples of 3</option><option value="5">Multiples of 5</option>
                     <option value="10">Multiples of 10</option>
                 </select>
-                <label for="last-number">Number of tiles</label>
+                <label id="count-label" for="last-number">Number of tiles</label>
                 <input id="last-number" type="number" min="1" max="100" step="1" required value="10">
                 <button type="submit">New board</button>
             </form>
@@ -37,6 +37,7 @@
             <select id="camera">
                 <option value="overview">Whole board</option><option value="follow">Follow robot</option>
             </select>
+            <a id="other-order" href="numorder.html?game=letters">Play Letter Order</a>
         </aside>
         <section class="board-stage" aria-labelledby="game-title">
             <div class="delivery-mission math-mission">
