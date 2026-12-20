@@ -17,19 +17,24 @@ function makeLetterBoard(markedWord, level, alphabet, random) {
         en: {
             ...deliveryEnglish,
             title:'Missing Letter', language:'Language', level:'Level', credits:'Picture credits', rulesTitle:'How to play',
-            rules:'Look at the picture and read the word on the board. Face a letter block and press Space or Pick up. Carry it to the gap and face it, place it with Space, then walk onto the ✓ button to check the word. You can swap letters before checking.',
+            rules:'Look at the picture and read the word on the board. Tap a letter, then the gap, then ✓. Or face a letter block and press Space or Pick up. Carry it to the gap and face it, place it with Space, then walk onto the ✓ button to check the word. You can swap letters before checking.',
             progress:'Pictures solved', prompt:'Find the letter missing from the word.',
-            carrying:l=>'Carry '+l+' to the gap.', ready:'Walk onto the green ✓ button to check the word.',
+            carrying:l=>'Carry '+l+' to the gap.', ready:'Tap or walk onto ✓ to check the word.',
             retry:'Try another letter. Bring it to the gap to swap.', correct:'Correct!', next:'Next picture', complete:'You completed every picture!', again:'Play again', backToBoard:'Back to board',
             alphabet:'abcdefghijklmnopqrstuvwxyz'
         },
         ru: {
             title:'Пропущенная буква', language:'Язык', level:'Уровень', credits:'Иллюстрации', rulesTitle:'Как играть',
-            rules:'Посмотри на картинку и прочитай слово на поле. Повернись к кубику с буквой и нажми пробел или «Взять». Встань лицом к пропуску, поставь кубик пробелом и встань на кнопку с галочкой, чтобы проверить слово. Букву можно заменить.',
-            hint:'Стрелки или WASD — ходить · Пробел — взять или поставить', touchHint:'Повернись стрелкой или свайпом к кубику или пропуску, затем нажми кнопку действия.',
+            rules:'Посмотри на картинку и прочитай слово на поле. Нажми на букву, затем на пропуск и на ✓. Или повернись к кубику с буквой и нажми пробел или «Взять». Встань лицом к пропуску, поставь кубик пробелом и встань на кнопку с галочкой, чтобы проверить слово. Букву можно заменить.',
+            hint:'Нажми на кубик или используй стрелки и пробел.', touchHint:'Нажми на букву, затем на пропуск и на ✓.',
+            help:'Подсказка', guide:{
+                pick:'Выбери кубик со стрелкой.',
+                place:'Нажми на пропуск со стрелкой, чтобы поставить букву.',
+                check:'Нажми на ✓, чтобы проверить слово.'
+            },
             progress:'Решено', prompt:'Найди букву, которой не хватает в слове.',
             take:'Взять', put:'Поставить', back:'Вернуть', swap:'Взять взамен', use:'Взять / поставить', blank:'пропуск',
-            carrying:l=>'Поднеси '+l+' к пропуску.', ready:'Встань на зелёную кнопку с галочкой, чтобы проверить слово.', check:'Кнопка проверки',
+            carrying:l=>'Поднеси '+l+' к пропуску.', ready:'Нажми на ✓ или встань на неё, чтобы проверить слово.', check:'Кнопка проверки',
             retry:'Попробуй другую букву. Принеси её к пропуску.', correct:'Верно!', next:'Дальше', complete:'Все картинки разгаданы!', again:'Играть снова', backToBoard:'Вернуться к полю',
             controls:'Движение робота', directions:['Вверх','Влево','Вниз','Вправо'], space:'Пробел', robot:'Робот', blocks:'Кубики', position:(x,y)=>'столбец '+x+', строка '+y,
             alphabet:'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'

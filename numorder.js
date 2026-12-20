@@ -85,7 +85,7 @@ function makeOrderBoard(symbols) {
         board.slot = row.find(t=>t.mark==='wrong') || row.find(t=>!t.block);
         board.canConfirm = row.some(t=>t.block && t.mark!=='correct');
         labels.prompt = board.slot ? 'Find '+board.slot.text+' for the highlighted space.' :
-            'Walk onto the ✓ button in the bottom corner to check.';
+            'Tap or walk onto ✓ to check the row.';
     }
     function start() {
         board = makeOrderBoard(orderSymbols(Number(last.value),sequence.value));
@@ -112,8 +112,8 @@ function makeOrderBoard(symbols) {
         board.wrong = row.some(t=>t.mark==='wrong');
         board.checkedAt = board.wrong ? performance.now() : undefined;
         rowPrompt();
-        if (board.wrong) return 'Move or swap the red tiles, then check again.';
-        if (row.some(t=>!t.block)) return 'The green tiles are correct. '+labels.prompt;
+        if (board.wrong) return 'Swap the × tiles. Find '+board.slot.text+' first.';
+        if (row.some(t=>!t.block)) return '✓ tiles are locked in. '+labels.prompt;
         board.rowStart += row.length;
         if (board.rowStart===board.tiles.length) {
             board.solved = true;

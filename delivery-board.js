@@ -18,11 +18,34 @@ function nearbyDeliveryTile(board) {
     if (board.solved) return;
     const p = board.player;
     if (board.station) return board.station.target(board,p.x+p.dx,p.y+p.dy);
-    const available = board.blocks.filter(b => !b.onTile && b !== board.placed && (!b.rejected || b===board.held));
-    if (board.sorting) {
-        available.unshift(...board.tiles.filter(t => !t.hidden && t.mark!=='correct' && (board.held || t.block)));
-    } else if (board.slot && (board.held || board.placed)) available.unshift(board.slot);
-    return available.find(b => b.x === p.x+p.dx && b.y === p.y+p.dy);
+    const facing = t => t.x===p.x+p.dx && t.y===p.y+p.dy;
+    const target = board.tiles.find(t=>!t.hidden && facing(t)) || board.blocks.find(facing);
+    if (target && canUseDeliveryTile(board,target)) return target;
+}
+
+function canUseDeliveryTile(board,tile) {
+    if (board.tiles.includes(tile)) {
+        if (board.sorting) return tile.mark!=='correct' && Boolean(board.held || tile.block);
+        return tile===board.slot && Boolean(board.held || board.placed);
+    }
+    return !tile.onTile && tile!==board.placed && (!tile.rejected || tile===board.held);
+}
+
+// Show the action, leaving the choice of answer to the player.
+function deliveryHint(board) {
+    if (board.held) {
+        if (board.held.rejected) return {step:'retry',targets:[board.held]};
+        const targets = board.sorting ? board.tiles.filter(t=>!t.hidden && t.mark!=='correct' && t.text===board.held.text) : [board.slot];
+        return targets.length ? {step:'place',targets} : {step:'return',targets:[board.held]};
+    }
+    if (board.sorting ? !board.slot : board.placed && !board.wrong) {
+        return {step:'check',targets:[board.switchTile]};
+    }
+    const targets = board.sorting
+        ? [...board.blocks.filter(b=>!b.onTile && b.text===board.slot.text),
+           ...board.tiles.filter(t=>t.block?.text===board.slot.text)]
+        : board.blocks.filter(b=>b!==board.placed && !b.rejected);
+    return {step:'pick',targets};
 }
 
 function createDeliveryBoardView(canvas) {
@@ -60,15 +83,37 @@ function createDeliveryBoardView(canvas) {
         prints.set(symbol,image);
         return image;
     }
-    let view;
-    function draw(board, px, py, jump) {
-        const follow = board.camera==='follow';
+    // Screen-space symbols stay upright in both Canvas and Three.js.
+    const markers = [], arrows = [];
+    let view, used;
+    function marker(tile,z,kind) {
+        let el = markers[used++];
+        if (!el) {
+            el = document.createElement('span');
+            el.setAttribute('aria-hidden','true');
+            canvas.parentElement.append(el);
+            markers.push(el);
+        }
+        const [x,y] = view.project(tile.x+.5,tile.y+.5,z);
+        const size = Math.min(24,Math.max(12,view.scale*.55),view.scale*.95);
+        el.className = 'delivery-mark '+kind;
+        const symbol = kind==='guide' ? '↓' : kind==='correct' ? '✓' : '×';
+        if (el.textContent!==symbol) el.textContent = symbol;
+        el.style.cssText = 'left:'+x+'px;top:'+y+'px;font-size:'+size+'px';
+        el.hidden = false;
+        if (kind==='guide') arrows.push({tile,x,y:y-size*.56,radius:size*.6});
+    }
+    function draw(board, px, py, jump, hint) {
+        // A hint may point outside the follow camera's field of view.
+        const follow = board.camera==='follow' && !hint;
         const cols = follow ? Math.min(7,board.cols) : board.cols;
         const rows = follow ? Math.min(6,board.rows) : board.rows;
         const cx = Math.max(cols/2,Math.min(board.cols-cols/2,px+.5));
         const cy = Math.max(rows/2,Math.min(board.rows-rows/2,py+.5));
         const v = view = isometricBoard(canvas,cols,rows,cx,cy,.86);
         if (!v) return;
+        used = 0;
+        arrows.length = 0;
         const {box, surfaceImage} = v;
         // Reuse individual glyphs so an endless stream of numbers needs only ten digit textures.
         function label(text,x,y,z,size,yaw=0) {
@@ -99,6 +144,7 @@ function createDeliveryBoardView(canvas) {
             surfaceImage(print('✓'),sx,sy,.035+cap,.52);
         }
         const target = nearbyDeliveryTile(board);
+        const activeRow = board.sorting && board.tiles[board.solved ? board.tiles.length-1 : board.rowStart].y;
         const depth = tile => tile === board.player ? v.depth(px,py) : v.depth(tile.x,tile.y);
         const actors = [...board.tiles.filter(t=>!t.hidden),...board.blocks,board.player].sort((a,b) => depth(a)-depth(b));
         for (const tile of actors) {
@@ -116,12 +162,16 @@ function createDeliveryBoardView(canvas) {
                 if (board.sorting) ink = tile.mark==='correct' ? mint : tile.mark==='wrong' ? coral : cream;
                 box(x,y,0,.94,.94,.12,gap ? mint : floor);
                 const filled = board.sorting ? tile.block : gap ? board.placed : true;
-                const paint = filled ? ink : board.sorting && gap ? gold : empty;
+                const paint = filled ? ink : empty;
                 const lift = tile.mark==='wrong' ? jump : 0;
                 box(x,y,.12+lift,.84,.83,filled ? .24 : .055,paint);
                 if (board.sorting && !filled && !gap) continue;
-                const text = board.sorting ? tile.block?.text || tile.text : gap ? board.placed?.text || '?' : tile.text;
+                const text = board.sorting ? tile.block?.text || '?' : gap ? board.placed?.text || '?' : tile.text;
                 label(text,x,y,(filled ? .36 : .175)+lift,text.length>1 ? .78 : .61);
+                const mark = board.sorting ? tile.mark : gap && (board.wrong ? 'wrong' : board.solved && 'correct');
+                if (mark && (!board.sorting || tile.y===activeRow)) {
+                    marker(tile,.76+lift,mark);
+                }
             } else if (board.station) {
                 box(x,y,0,.77,.77,.415,tile===target ? mint : gold);
                 label(tile.text,x,y,.415,.58);
@@ -134,6 +184,10 @@ function createDeliveryBoardView(canvas) {
                 }
             }
         }
+        if (hint) for (const tile of hint.targets) {
+            marker(tile,tile.mark || (tile===board.slot && board.wrong) ? 1.5 : .84,'guide');
+        }
+        for (let i=used;i<markers.length;i++) markers[i].hidden = true;
         v.finish?.();
     }
     function tileAt(u,v,z=0) {
@@ -141,11 +195,21 @@ function createDeliveryBoardView(canvas) {
         const origin = view.project(0,0,0), top = view.project(0,0,z);
         return view.ground(u+origin[0]-top[0],v+origin[1]-top[1]).map(Math.floor);
     }
-    return {draw,tileAt};
+    function arrowAt(u,v) {
+        return arrows.find(a=>Math.hypot(u-a.x,v-a.y)<=a.radius)?.tile;
+    }
+    return {draw,tileAt,arrowAt};
 }
 
 const deliveryEnglish = {
-    hint:'Face a tile with arrows or WASD. Press Space to pick up or place.', touchHint:'Swipe or use the arrows to face a tile, then tap the action button.',
+    hint:'Click a block, or use arrows / WASD and Space.', touchHint:'Tap a block, then the gap, then ✓.',
+    help:'Hint', guide:{
+        pick:'Choose a marked block to pick it up.',
+        place:'Select the marked space to place your block.',
+        retry:'Return this number to its rack and try another.',
+        return:'This block belongs in a later row. Select its rack to put it back.',
+        check:'Select the ✓ pad to check your answer.'
+    },
     take:'Pick up', put:'Place', back:'Return', swap:'Swap for', use:'Pick up / place', blank:'blank',
     controls:'Move the robot', directions:['Up','Left','Down','Right'], space:'Space', robot:'Robot', blocks:'Letter blocks', position:(x,y)=>'column '+x+', row '+y,
     check:'Check button'
@@ -159,7 +223,11 @@ function createDeliveryGame(onCheck, onPlace) {
     const directions = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
     const keys = {arrowup:'up', w:'up', arrowdown:'down', s:'down', arrowleft:'left', a:'left', arrowright:'right', d:'right'};
     const physicalKeys = {KeyW:'up', KeyS:'down', KeyA:'left', KeyD:'right'};
-    let board, labels, motion, frame = 0, travelTimer;
+    const help = document.createElement('button');
+    help.type = 'button';
+    help.className = 'delivery-help';
+    help.setAttribute('aria-controls','controls-hint');
+    let board, labels, motion, frame = 0, travelTimer, hint, misses, dismissed;
     function draw(now) {
         frame = 0;
         if (!board) return;
@@ -172,7 +240,7 @@ function createDeliveryGame(onCheck, onPlace) {
         }
         const elapsed = now-board.checkedAt;
         const hopping = !reduced.matches && elapsed>=0 && elapsed<460;
-        scene.draw(board,x,y,hopping ? .18*Math.sin(Math.PI*elapsed/460) : 0);
+        scene.draw(board,x,y,hopping ? .18*Math.sin(Math.PI*elapsed/460) : 0,hint);
         if (hopping) redraw();
     }
     function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
@@ -182,6 +250,22 @@ function createDeliveryGame(onCheck, onPlace) {
     }
     function readyToDeliver() {
         return board.station ? board.held : board.canConfirm || (board.placed && !board.wrong);
+    }
+    function setHint(show) {
+        misses = 0;
+        dismissed = false;
+        hint = show ? deliveryHint(board) : null;
+        help.setAttribute('aria-pressed',String(!!hint));
+        showHint();
+        redraw();
+    }
+    help.onclick = () => {
+        setHint(!hint);
+        dismissed = !hint;
+        field.focus({preventScroll:true});
+    };
+    function missedAction() {
+        if (!board.station && !hint && !dismissed && ++misses>=2) setHint(true);
     }
     function update(message) {
         const {player,slot,held,placed,solved} = board;
@@ -204,12 +288,14 @@ function createDeliveryGame(onCheck, onPlace) {
         action.disabled = solved || board.busy || (!target && !checking);
         byId('directions').hidden = solved;
         byId('controls-hint').hidden = solved;
+        help.hidden = solved;
         action.hidden = solved;
         instruction.textContent = message || (held ? labels.carrying(held.text.toUpperCase()) :
-            board.sorting ? labels.prompt : board.wrong ? labels.retry : placed ? labels.ready : labels.prompt);
+            board.sorting ? labels.prompt : board.wrong ? board.retryMessage || labels.retry : placed ? labels.ready : labels.prompt);
         const position = t => labels.position(t.x+1,t.y+1);
         field.setAttribute('aria-label',labels.robot+' · '+position(player));
-        const spelled = board.tiles.filter(t=>!t.hidden).map(t=>board.sorting ? t.block?.text || labels.blank : t===slot ? placed?.text || labels.blank : t.text);
+        const spelled = board.tiles.filter(t=>!t.hidden).map(t=>board.sorting ?
+            (t.block?.text || labels.blank)+(t.mark ? ' '+t.mark : '') : t===slot ? placed?.text || labels.blank : t.text);
         byId('board-description').textContent = (spelled.length ? spelled.join(', ')+'. ' : '')+(slot ? labels.blank+' · '+position(slot)+'. ' : '')+
             labels.check+' · '+position(board.switchTile)+'. '+labels.blocks+' · '+board.blocks.filter(b=>!b.onTile && b!==held && b!==placed).map(b=>b.text+' · '+position(b)).join('. ');
         redraw();
@@ -237,7 +323,8 @@ function createDeliveryGame(onCheck, onPlace) {
     function interact() {
         if (board.solved || board.busy) return;
         const target = nearbyDeliveryTile(board);
-        if (!target) return;
+        if (!target) return missedAction();
+        setHint(false);
         if (board.station) {
             if (target===board.switchTile) return checkAnswer();
             onPlace(target);
@@ -267,13 +354,14 @@ function createDeliveryGame(onCheck, onPlace) {
     }
     function checkAnswer() {
         if (board.station) return onCheck(board);
+        setHint(false);
         if (board.placed) {
             board.solved = board.placed.text === board.slot.text;
             board.wrong = !board.solved;
         }
         const message = onCheck(board);
         if (!board.wrong) uiAudio.success();
-        else { uiAudio.error(); field.focus({preventScroll:true}); }
+        else { board.retryMessage = message; uiAudio.error(); field.focus({preventScroll:true}); }
         update(message || labels.retry);
     }
     function focusBoard() {
@@ -283,12 +371,19 @@ function createDeliveryGame(onCheck, onPlace) {
     }
     // Taps walk the same open aisles as the arrow keys.
     function walkToTile(u,v) {
+        const arrow = hint && scene.arrowAt(u,v);
+        if (arrow) return walkTo(arrow.x,arrow.y,arrow===board.switchTile ? null : arrow);
         const [bx,by] = scene.tileAt(u,v,.415), [sx,sy] = scene.tileAt(u,v,.15);
-        const block = board.blocks.find(t=>!t.onTile && t.x===bx && t.y===by);
+        const block = board.blocks.find(t=>!t.onTile && t!==board.placed && t.x===bx && t.y===by);
         const slot = board.tiles.find(t=>!t.hidden && t.x===sx && t.y===sy) ||
-            board.tiles.find(t=>t.block && t.x===bx && t.y===by);
+            board.tiles.find(t=>(t.block || (t===board.slot && board.placed)) && t.x===bx && t.y===by);
         const target = block || slot;
         const [gx,gy] = sx===board.switchTile.x && sy===board.switchTile.y ? [sx,sy] : scene.tileAt(u,v,0);
+        const pad = !target && gx===board.switchTile.x && gy===board.switchTile.y;
+        if (!board.station && (target ? !canUseDeliveryTile(board,target) : pad && !readyToDeliver())) {
+            clearTimeout(travelTimer);
+            return missedAction();
+        }
         if (board.station && !target) {
             const spot = board.station.target(board,gx,gy);
             if (spot && spot!==board.switchTile) return walkTo(gx,gy,spot);
@@ -321,8 +416,9 @@ function createDeliveryGame(onCheck, onPlace) {
                     if (turn && !reduced.matches) travelTimer=setTimeout(useTarget,120);
                     else useTarget();
                 }
-                // Crossing the pad on the way to drop or swap a loose block is not a delivery.
-                const step = ()=>move(steps.pop(),{autoCheck:!board.station || !target});
+                // Only an explicit trip to the pad should submit an answer.
+                const submit = !target && x===board.switchTile.x && y===board.switchTile.y;
+                const step = ()=>move(steps.pop(),{autoCheck:submit});
                 function advance() {
                     if (!steps.length || board.busy || board.solved || board.slot!==originalSlot) { arrive(); return; }
                     step();
@@ -355,31 +451,48 @@ function createDeliveryGame(onCheck, onPlace) {
     });
     action.onclick = () => { useAction(); focusBoard(); };
     const coarse = matchMedia('(pointer: coarse)');
-    function showHint() { byId('controls-hint').textContent = coarse.matches ? labels.touchHint : labels.hint; }
+    function showHint() {
+        const el = byId('controls-hint');
+        const text = hint ? labels.guide[hint.step] : coarse.matches ? labels.touchHint : labels.hint;
+        if (el.textContent!==text) el.textContent = text;
+    }
     coarse.addEventListener('change',showHint);
     enableBoardDirections(field,direction => { clearTimeout(travelTimer); move(direction); });
-    if (onPlace) {
-        let tap;
-        field.addEventListener('pointerdown',e => {
-            if (e.isPrimary && e.button===0) tap=[e.clientX,e.clientY];
-        });
-        field.addEventListener('pointercancel',() => { tap=null; });
-        field.addEventListener('pointerup',e => {
-            if (!tap || !e.isPrimary) return;
-            if (!board.solved && Math.hypot(e.clientX-tap[0],e.clientY-tap[1])<12) {
-                const rect=field.getBoundingClientRect();
-                walkToTile(e.clientX-rect.left,e.clientY-rect.top);
-            }
-            tap=null;
-        });
+    let tap;
+    field.addEventListener('pointerdown',e => {
+        if (e.isPrimary && e.button===0) tap=[e.clientX,e.clientY];
+    });
+    field.addEventListener('pointercancel',() => { tap=null; });
+    field.addEventListener('pointerup',e => {
+        if (!tap || !e.isPrimary) return;
+        if (!board.solved && Math.hypot(e.clientX-tap[0],e.clientY-tap[1])<12) {
+            const rect=field.getBoundingClientRect();
+            walkToTile(e.clientX-rect.left,e.clientY-rect.top);
+        }
+        tap=null;
+    });
+    function cancelTravel() {
+        tap = null;
+        clearTimeout(travelTimer);
     }
+    window.addEventListener('blur',cancelTravel);
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancelTravel(); });
     new ResizeObserver(redraw).observe(field);
     enableThreeGrid(field,redraw);
     return {
         start(nextBoard,copy) {
-            clearTimeout(travelTimer);
+            cancelTravel();
             board = nextBoard; labels = copy; motion = null;
-            showHint(); update();
+            if (!board.station) {
+                if (!help.isConnected) {
+                    help.innerHTML = '<img src="pictures/delivery-guide.png" alt="" width="50" height="50"><span></span>';
+                    instruction.closest('.delivery-mission').append(help);
+                }
+                help.querySelector('span').textContent = labels.help;
+                byId('controls-hint').setAttribute('aria-live','polite');
+            }
+            setHint(false);
+            update();
         },
         walkToPad() { walkTo(board.switchTile.x,board.switchTile.y); },
         focusBoard, redraw, update

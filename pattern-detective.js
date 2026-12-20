@@ -14,7 +14,7 @@
     }));
     const patterns = [[0,0,1],[0,1,1],[0,1,2],[0,1,0,2],[0,1,2,2],[0,0,1,2]];
     const labels = {...deliveryEnglish, blocks:'Emoji cards', carrying:c=>'Carry '+c+' to the gap.',
-        ready:'Walk onto the green ✓ button to check.', retry:'Look for the group that repeats. Try a different card.'};
+        ready:'Tap or walk onto ✓ to check.', retry:'Look for the group that repeats. Try a different card.'};
     let round, points, firstTry, deck;
 
     function startRound() {

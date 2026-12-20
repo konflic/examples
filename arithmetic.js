@@ -7,7 +7,7 @@
     const game = createDeliveryGame(check);
     const labels = {...deliveryEnglish,
         prompt:'Find the number that fills the gap.', blocks:'Number tiles',
-        carrying:n=>'Bring '+n+' to the gap.', ready:'Walk onto the green ✓ button to check.',
+        carrying:n=>'Bring '+n+' to the gap.', ready:'Tap or walk onto ✓ to check.',
         retry:'Try another number. Bring it to the gap to swap.'
     };
     let score, solved, totalTime, started, nextRound;

@@ -6,6 +6,7 @@ const read = file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const ui = read('ui.js');
 const shuffle = ui.slice(ui.indexOf('function shuffle('),ui.indexOf('if (document.readyState'));
 const script = read('numorder.js');
+const deliveryHint = runInNewContext(read('delivery-board.js')+'\ndeliveryHint');
 
 // Exercise the board callbacks without a canvas.
 function openGame(search) {
@@ -34,18 +35,26 @@ for(const [language,alphabet] of [['en','ABCDEFGHIJKLMNOPQRSTUVWXYZ'],['ru','ÐÐ
         const expected=reverse?[...alphabet].reverse().join(''):alphabet;
         assert.equal(start(sequence,5).tiles.map(t=>t.text).join(''),expected.slice(0,5));
         const board=start(sequence,100);
+        assert.equal(deliveryHint(board).targets[0],board.blocks[0]);
+        board.held=board.blocks[10];
+        assert.equal(deliveryHint(board).step,'return','Do not suggest a hidden row');
         assert.equal(board.tiles.map(t=>t.text).join(''),expected);
         assert.equal(new Set([...board.tiles,...board.blocks].map(t=>[t.x,t.y].join(','))).size,2*expected.length);
         board.held=board.blocks[1];
         game.place(board.tiles[0]);
         game.check();
         assert.equal(board.tiles[0].mark,'wrong');
+        assert.equal(deliveryHint(board).targets[0],board.blocks[0]);
         game.place(board.tiles[0]);
+        assert.equal(deliveryHint(board).targets[0],board.tiles[1]);
         for(const [i,tile] of board.tiles.entries()){
             assert.equal(tile.hidden,false);
             board.held=board.blocks.find(b=>b.text===expected[i]);
             game.place(tile);
-            if((i+1)%10===0 || i===expected.length-1)game.check();
+            if((i+1)%10===0 || i===expected.length-1){
+                assert.equal(deliveryHint(board).step,'check');
+                game.check();
+            }
             assert.equal(board.solved,i===expected.length-1);
         }
         game.replay();
