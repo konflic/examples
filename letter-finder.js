@@ -32,8 +32,8 @@ function moveFinderBlock(board,target) {
     const alphabets = {en:'ABCDEFGHIJKLMNOPQRSTUVWXYZ',ru:'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'};
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const game = createDeliveryGame(deliver,target=>moveFinderBlock(board,target));
-    const labels = {...deliveryEnglish,check:'Delivery pad',put:'Put down',
-        hint:'Click a block, then the screen. Use Space to pick up or put down.',
+    const labels = {...deliveryEnglish,check:'Deliver',put:'Put down',
+        hint:'Click a block, then the screen. Or face the block and press Space, then face the pad and press Space.',
         touchHint:'Tap a block, then the screen. Tap empty ground to put it down.',
         carrying:letter=>'Carrying '+letter+' · Bring '+requested()+' to the screen.'
     };

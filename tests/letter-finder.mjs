@@ -17,14 +17,15 @@ for(const pair of levels) for(const [i,alphabet] of [english,russian].entries())
     assert.equal(new Set(b.remaining).size,word.length);
     assert.equal(new Set(b.blocks.map(t=>t.x+','+t.y)).size,b.blocks.length);
     assert.ok(b.blocks.every(t=>alphabet.includes(t.text)));
-    // Every letter must have an open approach from the delivery pad.
-    const open=new Set([b.switchTile.x]);
+    // Both the platform and every letter need an open approach from the start.
+    const open=new Set([b.player.y*b.cols+b.player.x]);
     const neighbors=(x,y)=>[[x-1,y],[x+1,y],[x,y-1],[x,y+1]]
         .filter(([a,bY])=>a>=0 && a<b.cols && bY>=0 && bY<b.rows);
     for(const n of open) for(const [x,y] of neighbors(n%b.cols,Math.floor(n/b.cols))){
+        if(x===b.switchTile.x && y===b.switchTile.y)continue;
         if(!finderTarget(b,x,y))open.add(y*b.cols+x);
     }
-    for(const block of b.blocks)assert.ok(neighbors(block.x,block.y).some(([x,y])=>open.has(y*b.cols+x)),word);
+    for(const block of [b.switchTile,...b.blocks])assert.ok(neighbors(block.x,block.y).some(([x,y])=>open.has(y*b.cols+x)),word);
     for(const index of b.remaining){
         const block=b.blocks.find(t=>t.text===word[index]);
         assert.ok(block,word+' needs a separate block for each occurrence');

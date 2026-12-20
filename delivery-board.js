@@ -245,11 +245,14 @@ function createDeliveryGame(onCheck, onPlace) {
     }
     function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
 
+    function isPad(x,y) {
+        return x===board.switchTile.x && y===board.switchTile.y;
+    }
     function onPad() {
-        return board.player.x===board.switchTile.x && board.player.y===board.switchTile.y;
+        return isPad(board.player.x,board.player.y);
     }
     function readyToDeliver() {
-        return board.station ? board.held : board.canConfirm || (board.placed && !board.wrong);
+        return board.canConfirm || (board.placed && !board.wrong);
     }
     function setHint(show) {
         misses = 0;
@@ -301,6 +304,7 @@ function createDeliveryGame(onCheck, onPlace) {
         redraw();
     }
     function canEnter(x,y) {
+        if (board.station && isPad(x,y)) return false;
         const occupied = tile => !tile.hidden && tile.x===x && tile.y===y;
         return x>=0 && x<board.cols && y>=0 && y<board.rows && !board.tiles.some(occupied) && !board.blocks.some(occupied);
     }
@@ -378,8 +382,8 @@ function createDeliveryGame(onCheck, onPlace) {
         const slot = board.tiles.find(t=>!t.hidden && t.x===sx && t.y===sy) ||
             board.tiles.find(t=>(t.block || (t===board.slot && board.placed)) && t.x===bx && t.y===by);
         const target = block || slot;
-        const [gx,gy] = sx===board.switchTile.x && sy===board.switchTile.y ? [sx,sy] : scene.tileAt(u,v,0);
-        const pad = !target && gx===board.switchTile.x && gy===board.switchTile.y;
+        const [gx,gy] = isPad(sx,sy) ? [sx,sy] : scene.tileAt(u,v,0);
+        const pad = !target && isPad(gx,gy);
         if (!board.station && (target ? !canUseDeliveryTile(board,target) : pad && !readyToDeliver())) {
             clearTimeout(travelTimer);
             return missedAction();
@@ -393,7 +397,9 @@ function createDeliveryGame(onCheck, onPlace) {
     function walkTo(x,y,target) {
         clearTimeout(travelTimer);
         if (board.solved || board.busy) return;
-        if (!target && x===board.switchTile.x && y===board.switchTile.y && onPad() && readyToDeliver()) {
+        // Both the screen and the platform use the same adjacent approach as a block.
+        if (board.station && isPad(x,y)) target = board.switchTile;
+        if (!target && isPad(x,y) && onPad() && readyToDeliver()) {
             checkAnswer();
             return;
         }
@@ -417,7 +423,7 @@ function createDeliveryGame(onCheck, onPlace) {
                     else useTarget();
                 }
                 // Only an explicit trip to the pad should submit an answer.
-                const submit = !target && x===board.switchTile.x && y===board.switchTile.y;
+                const submit = !target && isPad(x,y);
                 const step = ()=>move(steps.pop(),{autoCheck:submit});
                 function advance() {
                     if (!steps.length || board.busy || board.solved || board.slot!==originalSlot) { arrive(); return; }

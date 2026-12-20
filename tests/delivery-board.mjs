@@ -101,3 +101,44 @@ for(const interrupt of [()=>window.blur(),()=>{document.hidden=true;document.vis
     assert.equal(timers.size,0);
     assert.equal(moving.held,null);
 }
+
+// Letter Finder uses a solid station instead of a walk-on check button.
+const finder = readFileSync(new URL('../letter-finder.js',import.meta.url),'utf8');
+const target = runInNewContext(finder.slice(0,finder.indexOf('(() =>'))+'\nfinderTarget');
+const station = {cols:7,rows:7,tiles:[],blocks:[],station:{target},switchTile:{x:3,y:0},
+    player:{x:3,y:2,dx:0,dy:-1},held:null};
+const robot = station.player;
+let deliveries=0;
+const finderGame = createDeliveryGame(()=>{
+    assert.ok(station.held);
+    assert.equal(Math.abs(robot.x-3)+Math.abs(robot.y),1);
+    station.held=null;
+    deliveries++;
+});
+reduced.matches=true;
+finderGame.start(station,labels);
+key('ArrowUp');
+key('ArrowUp',true);
+assert.equal(robot.y,1);
+finderGame.walkToPad();
+assert.equal(robot.y,1);
+station.held={text:'A'};
+key('ArrowUp');
+assert.equal(robot.y,1);
+assert.equal(deliveries,0);
+key(' ');
+assert.equal(deliveries,1);
+for(const deliver of [()=>tap(station.switchTile),()=>finderGame.walkToPad()]){
+    key('ArrowDown');
+    station.held={text:'B'};
+    deliver();
+    assert.equal(robot.y,1);
+    assert.equal(robot.dy,-1);
+}
+assert.equal(deliveries,3);
+// The shortest legal route across the top row must detour around the pad.
+key('ArrowLeft');
+key('ArrowUp');
+reduced.matches=false;
+tap({x:4,y:0});
+assert.equal(robot.y,1);
