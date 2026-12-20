@@ -8,6 +8,7 @@
     let stride, rows, player, pushes, history, crates, floors, goals, tiles, solved;
     let facing = 'down', motion = null, frame = 0;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const cellOf = block => block.y * stride + block.x;
     const point = cell => [cell % stride, Math.floor(cell / stride)];
 
     const campaign = createPuzzleCampaign({
@@ -25,7 +26,7 @@
             const cell = (y + 1) * stride + x + 1;
             if (' .$@*+'.includes(ch)) floors.add(cell);
             if ('.*+'.includes(ch)) goals.add(cell);
-            if ('$*'.includes(ch)) crates.push(cell);
+            if ('$*'.includes(ch)) crates.push(new MovingBlock(x+1,y+1,.77,.65));
             if ('@+'.includes(ch)) player = cell;
         }));
         layout.rows.forEach((row, y) => [...row].forEach((ch, x) => {
@@ -39,7 +40,7 @@
     }
 
     function update() {
-        const filled = crates.filter(cell => goals.has(cell)).length;
+        const filled = crates.filter(crate => goals.has(cellOf(crate))).length;
         solved = filled === goals.size;
         const allCleared = campaign.update(history.length > 0, solved);
         byId('moves').textContent = history.length;
@@ -51,25 +52,24 @@
     function move(direction) {
         if (solved) return;
         const [dx,dy] = directions[direction], delta = dy * stride + dx;
-        const target = player + delta, crate = crates.indexOf(target);
+        const target = player + delta, crate = Block.at(crates,...point(target));
         if (!floors.has(target)) return;
-        const destination = target + delta;
-        if (crate >= 0 && (!floors.has(destination) || crates.includes(destination))) return;
+        if (crate && !crate.push(dx,dy,crates,(x,y)=>floors.has(y*stride+x))) return;
         history.push({player, crate, facing});
-        if (crate >= 0) { crates[crate] = destination; pushes++; }
+        if (crate) pushes++;
         motion = {from: player, crate, crateFrom: target, start: performance.now()};
         player = target; facing = direction; update(); redraw();
-        uiAudio.robotStep(crate >= 0);
+        uiAudio.robotStep(Boolean(crate));
         if (solved) celebrateWin(byId('room').textContent);
     }
 
     function undo() {
         const last = history.pop();
         if (!last) return;
-        motion = {from: player, crate: last.crate, crateFrom: crates[last.crate], start: performance.now()};
-        if (last.crate >= 0) { crates[last.crate] = player; pushes--; }
+        motion = {from: player, crate: last.crate, crateFrom: last.crate && cellOf(last.crate), start: performance.now()};
+        if (last.crate) { last.crate.moveTo(...point(player)); pushes--; }
         player = last.player; facing = last.facing; update(); redraw();
-        uiAudio.robotStep(last.crate >= 0);
+        uiAudio.robotStep(Boolean(last.crate));
     }
 
     function draw(now) {
@@ -94,7 +94,10 @@
             return {x:x+(px-x)*rest,y:y+(py-y)*rest};
         }
         const objects = tiles.map(tile => ({...tile,kind:'tile'}));
-        crates.forEach((c,i) => objects.push({...position(c,i===motion?.crate ? motion.crateFrom : undefined),kind:'crate',parked:goals.has(c)}));
+        for (const crate of crates) {
+            const cell=cellOf(crate), from=crate===motion?.crate ? motion.crateFrom : undefined;
+            objects.push({...position(cell,from),kind:'crate',crate,parked:goals.has(cell)});
+        }
         objects.push({...position(player,motion?.from),kind:'robot'});
         const depth = o => view.depth(o.x, o.y);
         objects.sort((a,b) => depth(a)-depth(b) || (a.kind==='tile' ? -1 : 1));
@@ -109,7 +112,7 @@
                 if (o.goal) ring(x,y,.30,.015,'#9af2d8',.075);
             } else if (o.kind==='crate') {
                 const wood=o.parked ? ['#88cbb1','#579882','#407966'] : ['#e9b786','#bf835d','#9d684e'];
-                box(x,y,.01,.77,.77,.65,wood);
+                o.crate.draw(view,x,y,.01,wood);
                 box(x,y,.66,.65,.65,.055,wood);
                 for (const side of [-.23,.23]) box(x+side,y,.715,.06,.65,.025,ink);
                 if (o.parked) ring(x,y,.13,.745,'#244e47',.045);

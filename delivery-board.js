@@ -17,9 +17,10 @@ function makeDeliveryBoard(symbols, missing, choices, random = Math.random) {
 function nearbyDeliveryTile(board) {
     if (board.solved) return;
     const p = board.player;
-    if (board.station) return board.station.target(board,p.x+p.dx,p.y+p.dy);
     const facing = t => t.x===p.x+p.dx && t.y===p.y+p.dy;
-    const target = board.tiles.find(t=>!t.hidden && facing(t)) || board.blocks.find(facing);
+    const tile = board.tiles.find(t=>!t.hidden && facing(t));
+    if (!tile && board.racks) return BlockStacks.target(board,p.x+p.dx,p.y+p.dy);
+    const target = tile || board.blocks.find(facing);
     if (target && canUseDeliveryTile(board,target)) return target;
 }
 
@@ -33,10 +34,13 @@ function canUseDeliveryTile(board,tile) {
 
 // Show the action, leaving the choice of answer to the player.
 function deliveryHint(board) {
+    if (board.racks && board.placed && !board.wrong) return {step:'check',targets:[board.switchTile]};
     if (board.held) {
         if (board.held.rejected) return {step:'retry',targets:[board.held]};
         const targets = board.sorting ? board.tiles.filter(t=>!t.hidden && t.mark!=='correct' && t.text===board.held.text) : [board.slot];
-        return targets.length ? {step:'place',targets} : {step:'return',targets:[board.held]};
+        if (targets.length) return {step:'place',targets};
+        const rack=board.racks?.find(r=>!Block.at(board.blocks,r.x,r.y));
+        return {step:'return',targets:[rack || board.held]};
     }
     if (board.sorting ? !board.slot : board.placed && !board.wrong) {
         return {step:'check',targets:[board.switchTile]};
@@ -45,6 +49,10 @@ function deliveryHint(board) {
         ? [...board.blocks.filter(b=>!b.onTile && b.text===board.slot.text),
            ...board.tiles.filter(t=>t.block?.text===board.slot.text)]
         : board.blocks.filter(b=>b!==board.placed && !b.rejected);
+    if (board.racks) {
+        const tops=targets.map(t=>Block.at(board.blocks,t.x,t.y) || t);
+        return {step:board.sorting && tops[0]!==targets[0] ? 'uncover' : 'pick',targets:[...new Set(tops)]};
+    }
     return {step:'pick',targets};
 }
 
@@ -110,8 +118,14 @@ function createDeliveryBoardView(canvas) {
         const rows = follow ? Math.min(6,board.rows) : board.rows;
         const cx = Math.max(cols/2,Math.min(board.cols-cols/2,px+.5));
         const cy = Math.max(rows/2,Math.min(board.rows-rows/2,py+.5));
-        const v = view = isometricBoard(canvas,cols,rows,cx,cy,.86);
+        const camera = zoom=>isometricBoard(canvas,cols,rows,cx,cy,.86,zoom);
+        let v = view = camera(1);
         if (!v) return;
+        const loose=board.racks ? BlockStacks.spots(board) : board.blocks;
+        if (board.racks && !follow) {
+            const zoom=BlockStacks.fit(board,loose,v,canvas.clientHeight);
+            if (zoom<1) v=view=camera(zoom);
+        }
         used = 0;
         arrows.length = 0;
         const {box, surfaceImage} = v;
@@ -146,16 +160,19 @@ function createDeliveryBoardView(canvas) {
         const target = nearbyDeliveryTile(board);
         const activeRow = board.sorting && board.tiles[board.solved ? board.tiles.length-1 : board.rowStart].y;
         const depth = tile => tile === board.player ? v.depth(px,py) : v.depth(tile.x,tile.y);
-        const actors = [...board.tiles.filter(t=>!t.hidden),...board.blocks,board.player].sort((a,b) => depth(a)-depth(b));
+        const actors = [...board.tiles.filter(t=>!t.hidden),...loose,board.player];
+        if (pad.stack?.length) actors.push(pad);
+        actors.sort((a,b)=>depth(a)-depth(b));
         for (const tile of actors) {
             const x = tile.x+.5, y = tile.y+.5;
             if (tile === board.player) {
                 const rx = px+.5, ry = py+.5;
                 v.shadow?.(rx,ry);
                 drawBoardRobot(v,rx,ry,[tile.dx,tile.dy],board.held && (hands => {
+                    if (board.racks) return board.held.draw(v,hands.x,hands.y,hands.z,gold,print);
                     hands.box(0,0,0,.54,.44,.155,gold);
                     label(board.held.text,hands.x,hands.y,hands.z+.155,.41,hands.yaw);
-                }));
+                }),Boolean(board.racks));
             } else if (board.tiles.includes(tile)) {
                 const gap = tile === board.slot;
                 let ink = gap ? (board.wrong ? coral : mint) : cream;
@@ -164,17 +181,22 @@ function createDeliveryBoardView(canvas) {
                 const filled = board.sorting ? tile.block : gap ? board.placed : true;
                 const paint = filled ? ink : empty;
                 const lift = tile.mark==='wrong' ? jump : 0;
-                box(x,y,.12+lift,.84,.83,filled ? .24 : .055,paint);
-                if (board.sorting && !filled && !gap) continue;
-                const text = board.sorting ? tile.block?.text || '?' : gap ? board.placed?.text || '?' : tile.text;
-                label(text,x,y,(filled ? .36 : .175)+lift,text.length>1 ? .78 : .61);
+                if (filled && board.racks) {
+                    (tile.fixed || filled).draw(v,x,y,.12+lift,paint,print);
+                } else {
+                    box(x,y,.12+lift,.84,.83,filled ? .24 : .055,paint);
+                    if (board.sorting && !filled && !gap) continue;
+                    const text = board.sorting ? tile.block?.text || '?' : gap ? board.placed?.text || '?' : tile.text;
+                    label(text,x,y,(filled ? .36 : .175)+lift,text.length>1 ? .78 : .61);
+                }
                 const mark = board.sorting ? tile.mark : gap && (board.wrong ? 'wrong' : board.solved && 'correct');
                 if (mark && (!board.sorting || tile.y===activeRow)) {
                     marker(tile,.76+lift,mark);
                 }
-            } else if (board.station) {
-                box(x,y,0,.77,.77,.415,tile===target ? mint : gold);
-                label(tile.text,x,y,.415,.58);
+            } else if (board.racks) {
+                if (board.racks.length) box(x,y,0,.83,.83,BlockStacks.rackHeight,tile===target ? mint : empty);
+                const highlight=tile===pad ? (board.wrong ? coral : mint) : tile===target && board.station && mint;
+                BlockStacks.drawStack(v,print,board,tile,gold,highlight,empty);
             } else {
                 // Empty racks stay in place so a swapped block always has a home.
                 box(x,y,0,.83,.83,.085,tile === target ? mint : empty);
@@ -185,7 +207,8 @@ function createDeliveryBoardView(canvas) {
             }
         }
         if (hint) for (const tile of hint.targets) {
-            marker(tile,tile.mark || (tile===board.slot && board.wrong) ? 1.5 : .84,'guide');
+            const above=board.racks ? BlockStacks.topZ(board,tile)+.42 : .84;
+            marker(tile,tile.mark || (tile===board.slot && board.wrong) ? 1.5 : Math.max(.84,above),'guide');
         }
         for (let i=used;i<markers.length;i++) markers[i].hidden = true;
         v.finish?.();
@@ -198,19 +221,20 @@ function createDeliveryBoardView(canvas) {
     function arrowAt(u,v) {
         return arrows.find(a=>Math.hypot(u-a.x,v-a.y)<=a.radius)?.tile;
     }
-    return {draw,tileAt,arrowAt};
+    return {draw,tileAt,arrowAt,blockAt:(board,u,v)=>BlockStacks.hit(board,view,u,v)};
 }
 
 const deliveryEnglish = {
     hint:'Click a block, or use arrows / WASD and Space.', touchHint:'Tap a block, then the gap, then ✓.',
     help:'Hint', guide:{
         pick:'Choose a marked block to pick it up.',
+        uncover:'Move the top letter to an empty rack to uncover the next letter.',
         place:'Select the marked space to place your block.',
         retry:'Return this number to its rack and try another.',
         return:'This block belongs in a later row. Select its rack to put it back.',
         check:'Select the ✓ pad to check your answer.'
     },
-    take:'Pick up', put:'Place', back:'Return', swap:'Swap for', use:'Pick up / place', blank:'blank',
+    take:'Pick up', stack:'Stack', put:'Place', back:'Return', swap:'Swap for', use:'Pick up / place', blank:'blank',
     controls:'Move the robot', directions:['Up','Left','Down','Right'], space:'Space', robot:'Robot', blocks:'Letter blocks', position:(x,y)=>'column '+x+', row '+y,
     check:'Check button'
 };
@@ -273,6 +297,9 @@ function createDeliveryGame(onCheck, onPlace) {
         } else if (target && board.tiles.includes(target)) {
             verb = held ? labels.put : labels.take;
             symbol = (held || target.block || placed).text;
+        } else if (target && board.racks && held) {
+            verb = labels.stack;
+            symbol = held.text;
         } else if (target) {
             verb = held === target ? labels.back : held ? labels.swap : labels.take;
             symbol = target.text;
@@ -284,14 +311,18 @@ function createDeliveryGame(onCheck, onPlace) {
         byId('controls-hint').hidden = solved;
         help.hidden = solved;
         action.hidden = solved;
-        instruction.textContent = message || (held ? labels.carrying(held.text.toUpperCase()) :
+        instruction.textContent = message || (board.racks && placed && !board.wrong ? labels.ready : held ? labels.carrying(held.text.toUpperCase()) :
             board.sorting ? labels.prompt : board.wrong ? board.retryMessage || labels.retry : placed ? labels.ready : labels.prompt);
         const position = t => labels.position(t.x+1,t.y+1);
         field.setAttribute('aria-label',labels.robot+' · '+position(player));
+        const loose = board.racks ? BlockStacks.spots(board).filter(t=>!t.empty).map(t=>
+            BlockStacks.stack(board,t).map(b=>b.text).join(' ↑ ')+' · '+position(t)) :
+            board.blocks.filter(b=>!b.onTile && b!==held && b!==placed).map(b=>b.text+' · '+position(b));
         const spelled = board.tiles.filter(t=>!t.hidden).map(t=>board.sorting ?
             (t.block?.text || labels.blank)+(t.mark ? ' '+t.mark : '') : t===slot ? placed?.text || labels.blank : t.text);
         byId('board-description').textContent = (spelled.length ? spelled.join(', ')+'. ' : '')+(slot ? labels.blank+' · '+position(slot)+'. ' : '')+
-            labels.check+' · '+position(board.switchTile)+'. '+labels.blocks+' · '+board.blocks.filter(b=>!b.onTile && b!==held && b!==placed).map(b=>b.text+' · '+position(b)).join('. ');
+            labels.check+' · '+position(board.switchTile)+(board.switchTile.stack?.length ? ' · '+board.switchTile.stack.map(b=>b.text).join(', ') : '')+
+            '. '+labels.blocks+' · '+loose.join('. ');
         redraw();
     }
     function move(direction,turnOnly=false) {
@@ -303,15 +334,14 @@ function createDeliveryGame(onCheck, onPlace) {
         const target = nearbyDeliveryTile(board);
         if (!target) return missedAction();
         setHint(false);
-        if (board.station) {
-            if (target===board.switchTile) return checkAnswer();
-            onPlace(target);
-        } else if (board.tiles.includes(target)) {
+        if (target===board.switchTile) return checkAnswer();
+        if (board.tiles.includes(target)) {
             if (onPlace) {
                 update(onPlace(target));
                 return;
             }
-            if (board.held) {
+            if (board.racks) BlockStacks.exchange(board,target);
+            else if (board.held) {
                 board.placed = board.held;
                 board.held = null;
             } else {
@@ -319,6 +349,8 @@ function createDeliveryGame(onCheck, onPlace) {
                 board.placed = null;
             }
             board.wrong = false;
+        } else if (board.racks) {
+            BlockStacks.move(board,target);
         } else {
             // A swapped block returns to its own rack.
             board.held = target === board.held ? null : target;
@@ -353,7 +385,8 @@ function createDeliveryGame(onCheck, onPlace) {
         const arrow = hint && scene.arrowAt(u,v);
         if (arrow) return robot.approach(arrow);
         const [bx,by] = scene.tileAt(u,v,.415), [sx,sy] = scene.tileAt(u,v,.15);
-        const block = board.blocks.find(t=>!t.onTile && t!==board.placed && t.x===bx && t.y===by);
+        const block = board.racks ? scene.blockAt(board,u,v) :
+            board.blocks.find(t=>!t.onTile && t!==board.placed && t.x===bx && t.y===by);
         const slot = board.tiles.find(t=>!t.hidden && t.x===sx && t.y===sy) ||
             board.tiles.find(t=>(t.block || (t===board.slot && board.placed)) && t.x===bx && t.y===by);
         const target = block || slot;
@@ -365,7 +398,7 @@ function createDeliveryGame(onCheck, onPlace) {
         }
         if (target) return robot.approach(target);
         if (pad) return robot.approach(board.switchTile);
-        const spot = board.station?.target(board,gx,gy);
+        const spot = board.racks && BlockStacks.target(board,gx,gy);
         if (spot) robot.approach(spot);
         else if (robot.canEnter(gx,gy)) robot.walkTo(gx,gy);
     }
@@ -413,7 +446,7 @@ function createDeliveryGame(onCheck, onPlace) {
             board = nextBoard; labels = copy;
             robot = RobotBoard.create({
                 cols:board.cols, rows:board.rows, player:board.player, reduced,
-                objects:()=>[board.switchTile,...board.tiles,...board.blocks],
+                objects:()=>[board.switchTile,...board.tiles,...(board.racks?.length ? board.racks : board.blocks)],
                 onStep:()=>uiAudio.robotStep(Boolean(board.held)),
                 onChange:update, onArrive:arrive,
                 onBlocked() {

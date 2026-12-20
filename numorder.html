@@ -10,6 +10,7 @@
     <script src="ui.js?v=robot-bips"></script>
     <script defer src="isometric-board.js"></script>
     <script defer src="robot-board.js"></script>
+    <script defer src="blocks.js"></script>
     <script defer src="delivery-board.js"></script>
     <script defer src="numorder.js"></script>
 </head>
@@ -17,6 +18,7 @@
     <details class="game-rules" data-game-menu="all">
         <summary>How to play</summary>
         <p>Choose a sequence and carry the tiles to the highlighted spaces from left to right. Walk onto the ✓ button in the bottom corner to check any time. Tiles marked ✓ stay in place. Move or swap tiles marked ×. Finish each row to open the next one.</p>
+        <p id="stack-rule" hidden>Put a loose letter on another to stack them. Pick up the top letter first. Each answer space holds one letter.</p>
         <p>Tap a tile and then its space to send the robot, or face each one and use Space or the action button.</p>
     </details>
     <main class="board-puzzle compact-board">

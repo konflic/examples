@@ -102,15 +102,22 @@ function canvasBoardView(canvas, columns, rows, centerX, centerY, fit, topView =
         ctx.drawImage(image,-width/2,-length/2,width,length);
         ctx.restore();
     }
-    return {ctx, scale, project, ground, face, box, surfaceImage, topView, depth: (x, y) => x * skew + y};
+    function frontImage(image,x,y,z,size) {
+        const [u,v]=project(x,y,z), [right,bottom]=project(x+1,y,z);
+        ctx.save();
+        ctx.transform(right-u,bottom-v,0,vertical*scale,u,v);
+        ctx.drawImage(image,-size/2,-size/2,size,size);
+        ctx.restore();
+    }
+    return {ctx, scale, project, ground, face, box, surfaceImage, frontImage, topView, depth: (x, y) => x * skew + y};
 }
 
-function drawBoardRobot(view, x, y, [dx,dy], drawHeld) {
+function drawBoardRobot(view, x, y, [dx,dy], drawHeld, overhead=false) {
     const shell = ['#bbaafb','#9785ce','#6f609f'], trim = ['#ece4ff','#c6b8eb','#9d8bbd'];
     const steel = ['#53677a','#394c61','#2b394d'], glass = ['#253c50','#182e40','#152636'];
     const mint = ['#b9fff0','#82edda','#65cfc2'], amber = ['#ffd487','#ecad58','#bc7946'];
     // Positive forward follows the robot's gaze. Both palms support the item at this height.
-    const reach = .44, palmTop = .405;
+    const reach = overhead ? 0 : .44, palmTop = overhead ? 1.08 : .405;
     function part(side, forward, z, width, length, height, paint) {
         view.box(x+dy*side+dx*forward,y-dx*side+dy*forward,z,
             dx ? length : width, dx ? width : length,height,paint);
@@ -124,6 +131,12 @@ function drawBoardRobot(view, x, y, [dx,dy], drawHeld) {
     }
     function arm(side) {
         part(side*.285,-.015,.405,.13,.18,.13,shell);
+        if (drawHeld && overhead) {
+            part(side*.36,0,.53,.105,.15,.43,steel);
+            part(side*.36,0,.89,.135,.18,.145,trim);
+            part(side*.30,0,1.005,.20,.26,.075,steel);
+            return;
+        }
         if (drawHeld) {
             part(side*.29,.11,.375,.11,.24,.105,steel);
             part(side*.27,.26,.34,.14,.22,.115,trim);
@@ -149,12 +162,12 @@ function drawBoardRobot(view, x, y, [dx,dy], drawHeld) {
         });
     }
     arm(-nearSide);
-    if (drawHeld && !facingCamera) item();
+    if (drawHeld && !overhead && !facingCamera) item();
     if (facingCamera) battery(); else chest();
     part(0,0,.245,.44,.36,.25,shell);
     if (facingCamera) chest(); else battery();
     arm(nearSide);
-    if (drawHeld && facingCamera) item();
+    if (drawHeld && !overhead && facingCamera) item();
     part(0,0,.495,.21,.21,.055,steel);
     function visor() {
         part(0,.224,.61,.45,.065,.185,glass);
@@ -167,6 +180,7 @@ function drawBoardRobot(view, x, y, [dx,dy], drawHeld) {
     part(0,-.015,.83,.47,.37,.065,trim);
     part(-.17,-.135,.895,.042,.042,.12,steel);
     part(-.17,-.135,1.015,.088,.088,.065,amber);
+    if (drawHeld && overhead) item();
 }
 
 function enableBoardDirections(canvas, move) {

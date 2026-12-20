@@ -53,7 +53,7 @@ export function createThreeGrid(canvas, onLoss) {
     function box(x,y,z,w,l,h,colors) {
         place(cubes, x,y,z+h/2, w,l,h, colors[0]);
     }
-    function surfaceImage(image,x,y,z,width,yaw,length=width) {
+    function imageBatch(image) {
         let group = batches.get(image);
         if (!group) {
             const texture = new CanvasTexture(image);
@@ -62,7 +62,15 @@ export function createThreeGrid(canvas, onLoss) {
                 polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
             group = batch(image,() => new PlaneGeometry(1,1).rotateX(-Math.PI/2),ink);
         }
-        place(group,x,y,z,width,length,1,'#ffffff',yaw);
+        return group;
+    }
+    function surfaceImage(image,x,y,z,width,yaw,length=width) {
+        place(imageBatch(image),x,y,z,width,length,1,'#ffffff',yaw);
+    }
+    function frontImage(image,x,y,z,size) {
+        const top=imageBatch(image);
+        const front=batch(top,()=>new PlaneGeometry(1,1),top.material);
+        place(front,x,y,z,size,1,size,'#ffffff');
     }
     function prism(x,y,z,base,top,h,colors,sides=8) {
         const widest = Math.max(base, top), a = base/widest, b = top/widest;
@@ -167,7 +175,7 @@ export function createThreeGrid(canvas, onLoss) {
     }
     const view = {
         ground:board.ground, project:(x,y,z=0)=>board.project(x,z,y), depth:(x,y)=>x*.58+y,
-        box, prism, face, ring, shadow, badge, surfaceImage, saveTerrain, beginActors:()=>reset(true), finish,
+        box, prism, face, ring, shadow, badge, surfaceImage, frontImage, saveTerrain, beginActors:()=>reset(true), finish,
         get scale() { return board.pixelsPerUnit*.865; }
     };
     function begin(cols, rows, cx, cy, fit, zoom = 1) {

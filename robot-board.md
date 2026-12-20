@@ -65,3 +65,22 @@ redraw();
 - Sokoban and Labyrinth share direction mapping with the other games. Crate pushes and maze gates stay in their individual rules.
 
 Run `node --test tests/*.mjs` after changing movement. The library tests exercise both animation modes, obstacles, approach distances, cancellation and a complete bridge crossing.
+
+## Reusable blocks
+
+Load `blocks.js` before the game script. Choose the type of block by its interaction.
+
+- `Block` owns the grid position and dimensions. `moveTo(x,y)` changes its cell. `draw(view,x,y,z,paint)` accepts a separate drawing position for animated moves.
+- `MovingBlock extends Block` is used by Sokoban. Its `push` method moves one square if the floor allows the destination and no other crate occupies it. Save the original cell for undo.
+- `LetterBlock extends Block` draws a letter on the top and front of the same piece wherever it is placed. `LetterBlock.enable(board)` prepares the letter racks for a delivery puzzle. Letter Finder passes `{free:true, deliveries:word.length}` to allow floor placement and reserve space for a tower on its delivery pad.
+
+```js
+const crates = [new MovingBlock(1, 2, .77, .65)];
+const floor = (x, y) => x >= 0 && x < 5 && y >= 0 && y < 4;
+const crate = Block.at(crates, 1, 2);
+const pushed = crate.push(1, 0, crates, floor);
+```
+
+`BlockStacks` handles pickup and placement. Loose pieces in `board.blocks` are ordered bottom to top. Use `BlockStacks.target(board,x,y)` to find the selectable object and `BlockStacks.move(board,target)` to pick up or put down the top piece. The robot holds one block at a time. Use `BlockStacks.exchange(board,tile)` for a single-answer space. An occupied answer space hands back the displaced block. Accepted letters on a delivery platform stay in `board.switchTile.stack`.
+
+The delivery renderer draws stacks and tests pointer hits on the top and sides. Keep the same block instance through pickup, carrying, placement and undo. See `tests/blocks.mjs` for examples.

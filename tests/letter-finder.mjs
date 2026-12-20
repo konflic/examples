@@ -4,10 +4,10 @@ import {runInNewContext} from 'node:vm';
 
 const read = file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const ui = read('ui.js'), finder = read('letter-finder.js');
-const {levels,makeFinderBoard,finderTarget,moveFinderBlock,makePRNG} = runInNewContext([
+const {levels,makeFinderBoard,BlockStacks,LetterBlock,makePRNG} = runInNewContext([
     ui.slice(ui.indexOf('function makePRNG'),ui.indexOf('if (document.readyState')),
-    read('missing-letter-levels.js'),finder.slice(0,finder.indexOf('(() =>')),
-    '({levels:missingLetterLevels,makeFinderBoard,finderTarget,moveFinderBlock,makePRNG})'
+    read('blocks.js'),read('missing-letter-levels.js'),finder.slice(0,finder.indexOf('(() =>')),
+    '({levels:missingLetterLevels,makeFinderBoard,BlockStacks,LetterBlock,makePRNG})'
 ].join('\n'));
 
 const english='ABCDEFGHIJKLMNOPQRSTUVWXYZ', russian='АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
@@ -23,30 +23,41 @@ for(const pair of levels) for(const [i,alphabet] of [english,russian].entries())
         .filter(([a,bY])=>a>=0 && a<b.cols && bY>=0 && bY<b.rows);
     for(const n of open) for(const [x,y] of neighbors(n%b.cols,Math.floor(n/b.cols))){
         if(x===b.switchTile.x && y===b.switchTile.y)continue;
-        if(!finderTarget(b,x,y))open.add(y*b.cols+x);
+        if(!BlockStacks.target(b,x,y))open.add(y*b.cols+x);
     }
     for(const block of [b.switchTile,...b.blocks])assert.ok(neighbors(block.x,block.y).some(([x,y])=>open.has(y*b.cols+x)),word);
     for(const index of b.remaining){
         const block=b.blocks.find(t=>t.text===word[index]);
         assert.ok(block,word+' needs a separate block for each occurrence');
-        moveFinderBlock(b,block);
+        BlockStacks.move(b,block);
         assert.equal(b.held.text,word[index]);
-        assert.equal(finderTarget(b,3,0),b.switchTile);
-        b.held=null;
+        assert.equal(BlockStacks.target(b,3,0),b.switchTile);
+        assert.ok(b.held instanceof LetterBlock);
+        BlockStacks.move(b,b.switchTile);
+        assert.equal(b.switchTile.stack.at(-1),block);
+        assert.equal(b.held,null);
     }
     assert.ok(b.blocks.length>=2);
 }
 
 const board=makeFinderBoard('BEE',english,random);
 const [first,second]=board.blocks, count=board.blocks.length;
-moveFinderBlock(board,first);
-assert.equal(finderTarget(board,first.x,first.y).empty,true);
-assert.equal(finderTarget(board,-1,0),undefined);
-moveFinderBlock(board,second);
-assert.equal(board.held,second);
-assert.equal(finderTarget(board,second.x,second.y).text,first.text);
-moveFinderBlock(board,finderTarget(board,5,3));
+BlockStacks.move(board,first);
+assert.equal(BlockStacks.target(board,first.x,first.y).empty,true);
+assert.equal(BlockStacks.target(board,-1,0),undefined);
+BlockStacks.move(board,second);
+assert.equal(board.held,null);
+assert.equal(BlockStacks.target(board,second.x,second.y),first);
+assert.equal(BlockStacks.stack(board,second).length,2);
+BlockStacks.move(board,second);
+assert.equal(board.held,first);
+assert.equal(BlockStacks.target(board,second.x,second.y),second);
+BlockStacks.move(board,BlockStacks.target(board,5,3));
 assert.equal(board.held,null);
 assert.equal(board.blocks.length,count);
-assert.equal(finderTarget(board,5,3).text,second.text);
-assert.equal(finderTarget(board,first.x,first.y),null);
+assert.equal(BlockStacks.target(board,5,3),first);
+BlockStacks.move(board,first);
+BlockStacks.move(board,board.switchTile);
+BlockStacks.move(board,board.switchTile);
+assert.equal(board.held,first);
+assert.equal(board.switchTile.stack.length,0);

@@ -59,6 +59,7 @@ function makeOrderBoard(symbols) {
     }
     if (letters) {
         document.title = byId('game-title').textContent = 'Letter Order';
+        byId('stack-rule').hidden = false;
         const other = byId('other-order');
         other.href = 'numorder.html';
         other.textContent = 'Play Number Order';
@@ -89,17 +90,21 @@ function makeOrderBoard(symbols) {
     }
     function start() {
         board = makeOrderBoard(orderSymbols(Number(last.value),sequence.value));
+        if (letters) LetterBlock.enable(board);
         board.sequence = sequence.value;
         board.camera = camera.value;
         rowPrompt();
         game.start(board,labels);
     }
     function placeTile(tile) {
-        const previous = tile.block;
-        tile.block = board.held;
-        if (tile.block) tile.block.onTile = true;
-        if (previous) previous.onTile = false;
-        board.held = previous;
+        if (letters) BlockStacks.exchange(board,tile);
+        else {
+            const previous = tile.block;
+            tile.block = board.held;
+            if (tile.block) tile.block.onTile = true;
+            if (previous) previous.onTile = false;
+            board.held = previous;
+        }
         tile.mark = null;
         board.wrong = false;
         rowPrompt();

@@ -16,9 +16,9 @@ const document = {...element(),createElement:element,getElementById:id=>elements
 const window = element(), reduced = {matches:true,addEventListener(){}};
 const timers = new Map();
 let timer = 0;
-const script = ['robot-board.js','delivery-board.js'].map(file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')).join('\n');
+const script = ['robot-board.js','blocks.js','delivery-board.js'].map(file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')).join('\n');
 const {makeDeliveryBoard,createDeliveryGame,deliveryEnglish,deliveryHint} = runInNewContext(script+`
-    createDeliveryBoardView = ()=>({tileAt:(x,y)=>[x,y],arrowAt(){}});
+    createDeliveryBoardView = ()=>({tileAt:(x,y)=>[x,y],arrowAt(){},blockAt(){}});
     ({makeDeliveryBoard,createDeliveryGame,deliveryEnglish,deliveryHint})
 `,{
     document,window,matchMedia:()=>reduced,performance,
@@ -103,9 +103,7 @@ for(const interrupt of [()=>window.blur(),()=>{document.hidden=true;document.vis
 }
 
 // Letter Finder uses a solid station instead of a walk-on check button.
-const finder = readFileSync(new URL('../letter-finder.js',import.meta.url),'utf8');
-const target = runInNewContext(finder.slice(0,finder.indexOf('(() =>'))+'\nfinderTarget');
-const station = {cols:7,rows:7,tiles:[],blocks:[],station:{target},switchTile:{x:3,y:0},
+const station = {cols:7,rows:7,tiles:[],blocks:[],racks:[],station:{},switchTile:{x:3,y:0,stack:[]},
     player:{x:3,y:2,dx:0,dy:-1},held:null};
 const robot = station.player;
 let deliveries=0;

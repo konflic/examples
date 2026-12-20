@@ -6,23 +6,11 @@ function makeFinderBoard(word,alphabet,random=Math.random) {
         [0,6],[6,6],[0,3],[6,3],[2,4],[4,4]];
     const extras = shuffle([...alphabet].filter(c=>!word.includes(c)),random);
     const letters = shuffle([...word,...extras.slice(0,Math.max(2,8-word.length))],random);
-    return {
+    return LetterBlock.enable({
         cols:7, rows:7, tiles:[], switchTile:{x:3,y:0}, player:{x:3,y:3,dx:0,dy:1},
         blocks:letters.map((text,i)=>({text,x:sites[i][0],y:sites[i][1]})),
         word, remaining:shuffle(Array.from(word,(_,i)=>i),random), held:null, solved:false, busy:false
-    };
-}
-
-function finderTarget(board,x,y) {
-    if (x<0 || y<0 || x>=board.cols || y>=board.rows) return;
-    if (x===board.switchTile.x && y===board.switchTile.y) return board.held ? board.switchTile : null;
-    return board.blocks.find(b=>b.x===x && b.y===y) || (board.held ? {x,y,empty:true} : null);
-}
-
-function moveFinderBlock(board,target) {
-    if (!target.empty) board.blocks.splice(board.blocks.indexOf(target),1);
-    if (board.held) board.blocks.push({...board.held,x:target.x,y:target.y});
-    board.held = target.empty ? null : target;
+    },{free:true,deliveries:word.length});
 }
 
 (() => {
@@ -31,13 +19,13 @@ function moveFinderBlock(board,target) {
     const language = byId('language'), picker = byId('level');
     const alphabets = {en:'ABCDEFGHIJKLMNOPQRSTUVWXYZ',ru:'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'};
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const game = createDeliveryGame(deliver,target=>moveFinderBlock(board,target));
+    const game = createDeliveryGame(deliver);
     const labels = {...deliveryEnglish,check:'Deliver',put:'Put down',
         hint:'Click a block, then the screen. Or face the block and press Space, then face the pad and press Space.',
-        touchHint:'Tap a block, then the screen. Tap empty ground to put it down.',
+        touchHint:'Tap a block, then the screen. Tap another block to stack them.',
         carrying:letter=>'Carrying '+letter+' · Bring '+requested()+' to the screen.'
     };
-    let board,level,cleared,cargo,timer;
+    let board,level,cleared,timer;
     const requested = ()=>board.word[board.remaining[0]];
 
     function drawStation(v,x,y,b) {
@@ -49,9 +37,9 @@ function moveFinderBlock(board,target) {
         for (const i of [-1,1]) for (const j of [-1,1])
             v.box(x+i*.46,y+j*.46,.105,.12,.12,.08,mint);
         for (const i of [-1,0,1]) v.box(x,y+i*.17,.15,.55-Math.abs(i)*.22,.07,.015,mint);
-        const [u,w] = v.project(x,y);
+        const [u,w] = v.project(x,y,BlockStacks.topZ(b,b.switchTile));
         monitor.style.left = u+'px';
-        monitor.style.top = (w-v.scale*1.12)+'px';
+        monitor.style.top = (w-v.scale*.72)+'px';
         monitor.style.fontSize = Math.min(60,v.scale*.88)+'px';
     }
     function display(text,mood='') {
@@ -64,35 +52,13 @@ function moveFinderBlock(board,target) {
         display(requested());
         labels.prompt = 'Find '+requested()+' and bring it to the screen.';
     }
-    function feedback(letter,correct,slot) {
-        const screen = monitor.getBoundingClientRect(), end = slot.getBoundingClientRect();
-        cargo = document.createElement('span');
-        cargo.className = correct ? 'cargo' : 'cargo wrong';
-        cargo.textContent = letter;
-        cargo.setAttribute('aria-hidden','true');
-        cargo.style.fontSize = getComputedStyle(secret).fontSize;
-        document.body.append(cargo);
-        const size = cargo.getBoundingClientRect();
-        const x = screen.left+(screen.width-size.width)/2, y = screen.bottom+screen.height*.38;
-        cargo.style.left = x+'px';
-        cargo.style.top = y+'px';
-        if (reduced.matches) return;
-        const dx = end.left-x, dy = end.top-y;
-        cargo.animate(correct ? [
-            {transform:'scale(.7)'}, {transform:'scale(1.25) rotate(-12deg)',offset:.18},
-            {transform:'translate('+(dx*.5-36)+'px,'+(dy*.65)+'px) rotate(12deg) scale(1.2)',offset:.58},
-            {transform:'translate('+dx+'px,'+dy+'px)'}
-        ] : [0,-12,10,-7,4,0].map(x=>({transform:'translateX('+x+'px)'})),
-        {duration:correct?760:430,easing:'ease-in-out',fill:'forwards'});
-    }
     function deliver() {
-        const block = board.held, letter = block.text, slot = secret.children[board.remaining[0]];
+        const letter = board.held.text, slot = secret.children[board.remaining[0]];
         const correct = letter===requested();
         board.busy = true;
         board.wrong = !correct;
-        board.held = null;
+        BlockStacks.move(board,board.switchTile);
         display(correct?'😄':'😢',correct?'happy':'sad');
-        feedback(letter,correct,slot);
         if (correct) {
             [523,784,659,1047].forEach((pitch,j)=>setTimeout(()=>uiAudio.beep(pitch,.10,.17),j*85));
             game.update('Hooray! You found '+letter+'!');
@@ -101,13 +67,12 @@ function moveFinderBlock(board,target) {
             game.update('Oops! That’s '+letter+'. Try '+requested()+'.');
         }
         timer = setTimeout(()=>{
-            cargo.remove();
             board.busy = board.wrong = false;
             if (correct) {
                 slot.textContent = letter;
                 slot.classList.add('found');
                 board.remaining.shift();
-            } else board.held = block;
+            } else BlockStacks.move(board,board.switchTile);
             if (!board.remaining.length) {
                 board.solved = true;
                 display('★','happy');
@@ -136,14 +101,13 @@ function moveFinderBlock(board,target) {
     }
     function start(index) {
         clearTimeout(timer);
-        cargo?.remove();
         document.querySelector('.win-salute')?.remove();
         level = index;
         picker.value = String(level);
         next.hidden = true;
         const word = missingLetterLevels[level][language.value==='ru'?1:0].toUpperCase();
         board = makeFinderBoard(word,alphabets[language.value]);
-        board.station = {target:finderTarget,draw:drawStation};
+        board.station = {draw:drawStation};
         secret.lang = language.value;
         secret.style.setProperty('--length',word.length);
         secret.replaceChildren(...[...word].map(()=>{
