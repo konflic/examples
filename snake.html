@@ -12,9 +12,6 @@
     <style>
         #world { position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 42%,#e0eac9,#9db9a6); }
         #field { display: block; width: 100%; height: clamp(270px,60vw,65vh); touch-action: none; }
-        @media (prefers-reduced-motion: no-preference) {
-            #world.wall-hit canvas { animation: shake 300ms ease-out; }
-        }
         .snake-status { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); }
         .snake-status span { margin-inline-start: auto; white-space: nowrap; color: var(--muted); }
         .snake-status button { min-height: 44px; }
@@ -25,19 +22,18 @@
 </head>
 <body class="game-page">
     <details class="game-rules" data-game-menu="all"><summary>How to play</summary>
-        <p>Steer with the arrow keys, WASD or swipes. On a touch screen you can also turn on the arrow pad in the game menu. Steer onto the loose striped section on the pale square. It joins your tail and keeps its stripe color. Hitting a wall or your own body ends the run. The snake can turn left or right at each square. Fill the field to win.</p>
-        <p>Turn on Always slow in the game menu to move one square every half second, even as the snake grows. Press Space or Pause to take a break.</p>
+        <p>Press an arrow key or WASD to move one square. You can also swipe or turn on the arrow pad in the game menu on a touch screen. At a wall, choose another direction. You can’t reverse into your neck.</p>
+        <p>Move onto the striped section on the pale square to grow your tail. Hitting your own body ends the run. Fill the field to win. Press Space or Pause to take a break.</p>
     </details>
     <main class="board-puzzle compact-board">
         <header class="board-heading"><h1 id="game-title">Snake</h1></header>
         <aside data-game-menu="all">
             <button id="restart" type="button">Restart</button>
-            <label class="snake-option"><input id="always-slow" type="checkbox"> Always slow</label>
             <label class="snake-option arrow-option"><input id="show-arrows" type="checkbox" aria-controls="steering"> Show arrow pad</label>
         </aside>
         <section class="board-stage" aria-labelledby="game-title">
-            <div class="snake-status"><strong id="message" role="status">Ready to play?</strong><span>Sections · <strong id="score">0</strong></span><button id="play" type="button" class="ui-primary">Start</button></div>
-            <div id="world"><canvas id="field" tabindex="0" aria-label="Snake field. Use arrows or WASD to steer. Space pauses or resumes."></canvas></div>
+            <div class="snake-status"><strong id="message" role="status">Use arrows or WASD to move.</strong><span>Sections · <strong id="score">0</strong></span><button id="play" type="button" class="ui-primary">Start</button></div>
+            <div id="world"><canvas id="field" tabindex="0" aria-label="Snake field. Press an arrow key or WASD to move one square. Space pauses or resumes."></canvas></div>
             <div id="steering" class="dpad" role="group" aria-label="Steer the snake">
                 <button data-dir="up" aria-label="Up">↗</button><button data-dir="left" aria-label="Left">↖</button>
                 <button data-dir="down" aria-label="Down">↙</button><button data-dir="right" aria-label="Right">↘</button>

@@ -10,27 +10,23 @@ function spawnSnakeSection(state) {
     return {x:i%state.cols,y:Math.floor(i/state.cols),band:1+state.score%3};
 }
 function newSnake() {
-    const state = {cols:12,rows:10,body:[{x:5,y:5},{x:4,y:5},{x:3,y:5}],direction:'right',turns:[],bands:[0,0],score:0,phase:'ready'};
+    const state = {cols:12,rows:10,body:[{x:5,y:5},{x:4,y:5},{x:3,y:5}],direction:'right',bands:[0,0],score:0,phase:'ready'};
     state.pickup = spawnSnakeSection(state);
     return state;
 }
-function turnSnake(state,direction) {
-    // Buffer a second corner without allowing a reversal between two ticks.
-    const facing = state.turns.at(-1) || state.direction;
-    const [dx,dy]=snakeDirections[direction], [fx,fy]=snakeDirections[facing];
-    if (state.turns.length<2 && dx*fx+dy*fy===0) state.turns.push(direction);
-}
-function advanceSnake(state) {
-    state.direction = state.turns.shift() || state.direction;
-    const [dx,dy]=snakeDirections[state.direction], head=state.body[0];
-    const x=head.x+dx,y=head.y+dy, growing=x===state.pickup.x && y===state.pickup.y;
+function advanceSnake(state,direction) {
+    const [dx,dy]=snakeDirections[direction], head=state.body[0];
+    const x=head.x+dx,y=head.y+dy, neck=state.body[1];
+    if (x<0 || y<0 || x>=state.cols || y>=state.rows) return false;
+    if (x===neck.x && y===neck.y) return false;
+    const growing=x===state.pickup.x && y===state.pickup.y;
     // On a normal step the last segment leaves its square at the same time the head moves.
     const occupied = growing ? state.body : state.body.slice(0,-1);
-    const hitWall = x<0 || y<0 || x>=state.cols || y>=state.rows;
-    if (hitWall || occupied.some(p=>p.x===x && p.y===y)) {
+    if (occupied.some(p=>p.x===x && p.y===y)) {
         state.phase='lost';
-        return hitWall ? 'wall' : 'body';
+        return false;
     }
+    state.direction=direction;
     state.body.unshift({x,y});
     if (growing) {
         state.bands.push(state.pickup.band);
@@ -38,77 +34,62 @@ function advanceSnake(state) {
         state.pickup=spawnSnakeSection(state);
         if (!state.pickup) state.phase='won';
     } else state.body.pop();
+    return true;
 }
 
 (() => {
     const field=document.getElementById('field'),play=document.getElementById('play');
-    const world=document.getElementById('world'),steering=document.getElementById('steering');
+    const steering=document.getElementById('steering');
     const message=document.getElementById('message'),score=document.getElementById('score');
-    const alwaysSlow=document.getElementById('always-slow');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const grass=['#a5c284','#87986c','#667d60'], moss=['#95b375','#829869','#667d60'];
     const rim=['#938369','#776950','#655641'], skin=['#378a74','#227662','#1d6259'];
     const lime=['#a7d86e','#73b759','#558e48'], eyes=['#fff2ce','#d7d2aa','#afa987'];
     const ink=['#243746','#1a2c39','#12222e'], red=['#f47158','#da544e','#ac3943'];
     const bands=[lime,['#ffe28b','#dea954','#ae813e'],['#80dbe5','#54abbd','#41839b'],['#d4aff3','#b48cd2','#9070b2']];
-    let state, timer, frame=0, previous, movedAt, collision;
-    function scheduleStep() {
-        const delay=alwaysSlow.checked ? 500 : Math.max(145,310-state.score*8);
-        timer=setTimeout(tick,delay);
-    }
+    let state, frame=0, previous, movedAt;
     function status() {
-        const messages={ready:'Ready to play?',running:'Collect the striped section.',paused:'Paused',lost:'Game over',won:'You filled the field!'};
+        const messages={ready:'Use arrows or WASD to move.',running:'Collect the striped section.',paused:'Paused',lost:'Game over',won:'You filled the field!'};
         const actions={ready:'Start',running:'Pause',paused:'Resume',lost:'View result',won:'View result'};
         message.textContent=messages[state.phase];play.textContent=actions[state.phase];score.textContent=state.score;
         steering.hidden=state.phase==='lost' || state.phase==='won';
     }
     function reset() {
-        clearTimeout(timer);
-        world.classList.remove('wall-hit');
-        state=newSnake(); previous=null; collision=null;
+        state=newSnake(); previous=null;
         status();redraw();
     }
     function showResult() {
         const title=state.phase==='won' ? 'You filled the field!' : 'Game over';
-        const reason=collision==='wall' ? 'You hit the wall. ' : collision==='body' ? 'You bumped into yourself. ' : '';
+        const reason=state.phase==='lost' ? 'You bumped into yourself. ' : '';
         const tally='You collected '+state.score+(state.score===1 ? ' section.' : ' sections.');
         showReplayDialog(title,reason+tally,()=>{ reset(); toggle(); });
     }
-    function tick() {
-        if (state.phase!=='running') return;
-        const oldScore=state.score;
-        previous=state.body.slice();
-        collision=advanceSnake(state);
-        movedAt=performance.now();
-        if (collision) {
-            previous=null;
-            if (collision==='wall') world.classList.add('wall-hit');
-            uiAudio.lose();
-            if (collision==='wall' && !reduced.matches) timer=setTimeout(showResult,300);
-            else showResult();
-        }
-        else if (state.phase==='won') { celebrateWin(); uiAudio.win(); showResult(); }
-        else {
-            if (state.score!==oldScore) uiAudio.beep(760,.08,.15);
-            scheduleStep();
-        }
-        status();redraw();
-    }
     function pause() {
         if (state.phase!=='running') return;
-        clearTimeout(timer);state.phase='paused';previous=null;status();redraw();
+        state.phase='paused';previous=null;status();redraw();
     }
     function toggle() {
         if (state.phase==='running') { pause();return; }
-        if (state.phase==='lost' || state.phase==='won') { clearTimeout(timer); showResult(); return; }
+        if (state.phase==='lost' || state.phase==='won') { showResult(); return; }
         uiAudio.resume();
-        state.phase='running';scheduleStep();
+        state.phase='running';
         status();field.focus({preventScroll:true});
     }
     function steer(direction) {
-        if (state.phase!=='running' && state.phase!=='ready') return;
-        turnSnake(state,direction);
         if (state.phase==='ready') toggle();
+        if (state.phase!=='running') return;
+        const oldBody=state.body.slice();
+        if (advanceSnake(state,direction)) {
+            previous=oldBody;
+            movedAt=performance.now();
+            if (state.phase==='won') { celebrateWin(); uiAudio.win(); showResult(); }
+            else if (state.body.length>oldBody.length) uiAudio.beep(760,.08,.15);
+        } else if (state.phase==='lost') {
+            previous=null;
+            uiAudio.lose();
+            showResult();
+        } else return;
+        status();redraw();
     }
     function draw(now) {
         frame=0;
@@ -172,12 +153,6 @@ function advanceSnake(state) {
         field.focus({preventScroll:true});
     }
     play.onclick=toggle;
-    alwaysSlow.onchange=()=>{
-        if(state.phase!=='running')return;
-        clearTimeout(timer);
-        scheduleStep();
-        returnToField();
-    };
     document.getElementById('restart').onclick=()=>{
         reset();
         returnToField();
