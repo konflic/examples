@@ -22,18 +22,21 @@
 </head>
 <body class="game-page">
     <details class="game-rules" data-game-menu="all"><summary>How to play</summary>
-        <p>Press an arrow key or WASD to move one square. You can also swipe or turn on the arrow pad in the game menu on a touch screen. At a wall, choose another direction. You can’t reverse into your neck.</p>
-        <p>Move onto the striped section on the pale square to grow your tail. Hitting your own body ends the run. Fill the field to win. Press Space or Pause to take a break.</p>
+        <p>Steer with the arrow keys, WASD or swipes. On a touch screen you can also turn on the arrow pad in the game menu. Collect the striped sections to grow your tail. Hitting a wall or your own body ends the run. Fill the field to win.</p>
+        <p>Turn on Manual control in the game menu to move one square per press or swipe. In this mode, walls stop the snake safely so you can choose another direction. You can’t reverse into your neck.</p>
+        <p>Always slow keeps automatic movement at one square every half second. Press Space or Pause to take a break.</p>
     </details>
     <main class="board-puzzle compact-board">
         <header class="board-heading"><h1 id="game-title">Snake</h1></header>
         <aside data-game-menu="all">
             <button id="restart" type="button">Restart</button>
+            <label class="snake-option"><input id="manual-control" type="checkbox"> Manual control</label>
+            <label class="snake-option"><input id="always-slow" type="checkbox"> Always slow</label>
             <label class="snake-option arrow-option"><input id="show-arrows" type="checkbox" aria-controls="steering"> Show arrow pad</label>
         </aside>
         <section class="board-stage" aria-labelledby="game-title">
-            <div class="snake-status"><strong id="message" role="status">Use arrows or WASD to move.</strong><span>Sections · <strong id="score">0</strong></span><button id="play" type="button" class="ui-primary">Start</button></div>
-            <div id="world"><canvas id="field" tabindex="0" aria-label="Snake field. Press an arrow key or WASD to move one square. Space pauses or resumes."></canvas></div>
+            <div class="snake-status"><strong id="message" role="status">Ready to play?</strong><span>Sections · <strong id="score">0</strong></span><button id="play" type="button" class="ui-primary">Start</button></div>
+            <div id="world"><canvas id="field" tabindex="0" aria-label="Snake field. Use arrows or WASD to steer. Space pauses or resumes."></canvas></div>
             <div id="steering" class="dpad" role="group" aria-label="Steer the snake">
                 <button data-dir="up" aria-label="Up">↗</button><button data-dir="left" aria-label="Left">↖</button>
                 <button data-dir="down" aria-label="Down">↙</button><button data-dir="right" aria-label="Right">↘</button>
