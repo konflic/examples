@@ -19,10 +19,11 @@
         #recent-games a { color: var(--accent); text-underline-offset: 3px; }
         #player-error { color: var(--text); }
         .game-card { color: var(--text); text-decoration: none; }
-        .shelves { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 28px 30px; }
+        .shelves, .robots .shelf-list { grid-template-columns: 1fr 1fr; column-gap: 30px; }
+        .shelves { display: grid; align-items: start; row-gap: 28px; }
         .shelf { scroll-margin-top: 72px; }
         .shelf h2 { margin: 0 0 12px; font-size: 1.45rem; line-height: 1.2; letter-spacing: -.035em; }
-        .shelf-list { display: grid; gap: 7px; }
+        .shelf-list { display: grid; row-gap: 7px; }
         .shelf .game-card { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 16px; padding: 8px 14px 8px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
         .shelf .game-card:is(:hover,:focus-visible) { background: var(--surface); border-color: var(--accent); }
         .card-copy { min-width: 0; }
@@ -37,6 +38,7 @@
         .mini i:first-child { transform: translate(3px,4px) rotate(-12deg); }
         .mini i:last-child { transform: translate(-3px,-4px) rotate(10deg); }
         .mini i:nth-child(2) { z-index: 1; }
+        .robots { grid-column: 1 / -1; --cover:#a9d8f6; --tile:#e5f5ff; --ink:#345d82; }
         .words { --cover:#c8b9ef; --tile:#efe9ff; --ink:#534578; }
         .numbers { --cover:#f4c38f; --tile:#fff0d4; --ink:#855630; }
         .logic { --cover:#9ed2bf; --tile:#e5f6df; --ink:#416e64; }
@@ -45,7 +47,8 @@
             body { padding: 72px 14px 34px; }
             .collection-bar { height: 52px; }
             .library-heading { align-items: center; margin-bottom: 15px; }
-            .shelves { grid-template-columns: 1fr; gap: 24px; }
+            .shelves, .robots .shelf-list { grid-template-columns: 1fr; }
+            .shelves { row-gap: 24px; }
         }
         @media (min-width: 721px) and (max-width: 900px), (min-width: 721px) and (max-height: 520px) { .collection-bar { height: 52px; } }
     </style>
@@ -67,8 +70,17 @@
     </main>
     <script>
     const shelves = [
-        ['words', 'Letters & reading', [
+        ['robots', 'Robot control', [
+            ['robot-town.html', 'Robot Town', 'Drive between 12 workshops and play with letters, numbers and words.', 'R★T', 'Desktop'],
+            ['board-adventures.html?game=planks', 'Plank Patrol', 'Count planks and build a way across the river.', {src:'pictures/plank-patrol.webp', board3D:true}],
             ['missing-letter.html', 'Missing Letter', 'Carry the missing letter to its word in English or Russian.', {src:'pictures/mystery/fox.webp', board3D:true}],
+            ['arithmetic.html', 'Arithmetic Trainer', 'Carry the missing number to its equation.', {text:'2+3', board3D:true}],
+            ['numorder.html', 'Number Order', 'Carry the numbers into rows of ten.', {text:'123', board3D:true}],
+            ['pattern-detective.html', 'Pattern Detective', 'Carry the missing emoji card to its pattern.', {src:'pictures/mystery/fox.webp', board3D:true}],
+            ['sokoban.html', 'Sokoban 3D', 'Play all 50 of Thinking Rabbit’s original warehouse puzzles.', {src:'pictures/sokoban.webp', board3D:true}],
+            ['labyrinth.html', 'Labyrinth', 'Explore dead ends and match colored keys to their doors.', {src:'pictures/labyrinth.webp', board3D:true}]
+        ]],
+        ['words', 'Letters & reading', [
             ['physics-workshop.html?game=crane', 'Crane Letters', 'Swing a missing letter into its word.', 'C▢T'],
             ['physics-workshop.html?game=pinball', 'Pinball Post', 'Turn bumpers to hit letter targets in spelling order.', '●╱A'],
             ['learning.html?game=words', 'Word Match', 'Match a picture to its word.', 'CAT'],
@@ -77,30 +89,23 @@
             ['cryptograms.html', 'Cryptograms', 'Decode a secret message.', 'A?Z']
         ]],
         ['numbers', 'Numbers & counting', [
-            ['board-adventures.html?game=planks', 'Plank Patrol', 'Count planks and build a way across the river.', {src:'pictures/plank-patrol.webp', board3D:true}],
             ['physics-workshop.html?game=mail', 'Marble Mail', 'Tilt a ramp to deliver a marble to the answer.', '●↘5'],
             ['physics-workshop.html?game=balance', 'Balance Dock', 'Move numbered cargo to balance a seesaw.', '2⚖4'],
-            ['counting.html', 'Counting Game', 'Count the objects on the board.', '123'],
-            ['arithmetic.html', 'Arithmetic Trainer', 'Carry the missing number to its equation.', {text:'2+3', board3D:true}],
-            ['numorder.html', 'Number Order', 'Carry the numbers into rows of ten.', {text:'123', board3D:true}]
+            ['counting.html', 'Counting Game', 'Count the objects on the board.', '123']
         ]],
         ['logic', 'Memory & logic', [
-            ['sokoban.html', 'Sokoban 3D', 'Play all 50 of Thinking Rabbit’s original warehouse puzzles.', {src:'pictures/sokoban.webp', board3D:true}],
             ['parking.html', 'Parking Escape', 'Free the star car from a 3D parking lot.', {src:'pictures/parking.webp', board3D:true}],
             ['physics-workshop.html?game=domino', 'Domino Delivery', 'Fill a domino chain to ring three bells in order.', '▥▧♪'],
             ['memory.html', 'Memory Game', 'Turn over cards to find every pair.', '◆?◆'],
             ['learning.html?game=frames', 'Light Recall', 'Remember the lights and restore their positions.', '●○●'],
-            ['pattern-detective.html', 'Pattern Detective', 'Carry the missing emoji card to its pattern.', {src:'pictures/mystery/fox.webp', board3D:true}],
             ['picture.html', 'Picture Puzzle', 'Reveal tiles and guess the picture.', '▦▨▧'],
             ['mastermind.html', 'Mastermind', 'Use each clue to crack the color code.', '●◇●'],
             ['nonograms.html', 'Nonograms', 'Use number clues to uncover a picture.', '▦3▩'],
             ['visibility-towers.html', 'Visibility Towers', 'Place towers to match the skyline clues.', '▂▆▄'],
             ['truth-tellers.html', 'Truth-Tellers', 'Work out who is telling the truth.', '?✓?'],
-            ['tile-toggle.html', 'Tile Toggle', 'Flip neighboring tiles to solve the board.', '□▣□'],
-            ['labyrinth.html', 'Labyrinth', 'Explore dead ends and match colored keys to their doors.', {src:'pictures/labyrinth.webp', board3D:true}]
+            ['tile-toggle.html', 'Tile Toggle', 'Flip neighboring tiles to solve the board.', '□▣□']
         ]],
         ['studio', 'Arcade & workshop', [
-            ['robot-town.html', 'Robot Town', 'Drive between 12 workshops and play with letters, numbers and words.', 'R★T', 'Desktop'],
             ['valley-builders.html', 'Valley Builders', 'Drive a construction fleet and build 20 projects across the valley.', {src:'pictures/valley-builders.webp', board3D:true}, 'Desktop required'],
             ['snake.html', 'Snake', 'Collect striped sections to grow your snake.', {text:'🐍', board3D:true}],
             ['penguin-starflight.html', 'Penguin Starflight', 'Collect fish, rescue penguins and dodge asteroids on six flights.', {src:'pictures/penguin-starflight.webp'}],
