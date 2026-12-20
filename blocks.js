@@ -41,26 +41,22 @@ class LetterBlock extends Block {
         view.surfaceImage(glyph,x,y,z+this.height,.56);
         view.frontImage(glyph,x,y+this.width/2,z+this.height/2,.24);
     }
-    static enable(board,{free=false,deliveries=0}={}) {
+    static enable(board,{free=false}={}) {
         board.blocks=board.blocks.map(b=>new LetterBlock(b));
         if (!board.sorting) {
             for (const tile of board.tiles) if (tile!==board.slot) tile.fixed=new LetterBlock(tile);
         }
         board.racks=free ? [] : board.blocks.map(({x,y})=>({x,y,empty:true}));
-        if (deliveries) {
-            board.switchTile.stack=[];
-            board.switchTile.reserveHeight=deliveries*board.blocks[0].height;
-        }
         return board;
     }
 }
 
-// board.blocks stores loose pieces in bottom-to-top order. A platform may
-// own a separate stack to keep accepted pieces out of the pickup area.
+// Loose pieces stack bottom-to-top. A delivery pad has a single display slot.
 const BlockStacks = (() => {
     const rackHeight=.085;
     function stack(board,spot) {
-        return spot.stack || board.blocks.filter(b=>b.x===spot.x && b.y===spot.y);
+        if (spot===board.switchTile) return spot.block ? [spot.block] : [];
+        return board.blocks.filter(b=>b.x===spot.x && b.y===spot.y);
     }
     function spots(board) {
         const tops=board.blocks.filter(b=>Block.at(board.blocks,b.x,b.y)===b);
@@ -69,23 +65,33 @@ const BlockStacks = (() => {
     function target(board,x,y) {
         if (x<0 || y<0 || x>=board.cols || y>=board.rows) return;
         const pad=board.switchTile;
-        if (x===pad.x && y===pad.y) return pad.stack && board.held ? pad : null;
+        if (x===pad.x && y===pad.y) return !pad.stand && board.held ? pad : null;
         const top=Block.at(board.blocks,x,y);
         if (top || !board.held) return top;
         return board.racks.length ? board.racks.find(r=>r.x===x && r.y===y) : {x,y,empty:true};
     }
     function move(board,spot) {
         const {x,y}=spot;
+        if (spot===board.switchTile) return;
         if (board.held) {
             board.held.moveTo(x,y);
-            (spot.stack || board.blocks).push(board.held);
+            board.blocks.push(board.held);
             board.held=null;
-        } else if (spot.stack) {
-            board.held=spot.stack.pop() || null;
         } else {
             const block=Block.at(board.blocks,x,y);
             if (block) board.held=board.blocks.splice(board.blocks.indexOf(block),1)[0];
         }
+    }
+    function deliver(board) {
+        const pad=board.switchTile, previous=pad.block;
+        board.held.moveTo(pad.x,pad.y);
+        pad.block=board.held;
+        board.held=null;
+        // A rejected attempt restores the last accepted letter.
+        return () => {
+            board.held=pad.block;
+            pad.block=previous;
+        };
     }
     function exchange(board,tile) {
         const owner=board.sorting ? tile : board;
@@ -94,7 +100,7 @@ const BlockStacks = (() => {
         owner[key]?.moveTo(tile.x,tile.y);
     }
     function base(board,spot) {
-        return spot.stack ? .15 : board.racks.length ? rackHeight : 0;
+        return spot===board.switchTile ? .15 : board.racks.length ? rackHeight : 0;
     }
     function topZ(board,spot) {
         return stack(board,spot).reduce((z,b)=>z+b.height,base(board,spot));
@@ -110,16 +116,9 @@ const BlockStacks = (() => {
             if (!top) view.box(x,y,z-.018,block.width+.002,block.width+.002,.018,seam);
         });
     }
-    // Reserve room for the whole word from the start so the camera stays
-    // fixed as the tower grows under the monitor.
     function fit(board,loose,view,screenHeight) {
         const center=screenHeight*.52;
         let top=center;
-        const pad=board.switchTile;
-        if (pad.stack) {
-            const z=base(board,pad)+pad.reserveHeight;
-            top=view.project(pad.x+.5,pad.y+.5,z)[1]-view.scale*2.15;
-        }
         for (const spot of loose) {
             if (spot.empty) continue;
             const y=view.project(spot.x+.5,spot.y+.5,topZ(board,spot))[1];
@@ -137,7 +136,7 @@ const BlockStacks = (() => {
         const dx=ax-gx,dy=ay-gy;
         let nearest=-Infinity, picked;
         for (const spot of [...spots(board),board.switchTile]) {
-            if (spot.empty || (spot===board.switchTile && !spot.stack?.length)) continue;
+            if (spot.empty || (spot===board.switchTile && !spot.block)) continue;
             const x=spot.x+.5-gx, y=spot.y+.5-gy;
             let z=base(board,spot);
             for (const block of stack(board,spot)) {
@@ -150,5 +149,5 @@ const BlockStacks = (() => {
         }
         return picked;
     }
-    return {spots,stack,target,move,exchange,drawStack,hit,fit,topZ,rackHeight};
+    return {spots,stack,target,move,deliver,exchange,drawStack,hit,fit,topZ,rackHeight};
 })();

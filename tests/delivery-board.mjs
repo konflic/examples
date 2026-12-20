@@ -103,7 +103,7 @@ for(const interrupt of [()=>window.blur(),()=>{document.hidden=true;document.vis
 }
 
 // Letter Finder uses a solid station instead of a walk-on check button.
-const station = {cols:7,rows:7,tiles:[],blocks:[],racks:[],station:{},switchTile:{x:3,y:0,stack:[]},
+const station = {cols:7,rows:7,tiles:[],blocks:[],racks:[],station:{},switchTile:{x:3,y:0,block:null},
     player:{x:3,y:2,dx:0,dy:-1},held:null};
 const robot = station.player;
 let deliveries=0;

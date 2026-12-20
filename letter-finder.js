@@ -7,10 +7,10 @@ function makeFinderBoard(word,alphabet,random=Math.random) {
     const extras = shuffle([...alphabet].filter(c=>!word.includes(c)),random);
     const letters = shuffle([...word,...extras.slice(0,Math.max(2,8-word.length))],random);
     return LetterBlock.enable({
-        cols:7, rows:7, tiles:[], switchTile:{x:3,y:0}, player:{x:3,y:3,dx:0,dy:1},
+        cols:7, rows:7, tiles:[], switchTile:{x:3,y:0,block:null}, player:{x:3,y:3,dx:0,dy:1},
         blocks:letters.map((text,i)=>({text,x:sites[i][0],y:sites[i][1]})),
         word, remaining:shuffle(Array.from(word,(_,i)=>i),random), held:null, solved:false, busy:false
-    },{free:true,deliveries:word.length});
+    },{free:true});
 }
 
 (() => {
@@ -37,7 +37,7 @@ function makeFinderBoard(word,alphabet,random=Math.random) {
         for (const i of [-1,1]) for (const j of [-1,1])
             v.box(x+i*.46,y+j*.46,.105,.12,.12,.08,mint);
         for (const i of [-1,0,1]) v.box(x,y+i*.17,.15,.55-Math.abs(i)*.22,.07,.015,mint);
-        const [u,w] = v.project(x,y,BlockStacks.topZ(b,b.switchTile));
+        const [u,w] = v.project(x,y,.45);
         monitor.style.left = u+'px';
         monitor.style.top = (w-v.scale*.72)+'px';
         monitor.style.fontSize = Math.min(60,v.scale*.88)+'px';
@@ -57,7 +57,7 @@ function makeFinderBoard(word,alphabet,random=Math.random) {
         const correct = letter===requested();
         board.busy = true;
         board.wrong = !correct;
-        BlockStacks.move(board,board.switchTile);
+        const reject=BlockStacks.deliver(board);
         display(correct?'😄':'😢',correct?'happy':'sad');
         if (correct) {
             [523,784,659,1047].forEach((pitch,j)=>setTimeout(()=>uiAudio.beep(pitch,.10,.17),j*85));
@@ -72,7 +72,7 @@ function makeFinderBoard(word,alphabet,random=Math.random) {
                 slot.textContent = letter;
                 slot.classList.add('found');
                 board.remaining.shift();
-            } else BlockStacks.move(board,board.switchTile);
+            } else reject();
             if (!board.remaining.length) {
                 board.solved = true;
                 display('★','happy');

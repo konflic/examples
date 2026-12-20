@@ -161,7 +161,7 @@ function createDeliveryBoardView(canvas) {
         const activeRow = board.sorting && board.tiles[board.solved ? board.tiles.length-1 : board.rowStart].y;
         const depth = tile => tile === board.player ? v.depth(px,py) : v.depth(tile.x,tile.y);
         const actors = [...board.tiles.filter(t=>!t.hidden),...loose,board.player];
-        if (pad.stack?.length) actors.push(pad);
+        if (pad.block) actors.push(pad);
         actors.sort((a,b)=>depth(a)-depth(b));
         for (const tile of actors) {
             const x = tile.x+.5, y = tile.y+.5;
@@ -321,7 +321,7 @@ function createDeliveryGame(onCheck, onPlace) {
         const spelled = board.tiles.filter(t=>!t.hidden).map(t=>board.sorting ?
             (t.block?.text || labels.blank)+(t.mark ? ' '+t.mark : '') : t===slot ? placed?.text || labels.blank : t.text);
         byId('board-description').textContent = (spelled.length ? spelled.join(', ')+'. ' : '')+(slot ? labels.blank+' · '+position(slot)+'. ' : '')+
-            labels.check+' · '+position(board.switchTile)+(board.switchTile.stack?.length ? ' · '+board.switchTile.stack.map(b=>b.text).join(', ') : '')+
+            labels.check+' · '+position(board.switchTile)+(board.switchTile.block ? ' · '+board.switchTile.block.text : '')+
             '. '+labels.blocks+' · '+loose.join('. ');
         redraw();
     }
