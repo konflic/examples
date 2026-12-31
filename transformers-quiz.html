@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Character Quiz</title>
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="character-quiz.css">
+    <script src="ui.js"></script>
+    <script defer src="character-references.js"></script>
+    <script defer src="robot-portraits.js"></script>
+    <script defer src="character-quiz.js"></script>
+</head>
+<body class="game-page">
+    <main hidden>
+        <header class="quiz-bar">
+            <h1><svg viewBox="0 0 42 42" aria-hidden="true"><path fill="currentColor" d="M1 7L13 11 21 3 29 11 41 7 37 25 21 39 5 25Z"/><path fill="#10223a" d="M8 16L20 21 18 26 11 23ZM34 16L22 21 24 26 31 23ZM18 30L21 27 24 30 21 34Z"/></svg>Character Quiz</h1>
+            <div class="tools-row">
+                <select id="universe" aria-label="Universe"><option>Original robots</option></select>
+                <select id="set" aria-label="Question set" hidden></select>
+                <button id="pictures"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 4-5 5 6"/></svg>Pictures</button>
+            </div>
+        </header>
+        <section id="game" aria-label="Quiz">
+            <div id="frame">
+                <div class="halo"></div>
+                <img id="portrait" alt="">
+                <button id="retry" hidden>Picture unavailable · Retry</button>
+            </div>
+            <div class="questions">
+                <div class="status">
+                    <span id="counter"></span>
+                    <span class="score"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#ffca4a" stroke="#dd8614" d="M12 1L15.4 8.1 23 9.1 17.4 14.6 18.8 22.4 12 18.7 5.2 22.4 6.6 14.6 1 9.1 8.6 8.1Z"/></svg><span id="score"></span></span>
+                </div>
+                <div id="progress" aria-hidden="true"></div>
+                <h2 id="prompt"></h2>
+                <div id="answers" role="group" aria-labelledby="prompt"></div>
+            </div>
+            <div id="feedback">
+                <div role="status"><strong id="verdict"></strong> <span id="description"></span></div>
+                <button id="next" hidden>Next →</button>
+            </div>
+        </section>
+        <section id="results" hidden>
+            <h2 tabindex="-1" id="result-title"></h2>
+            <div id="actions">
+                <button id="practice">Practice misses</button>
+                <button id="replay">Play again</button>
+                <button id="advance">Next set →</button>
+            </div>
+            <h3 id="review-title">Review your misses</h3>
+            <div id="review"></div>
+        </section>
+        <footer><span id="known"></span><span id="best"></span></footer>
+    </main>
+    <dialog id="library-panel" aria-labelledby="library-title">
+        <header>
+            <h2 id="library-title">Character Quiz</h2>
+            <button id="close" aria-label="Close library">×</button>
+        </header>
+        <div class="tools-row">
+            <select id="library" aria-label="Picture collection"></select>
+            <button id="import">Add pictures</button>
+            <input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden>
+        </div>
+        <p>Add at least three <b>full-body pictures</b>. Name files like <b id="example"></b> to match them automatically, or use <b>Add</b> beside a name. Pictures stay in this browser.</p>
+        <label id="filter"><input type="checkbox" id="featured"> Show only characters with figure references</label>
+        <div id="message" role="status"></div>
+        <div id="characters"></div>
+        <footer><b id="count"></b><button id="play">Play</button></footer>
+        <button id="demo">Play with 10 original robots</button>
+    </dialog>
+    <dialog id="preview" aria-label="Full picture">
+        <img alt="">
+        <button>Close</button>
+    </dialog>
+</body>
+</html>

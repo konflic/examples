@@ -1,5 +1,23 @@
 # Name That Transformer
 
+## Playing the character quiz
+
+Open [Character Quiz](transformers-quiz.html) from **Memory & logic**. Choose Transformers, Marvel or DC. Each name links to background information. The **Figure** links open manufacturer galleries or published model sheets in a separate tab. Some galleries show several characters together.
+
+| Collection | Names with descriptions | Names with figure references |
+| --- | ---: | ---: |
+| Transformers | 100 | 18 |
+| Marvel | 50 | 13 |
+| DC | 50 | 12 |
+
+Use **Add pictures** with files named after the characters, or **Add** beside an individual name. Choose one full character per file with the head and feet visible. Tap a thumbnail to check the entire picture. The quiz preserves the framing of each file and cannot restore parts missing from the source. These collections use pictures you supply. The separate original robot set is ready to play immediately.
+
+The quiz starts with three pictures from one collection. It groups available pictures in the order below, with up to ten per set. A set of eleven splits into eight and three so every question can offer three names. Pictures and progress belong to the current player in this browser.
+
+Run `node tests/character-quiz.mjs` to check the references, name matching, scores and practice rules.
+
+## Original Transformers plan
+
 A picture quiz for the **Memory & logic** shelf. Show one character from the original English-language Generation One cartoon or the 1986 animated film. Ask **Who is this Transformer?** and let the player choose one of three names.
 
 ## What the player sees
