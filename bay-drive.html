@@ -35,11 +35,11 @@
     <div id="unit">MPH</div>
     <div id="trip">0.0 MI</div>
 </section>
-<div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Space</kbd> Brake <b></b> <kbd>R</kbd> Reset</div>
+<div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Space</kbd> Brake <b></b> <kbd>Shift</kbd> Handbrake <b></b> <kbd>R</kbd> Reset</div>
 <div id="notice" role="status"></div>
 <div id="touch">
     <button data-drive="left" aria-label="Left">◀</button><button data-drive="right" aria-label="Right">▶</button>
-    <button data-drive="reverse">REV</button><button data-drive="stop">STOP</button><button data-drive="gas">GO</button>
+    <button data-drive="reverse">REV</button><button data-drive="stop">STOP</button><button data-drive="handbrake" aria-label="Handbrake">DRIFT</button><button data-drive="gas">GO</button>
 </div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <dialog>
@@ -47,6 +47,7 @@
     <div><h1>Drive paused</h1>
     <p>WASD or arrows to drive. Hold S or ↓ to reverse.</p>
     <p>Space to brake · R to recover · C for camera · M for sound</p>
+    <p>To drift, turn at speed and briefly hold Shift or tap DRIFT. Release the handbrake and steer into the slide to straighten out.</p>
     <label>Start a new drive
         <select id="district">
             <option value="">Choose a neighborhood</option>

@@ -26,4 +26,6 @@ assert(!aheadTiles(roads,{...car,v:1}).has(key(0,-2)));
 assert(predict(roads,car).some(([x,z])=>x>50 && z===-20));
 assert(aheadTiles(roads,{...car,steer:1}).has(key(1,-1)));
 assert(predict(roads,{...car,v:-10}).every(([,z])=>z>=10));
+const sideways=predict(roads,{...car,x:500,v:0,slip:18});
+assert(sideways.at(-1)[0]>580 && Math.abs(sideways.at(-1)[1]-10)<.01);
 console.log('Occlusion boundaries and predictive road loading passed');

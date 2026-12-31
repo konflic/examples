@@ -1,6 +1,10 @@
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
+import {Tracks} from './tracks.js';
+import {radius} from './dynamics.js';
+
+const tracks=new Tracks();
 
 const el=id=>document.getElementById(id);
 const world=new World(), dialog=document.querySelector('dialog');
@@ -9,7 +13,8 @@ const view=new T.PerspectiveCamera(57,1,.13,4500);
 let renderer,model,car,trip=0,mode=0,heading,noticeTimer,loaded=false;
 const held=new Map(),taps=new Set();
 const bindings={KeyW:'gas',ArrowUp:'gas',KeyS:'reverse',ArrowDown:'reverse',
-    KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'stop'};
+    KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'stop',
+    ShiftLeft:'handbrake',ShiftRight:'handbrake',KeyH:'handbrake'};
 const pressed=k=>taps.has(k)||[...held.values()].includes(k);
 
 function notify(msg){
@@ -18,15 +23,22 @@ function notify(msg){
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
 }
 function pause(){
-    held.clear();taps.clear();
+    held.clear();taps.clear();car.pull=0;
     if(dialog.open)dialog.close();
-    else {cityMap();dialog.showModal();}
+    else {silence();cityMap();dialog.showModal();}
 }
 function camera(){
-    mode=(mode+1)%3;
-    notify(['Chase camera','Hood camera','Wide camera'][mode]);
+    mode=(mode+1)%4;
+    notify(['Chase camera','Hood camera','Wide camera','Quarter view'][mode]);
 }
-let audio,gain,engine,muted=true;
+let audio,gain,engine,tires,squeal,muted=true;
+function silence(){
+    if(!audio)return;
+    for(const node of [gain,tires]){
+        node.gain.cancelScheduledValues(audio.currentTime);
+        node.gain.setTargetAtTime(0,audio.currentTime,.015);
+    }
+}
 function sound(){
     if(!audio){
         audio=new AudioContext();
@@ -35,14 +47,25 @@ function sound(){
         const filter=audio.createBiquadFilter();filter.frequency.value=255;
         engine.connect(filter).connect(gain).connect(audio.destination);
         engine.start();
+        const noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
+        const samples=noise.getChannelData(0);
+        for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+        const source=audio.createBufferSource();
+        source.buffer=noise;source.loop=true;
+        squeal=audio.createBiquadFilter();squeal.type='bandpass';squeal.Q.value=5;
+        tires=audio.createGain();tires.gain.value=0;
+        source.connect(squeal).connect(tires).connect(audio.destination);
+        source.start();
     }
     audio.resume();muted=!muted;
+    if(muted)silence();
     el('waves').setAttribute('d',muted?'m16 10 5 5m0-5-5 5':'M16 9q3 3 0 6m3-9q6 6 0 12');
     el('audio').setAttribute('aria-label',muted?'Turn sound on':'Mute sound');
 }
 function reset(){
     car=spawn(world.roads,car.safeX,car.safeZ,car.angle);
     heading=car.angle;
+    tracks.prev=null;
     notify('Back on the road');
 }
 const city=el('city');
@@ -67,7 +90,7 @@ function cityMap(){
 }
 function relocate(x,z,angle){
     car=spawn(world.roads,x,z,angle);
-    heading=car.angle;trip=0;
+    heading=car.angle;trip=0;tracks.clearTracks();
     world.traffic.cars.length=0;world.traffic.clock=0;
     dialog.close();
     loaded=false;el('loading').style.display='grid';
@@ -102,8 +125,8 @@ function controls(){
     window.addEventListener('keyup',e=>held.delete(e.code));
     window.addEventListener('blur',()=>{
         held.clear();taps.clear();
-        if(loaded && Math.abs(car.v)>.2 && !dialog.open)pause();
-        if(gain)gain.gain.value=0;
+        if(loaded && Math.hypot(car.v,car.slip)>.2 && !dialog.open)pause();
+        silence();
     });
     document.querySelectorAll('[data-drive]').forEach(button=>{
         button.onpointerdown=e=>{
@@ -156,7 +179,9 @@ function hud(){
     el('street').textContent=car.offroad?'Off road':car.road.name||'San Francisco';
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
-    el('trip').textContent=(trip/1609.344).toFixed(1)+' MI';
+    el('trip').textContent=car.drifting
+        ? 'DRIFT '+Math.round(Math.atan2(Math.abs(car.slip),car.v)*180/Math.PI)+'°'
+        : (trip/1609.344).toFixed(1)+' MI';
     const c=tach;
     c.setTransform(2,0,0,2,260,260);c.clearRect(-130,-130,260,260);
     const falloff=c.createRadialGradient(0,0,0,0,0,124);
@@ -175,7 +200,10 @@ function hud(){
     c.strokeStyle='#ff7027';c.lineWidth=5;c.beginPath();c.arc(0,0,121,start,start+len*rpm);c.stroke();
     if(audio){
         engine.frequency.setTargetAtTime(30+rpm*96,audio.currentTime,.065);
-        gain.gain.setTargetAtTime(muted||dialog.open||!document.hasFocus() ? 0 : pressed('gas') ? .082 : .035,audio.currentTime,.035);
+        const quiet=muted||dialog.open||!document.hasFocus();
+        gain.gain.setTargetAtTime(quiet ? 0 : pressed('gas') ? .082 : .035,audio.currentTime,.035);
+        squeal.frequency.setTargetAtTime(760+car.skid*490,audio.currentTime,.09);
+        tires.gain.setTargetAtTime(quiet||car.offroad ? 0 : car.skid*.36,audio.currentTime,.04);
     }
     minimap();
 }
@@ -184,16 +212,27 @@ function position(dt){
     const dx=Math.sin(angle),dz=-Math.cos(angle),y=h(x,z);
     const grade=Math.atan((h(x+dx*2,z+dz*2)-h(x-dx*2,z-dz*2))/4);
     const roll=Math.atan((h(x-dz,z+dx)-h(x+dz,z-dx))/2);
-    model.position.set(x,y+.028,z);model.rotation.set(grade+car.pitch,-angle,roll+car.roll,'YXZ');
+    model.position.set(x,y+.012,z);model.rotation.set(grade,-angle,roll,'YXZ');
+    model.body.rotation.set(car.pitch,0,car.roll);
+    for(let i=0;i<4;i++){
+        const w=car.wheels[i],mesh=model.wheels[i];
+        mesh.position.set(w.x,radius,w.z);
+        mesh.scale.x=Math.sign(w.x);
+        mesh.rotation.set(w.spin,-w.angle,0,'YXZ');
+    }
     model.lamps.emissive.setHex(car.braking?0xff9273:0x9a1f0a);
-    heading=Math.abs(angle-heading)<.00001 ? angle : heading+(angle-heading)*(1-Math.exp(-dt*8));
-    const a=mode===1?angle:heading;
-    const distance=chaseDistance(world.roads,x,z,a,[7.55,-.56,12][mode]);
-    const lift=[3.04,1.51,5.3][mode];
+    const drift=Math.atan2(car.slip,Math.max(5,v))*Math.min(1,Math.max(0,v/6));
+    const course=angle+drift*.7;
+    heading=Math.abs(course-heading)<.00001 ? course : heading+(course-heading)*(1-Math.exp(-dt*8));
+    const a=mode===1?angle:mode===3?angle+.93:heading;
+    const reach=[7.55,-.56,12,6.35][mode];
+    const distance=chaseDistance(world.roads,x,z,a,reach);
+    const lift=[3.04,1.51,5.3,1.94][mode];
+    const slope=grade*Math.cos(a-angle)+roll*Math.sin(a-angle);
     const X=x-Math.sin(a)*distance,Z=z+Math.cos(a)*distance;
-    view.position.set(X,Math.max(h(X,Z)+1.2,y+lift-Math.tan(grade)*distance),Z);
-    const pitch=mode!==1 && distance<[7.55,0,12][mode] ? Math.atan2(lift-1,distance+2) : [.175,.105,.27][mode];
-    view.rotation.set(grade-pitch,-a,0,'YXZ');
+    view.position.set(X,Math.max(h(X,Z)+1.2,y+lift-Math.tan(slope)*distance),Z);
+    const pitch=mode!==1 && distance<reach ? Math.atan2(lift-1,distance+2) : [.175,.105,.27,.15][mode];
+    view.rotation.set(slope-pitch,-a,0,'YXZ');
     view.fov=Math.max(57,Math.min(96,80/view.aspect**.6))+Math.abs(v)*.16;
     view.updateProjectionMatrix();
 }
@@ -221,11 +260,12 @@ function frame(time){
         if(world.tiles.get(key(cell(car.x),cell(car.z)))?.userData.lod!==0 || world.queue.some(j=>j.score<130))return;
         loaded=true;el('loading').style.display='none';
     }
-    if(dialog.open){if(gain)gain.gain.value=0;sample=frames=0;return;}
+    if(dialog.open){sample=frames=0;return;}
     elapsed+=dt;
     while(elapsed>=1/90){
         world.traffic.step(car,1/90);
         if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
+        tracks.step(car,world.drivingHeight);
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));
         if(edge>8120 || (car.offroad && world.drivingHeight(car.x,car.z)<-.38)){
             if(edge>8120)relocate(2587,-3537,1.41);
@@ -244,7 +284,7 @@ function frame(time){
     if(inFlight>=2)return;
     if(Math.abs(car.v)>1)adaptResolution(time);
     else sample=frames=0;
-    const signature=[car.x,car.z,heading,car.v,car.pitch.toFixed(4),car.roll.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
+    const signature=[car.x,car.z,heading,car.v,car.lock.toFixed(4),car.pitch.toFixed(4),car.roll.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
     // Ambient traffic keeps moving while the driver is parked. Limit idle
     // redraws without slowing the simulation or delaying camera changes.
     if(previousFrame===signature && (!world.traffic.cars.length || time-lastDraw<50))return;
@@ -266,6 +306,7 @@ async function start(){
     };
     [,model]=await Promise.all([world.init(),coupe(world.scene),renderer.init()]);
     el('backend').textContent=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';
+    world.scene.add(tracks);
     car=spawn(world.roads);heading=car.angle;
     world.stream(car);
     controls();resize();window.addEventListener('resize',resize);

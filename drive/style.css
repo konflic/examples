@@ -29,7 +29,7 @@ small,#unit,#trip{font:bold 10px/1.6 Arial;letter-spacing:.18em;color:#e0e5e9}
 #trip{bottom:5%;font-size:.126em;letter-spacing:.1em}
 #hint,#notice{bottom:calc(var(--gap) + 7px);left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;gap:4px;align-items:center;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 4px #000;transition:opacity .5s}
 kbd{font:600 12px Arial;min-width:24px;padding:5px;text-align:center;border:1px solid #fff8;background:#1a222e8a;border-radius:5px}
-kbd:last-of-type,kbd:nth-of-type(4),kbd:nth-of-type(5){margin-right:4px}
+kbd:nth-of-type(n+4){margin-right:4px}
 b{width:14px}
 #notice{bottom:17%;font-size:16px}
 #loading{z-index:5;display:grid;place-content:center;justify-items:center;gap:20px;background:#152034}
@@ -44,11 +44,12 @@ select,#resume{display:block;border-radius:9px;width:100%;padding:0 12px;margin-
 footer{text-align:center;margin-top:22px;font-size:12px;color:#ccd8e5}
 a{color:inherit}
 #touch{display:none}
-@media(max-width:820px),(max-height:520px){#hint{display:none}:root{--size:120px}nav button{width:36px;height:36px}nav{gap:6px}small{font-size:8px}}
+@media(max-width:960px),(max-height:520px){#hint{display:none}:root{--size:120px}nav button{width:36px;height:36px}nav{gap:6px}small{font-size:8px}}
 @media(pointer:coarse){
     #touch{display:flex;bottom:22px;left:12px;right:12px;gap:6px}
-    #touch button{width:min(16vw,72px);height:min(16vw,72px);font-weight:bold;font-size:12px}
+    #touch button{width:min(calc((100vw - 54px)/6),72px);aspect-ratio:1;height:auto;padding:0;font-weight:bold;font-size:clamp(10px,3vw,12px)}
     #touch button:active{background:#ed6723}
+    [data-drive=handbrake]{border-color:#ff9b60;color:#ffcfac}
     [data-drive=reverse]{margin-left:auto}
     #hint{display:none}
     #dial,#location{bottom:100px}

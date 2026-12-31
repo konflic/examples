@@ -47,6 +47,17 @@ def loft(sections,paint,bevel):
 loft([(-2.20,.88,.22,.93,.78),(-2.06,1.005,.19,1.0,.83),(-1.48,1.04,.18,1.04,.89),
       (-.7,.96,.17,.98,.85),(.6,.95,.17,.96,.82),(1.4,1,.17,.92,.79),
       (2.03,.96,.18,.79,.78),(2.24,.82,.22,.7,.74)],'paint',.045)
+# Cut the arches back far enough for steering and body roll.
+body=groups['paint'][0]
+for side in [-1,1]:
+    for y in [-1.39,1.39]:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=36,radius=.455,depth=.68,
+            location=(side*.96,y,.36),rotation=(0,pi/2,0))
+        cutter=bpy.context.object
+        cutter.hide_render=True
+        cut=body.modifiers.new('Wheel well','BOOLEAN')
+        cut.operation='DIFFERENCE'
+        cut.object=cutter
 loft([(-1.69,.84,.83,1.01,.73),(-.59,.83,.88,1.385,.645),
       (.34,.817,.84,1.39,.65),(1.2,.84,.77,.96,.75)],'glass',.04)
 box((0,-.12,1.39),(1.34,1.04,.065),'paint',.032)
@@ -77,20 +88,30 @@ for s in [-1,1]:
     box((s*1.01,.535,1.019),(.209,.025,.089),'glass')
     box((s*.911,.642,.965),(.2,.099,.098),'trim')
     box((s*.959,-.317,.839),(.038,.22,.04),'trim')
-    box((s*.97,0,.178),(.093,3.8,.076),'trim')
-    for y in [-1.398,1.39]:
-        x=s*(1 if y<0 else .97)
-        cylinder((x*.958,y,.363),.36,.218,'black')
-        cylinder((x+s*.083,y,.363),.272,.046,'chrome')
-        cylinder((x+s*.109,y,.363),.233,.024,'trim')
-        for j in range(5):
-            box((x+s*.126,y,.363),(.029,.04,.47),'alloy',.006,(pi*j/5,0,0))
-        cylinder((x+s*.135,y,.363),.074,.039,'chrome')
+    box((s*.97,0,.178),(.093,1.96,.076),'trim')
     for i in range(2):
         cylinder((s*(.602+i*.143),-2.244,.238),.069,.145,'chrome','y')
         cylinder((s*(.602+i*.143),-2.32,.238),.052,.012,'black','y')
 for i in range(-2,3):
     box((i*.18,-2.215,.201),(.022,.14,.123),'black')
+
+# Export one wheel about its axle, with the rim facing out along +X.
+# The runtime shares this geometry and mirrors it for the left side.
+cylinder((0,0,0),.36,.25,'wheel.black')
+cylinder((.12,0,0),.272,.031,'wheel.chrome')
+cylinder((.137,0,0),.243,.012,'wheel.trim')
+cylinder((.144,0,0),.175,.009,'wheel.brake')
+for j in range(5):
+    a=2*pi*j/5
+    box((.16,-.133*math.sin(a),.133*math.cos(a)),(.027,.052,.222),
+        'wheel.alloy',.008,(a,0,0))
+    cylinder((.178,-.049*math.sin(a),.049*math.cos(a)),.01,.012,'wheel.black')
+cylinder((.158,0,0),.071,.035,'wheel.chrome')
+cylinder((.175,0,0),.026,.018,'wheel.paint')
+for j in range(24):
+    a=pi*j/12
+    box((0,-.357*math.sin(a),.357*math.cos(a)),(.21,.036,.008),
+        'wheel.tread',0,(a,0,0))
 
 deps=bpy.context.evaluated_depsgraph_get()
 out={}

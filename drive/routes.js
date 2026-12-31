@@ -20,9 +20,10 @@ export function exits(roads,current){
 // Look four seconds ahead, following bends and sampling the other exits at
 // junctions. Steering changes which exit gets the longer look-ahead.
 export function predict(roads,car){
-    const {x,z,angle,v,steer}=car;
-    const speed=Math.abs(v),sign=v<0?-1:1;
-    const dx=Math.sin(angle)*sign,dz=-Math.cos(angle)*sign;
+    const {x,z,angle,v,steer,slip=0}=car;
+    const speed=Math.hypot(v,slip),sign=v<0?-1:1;
+    const course=angle+Math.atan2(slip,v);
+    const dx=Math.sin(course),dz=-Math.cos(course);
     const near=roads.nearest(x,z),points=[];
     let remaining=clamp(speed*4+32,36,212);
     if(!near || near.d>near.s.w/2+1 || Math.abs(near.s.dx*dx+near.s.dz*dz)<.5){

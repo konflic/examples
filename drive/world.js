@@ -161,11 +161,11 @@ export class World {
         this.scene.add(group);
     }
     stream(car,dt=0){
-        const {x,z,angle,v,steer}=car;
-        if(Math.abs(v)>1){
+        const {x,z,angle,v,steer,slip}=car;
+        if(Math.hypot(v,slip)>1){
             this.readiness.seconds+=dt;
-            const lead=v*1.25;
-            const next=key(cell(x+lead*Math.sin(angle)),cell(z-lead*Math.cos(angle)));
+            const dx=Math.sin(angle),dz=-Math.cos(angle);
+            const next=key(cell(x+1.25*(dx*v-dz*slip)),cell(z+1.25*(dz*v+dx*slip)));
             if(this.tiles.get(key(cell(x),cell(z)))?.userData.lod===0 && this.tiles.get(next)?.userData.lod===0)
                 this.readiness.ready+=dt;
         }
@@ -201,21 +201,41 @@ export class World {
 
 export async function coupe(scene){
     const parts=await (await fetch('drive/coupe.json')).json();
-    const car=new T.Group();
+    const car=new T.Group(),body=new T.Group();
+    car.body=body;car.add(body);
     const colors={paint:0xff5911,trim:0x202431,black:0x10121a,chrome:0xa2adba,glass:0x1e3649,
-        red:0xb90920,lamp:0xff3926,defrost:0x535160,alloy:0x667380};
+        red:0xb90920,lamp:0xff3926,defrost:0x535160,alloy:0xc2d0df,brake:0x535961,tread:0x22252c};
     const sun=new T.DirectionalLight(0xffebce,2.52);
     sun.position.set(-5.5,10,-8.4);
     scene.add(sun,new T.HemisphereLight(0xe4f6ff,0xd3c5bf,1.92));
+    const rim={position:[],color:[],index:[]};
     for(const [name,[verts,idx]] of Object.entries(parts)){
+        if(name.startsWith('wheel.')){
+            const color=new T.Color(colors[name.slice(6)]);
+            const offset=rim.position.length/3;
+            for(const i of idx)rim.index.push(offset+i);
+            for(const n of verts)rim.position.push(n*.001);
+            for(let i=0;i<verts.length;i+=3)rim.color.push(color.r,color.g,color.b);
+            continue;
+        }
         const g=new T.BufferGeometry();
         g.setAttribute('position',new T.Float32BufferAttribute(verts.map(v=>v*.001),3));
         g.setIndex(idx);g.computeVertexNormals();
         const material=new T.MeshPhongMaterial({color:colors[name],shininess:65,
             specular:name==='glass'?0xc9f0ff:name==='paint'?0xffbc76:0x444444});
         if(name==='lamp')car.lamps=material;
-        car.add(new T.Mesh(g,material));
+        body.add(new T.Mesh(g,material));
     }
+    const wheel=new T.BufferGeometry();
+    wheel.setAttribute('position',new T.Float32BufferAttribute(rim.position,3));
+    wheel.setAttribute('color',new T.Float32BufferAttribute(rim.color,3));
+    wheel.setIndex(rim.index);wheel.computeVertexNormals();
+    const rubber=new T.MeshPhongMaterial({vertexColors:true,shininess:22});
+    car.wheels=Array.from({length:4},()=>{
+        const mesh=new T.Mesh(wheel,rubber);
+        car.add(mesh);
+        return mesh;
+    });
     function panel(w,h,x,y,z,draw,flat=false){
         const canvas=document.createElement('canvas');
         canvas.width=512;canvas.height=flat?512:192;
@@ -224,7 +244,7 @@ export async function coupe(scene){
             new T.MeshBasicMaterial({map:texture(canvas),transparent:true,depthWrite:false}));
         plane.position.set(x,y,z);
         if(flat)plane.rotation.x=-Math.PI/2;
-        car.add(plane);
+        (flat?car:body).add(plane);
     }
     panel(.536,.17,0,.465,2.249,c=>{
         c.fillStyle='#fffae9';c.fillRect(0,0,512,192);

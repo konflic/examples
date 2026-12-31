@@ -1,3 +1,5 @@
+import {dynamics,integrate,rollWheels} from './dynamics.js';
+
 export const SIZE = 160;
 export const key = (i,j) => i*1000+j;
 export const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
@@ -87,7 +89,7 @@ export function spawn(roads,x=2587,z=-3537,heading=1.414) {
     const dir=Math.sin(heading)*s.dx-Math.cos(heading)*s.dz>0?1:-1;
     const angle=Math.atan2(dir*s.dx,-dir*s.dz);
     const d=clamp(s.w/2-3.6,0,2.45);
-    return {x:px+Math.cos(angle)*d,z:pz+Math.sin(angle)*d,angle,v:0,steer:0,road:s,braking:false,slip:0,yaw:0,pitch:0,roll:0,
+    return {x:px+Math.cos(angle)*d,z:pz+Math.sin(angle)*d,angle,v:0,road:s,...dynamics(),
         safeX:px,safeZ:pz,offroad:false};
 }
 
@@ -145,9 +147,6 @@ function contacts(car,roads,dt){
 }
 
 export function drive(car,keys,roads,height,dt) {
-    const direction=Number(keys('right'))-Number(keys('left'));
-    const brake=keys('stop'),gas=Number(keys('gas'))-Number(keys('reverse'));
-    car.braking=brake || gas*car.v<0;
     const near=roads.nearest(car.x,car.z);
     const paved=near && near.d<=near.s.w/2;
     car.offroad=!paved;
@@ -155,30 +154,11 @@ export function drive(car,keys,roads,height,dt) {
         car.road=near.s;
         if(paved){car.safeX=near.px;car.safeZ=near.pz;}
     }
-    const grip=paved?1:.52,previous=car.v,speed=Math.abs(previous);
-    car.steer+=(direction-car.steer)*(1-Math.exp(-dt*9));
     const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
     const grade=(height(car.x+dx*2,car.z+dz*2)-height(car.x-dx*2,car.z-dz*2))/4;
-    const accel=gas*(gas*car.v<0?12:6.7)*grip-car.v*speed*.0037-grade*7;
-    const drag=(brake ? 18*grip : gas ? .27 : 1.55)+(paved?0:1+speed*.12);
-    const v=car.v+accel*dt;
-    let next=clamp(Math.sign(v)*Math.max(0,Math.abs(v)-drag*dt),-10,45);
-    if(!gas && speed<.02)next=0;
-    const yawTarget=car.steer*next*.21/(1+speed*speed*.006);
-    car.yaw+=(yawTarget-car.yaw)*(1-Math.exp(-dt*11*grip));
-    const turn=car.yaw*dt;
-    car.angle+=turn;
-    if(speed<.01 && Math.abs(car.yaw)<.001)car.yaw=0;
-    // Rotate velocity into the new body frame before applying tire friction.
-    const lateral=car.slip*Math.cos(turn)-next*Math.sin(turn);
-    const correction=clamp(lateral*(1-Math.exp(-dt*14*grip)),-12*grip*dt,12*grip*dt);
-    car.v=next*Math.cos(turn)+car.slip*Math.sin(turn);
-    car.slip=lateral-correction;
-    if(Math.abs(car.slip)<.001)car.slip=0;
+    integrate(car,keys,grade,dt);
     const hit=contacts(car,roads,dt);
-    const spring=1-Math.exp(-dt*8);
-    car.pitch+=(clamp((car.v-previous)/dt*.003,-.06,.035)-car.pitch)*spring;
-    car.roll+=(clamp(-correction/dt*.005,-.065,.065)-car.roll)*spring;
+    rollWheels(car,dt);
     return hit;
 }
 

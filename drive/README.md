@@ -3,7 +3,13 @@
 Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html).
 For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
 
-Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space brakes, R returns the car to the last safe street, C cycles three views, M toggles engine sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, nine starting locations and a clickable citywide road map. Selecting a location resets the trip.
+Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space operates the foot brake. Shift or H pulls the handbrake. R returns the car to the last safe street, C cycles four views, M toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, nine starting locations and a clickable citywide road map. Selecting a location resets the trip.
+
+## Sliding and recovery
+
+Try a broad turn at 30–40 mph. Tap Shift, H or the touch DRIFT button while steering. Release the handbrake and apply throttle to keep the rear sliding. Ease off the throttle and briefly steer toward the sliding rear wheels to recover. Unwind the steering as the car straightens. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
+
+[The handling model](dynamics.js) uses separate front and rear slip angles, longitudinal load transfer and a shared limit for acceleration, braking and lateral grip at each axle. Power goes to the rear wheels. The handbrake locks those wheels while the front wheels can still steer. A short tap engages it for about a quarter second. Steering self-aligns during a slide to help with digital inputs. The model approximates low-speed rolling and wheelspin, without simulating a full suspension or driveline. The four wheels share one Blender mesh. Each has an independent rolling speed and the inner front wheel steers more sharply. Skid marks use a fixed-size buffer and clear on a new drive.
 
 ## City and rendering
 
@@ -42,7 +48,7 @@ The live extract changes over time. The city file is gzip-compressed JSON with a
 
 From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
 
-Run `node tests/bay-drive.mjs` to check the packaged geography, starts, grade response, bridge, steering and collisions.
+Run `node tests/bay-drive.mjs` to check the packaged geography, starts, grade response, bridge, steering and collisions. Run `node tests/bay-drift.mjs` to check drift entry, recovery, braking, tire tracks and wheel animation.
 
 ### Streaming and visibility
 
