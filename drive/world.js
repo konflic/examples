@@ -1,3 +1,4 @@
+import {Debris,knock} from './damage.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {SIZE,key,cell,network,terrain,surface,random} from './roads.js';
 import {goldenGate} from './bridge.js';
@@ -82,6 +83,13 @@ export class World {
         const bridge=goldenGate(this.roads,this.height);
         this.drivingHeight=bridge.height;
         this.traffic=new Traffic(this.roads);
+        this.debris=new Debris();
+        this.scene.add(this.debris);
+        this.roads.onImpact=(x,z,speed,dx,dz,kind)=>{
+            if(Math.hypot(x-this.sky.position.x,z-this.sky.position.z)<110)
+                this.debris.emit(x,this.drivingHeight(x,z),z,dx,dz,kind,speed);
+        };
+        this.roads.knock=knock;
         this.fleet=new Fleet(this.walls);
         this.scene.add(this.fleet);
         this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
@@ -131,14 +139,18 @@ export class World {
         this.tiles.delete(id);
         this.roads.solids.delete(id);
     }
-    receive({i,j,lod,geo,bitmap,obstacles,walls}){
+    receive({i,j,lod,geo,bitmap,obstacles,walls,lights,props}){
         const id=key(i,j),group=new T.Group();
         this.release(id);
         group.userData={i,j,lod};
-        if(lod===0)this.roads.solids.set(id,{obstacles,walls});
+
+        if(lod===0 && !geo.index.length)this.roads.solids.set(id,{obstacles,walls,moving:[]});
         if(geo.index.length){
             const mesh=new T.Mesh(geometry(geo),this.walls);
             group.visibility=new TileVisibility(mesh,geo);
+            if(lights.length)group.lights=lights;
+            if(lod===0)this.roads.solids.set(id,{obstacles,walls,mesh,ranges:geo.ranges,
+                moving:[],items:new Map(props.map(item=>[item.k,item]))});
             group.add(mesh);
         }
         if(bitmap){

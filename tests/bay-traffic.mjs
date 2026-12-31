@@ -44,5 +44,8 @@ car.v=15;
 const other={length:4,width:2,x:car.x,z:-14,dx:0,dz:-1,vx:0,vz:-4};
 test.traffic=[other];
 assert(drive(car,()=>false,test,()=>0,1/90));
-assert(other.wait>0 && car.v<4);
+// Momentum transfers to the struck car. The coupe slows without bouncing
+// backward off a moving vehicle as it would off a rigid barrier.
+assert(other.wait>0 && other.braking && other.kickZ< -4);
+assert(car.v>4 && car.v<7 && other.speed<4);
 console.log('Traffic models, motion, lane transitions, spacing and impact passed');

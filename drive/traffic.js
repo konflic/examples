@@ -1,3 +1,5 @@
+import {phase,controlFor,stopLine} from './signals.js';
+import {displace,collide} from './impacts.js';
 import {cell,clamp,key,random} from './roads.js';
 import {lane,exits} from './routes.js';
 import {vehicles} from './vehicles.js';
@@ -43,6 +45,36 @@ function place(a){
     a.dx=dx/norm;a.dz=dz/norm;
 }
 
+// Anticipate a stop even when a short road segment starts just before
+// the line. A driver already past the line clears the junction on amber.
+function approach(a,time){
+    a.stopDistance=Infinity;
+    let path=a.path,d=path.s.len-a.t;
+    for(let n=0;n<2 && path;n++){
+        const control=controlFor(path);
+        if(control && control!==a.cleared){
+            const gap=d-stopLine-a.length*.5;
+            if(gap>65)return;
+            if(gap<-.05){a.cleared=control;return;}
+            if(control.signal){
+                const light=phase(control.offset,time);
+                if(light==='green')return;
+                if(light==='amber' && gap<a.speed*.32+a.speed*a.speed/8){
+                    a.cleared=control;
+                    return;
+                }
+            }else if(gap<.15 && a.speed<.1){
+                a.cleared=control;
+                a.wait=.6+.05*(a.slot%6);
+            }
+            a.stopDistance=Math.max(0,gap);
+            return;
+        }
+        path=a.next;
+        if(path)d+=path.s.len;
+    }
+}
+
 export const fleetSize=64;
 export class Traffic {
     constructor(roads){
@@ -50,6 +82,7 @@ export class Traffic {
         this.cars=roads.traffic=[];
         this.random=random(7839);
         this.clock=0;
+        this.time=0;
         this.serial=0;
     }
     populate(car){
@@ -90,6 +123,10 @@ export class Traffic {
                 const a={...model,id,slot,path,t,random:random(++this.serial*3719),speed:7+rand()*4,wait:0};
                 a.next=nextLane(roads,a);
                 if(!a.next)continue;
+                const control=controlFor(path);
+                if(control && path.s.len-t<stopLine+model.length/2+1)continue;
+                approach(a,this.time);
+                a.speed=Math.min(a.speed,Math.sqrt(7*a.stopDistance));
                 place(a);
                 const d=Math.hypot(a.x-car.x,a.z-car.z);
                 if(d<(fresh?32:195) || d>490)continue;
@@ -102,6 +139,7 @@ export class Traffic {
     }
     step(car,dt){
         const {cars}=this;
+        this.time+=dt;
         this.clock-=dt;
         if(this.clock<=0){
             this.clock=.75;
@@ -111,12 +149,17 @@ export class Traffic {
             }
             if(cars.length<fleetSize)this.populate(car);
         }
+        for(const a of cars)approach(a,this.time);
         // Compute all desired speeds from the same instant, then integrate.
         for(const a of cars){
             const s=a.path.s,remaining=s.len-a.t;
             const limit=s.type>=8?21:s.type>=5?13:10;
             a.wait=Math.max(0,a.wait-dt);
             let target=a.wait?0:limit*(.86+(a.slot%5)*.045);
+            target=Math.min(target,Math.sqrt(7*a.stopDistance));
+            const bend=a.next?a.path.dx*a.next.dz-a.path.dz*a.next.dx:0;
+            a.turn=remaining<32 && Math.abs(bend)>.4?Math.sign(bend):0;
+            a.blink=(this.time+a.slot*.137)%1<.5;
             const turn=a.next && a.dx*a.next.dx+a.dz*a.next.dz<.8;
             if(turn)target=Math.min(target,5+Math.max(0,remaining-7)*.4);
             if(!a.next)target=Math.min(target,Math.sqrt(Math.max(0,9*(remaining-5))));
@@ -140,7 +183,7 @@ export class Traffic {
                 }
                 // Yield to the vehicle closer to the crossing, including
                 // intersections split across several short map segments.
-                if(i<0 || Math.abs(align)>.8)continue;
+                if(i<0 || Math.abs(align)>.8 || b.stopDistance<Infinity)continue;
                 const det=a.dx*b.dz-a.dz*b.dx;
                 const own=(x*b.dz-z*b.dx)/det;
                 const other=(x*a.dz-z*a.dx)/det;
@@ -149,19 +192,30 @@ export class Traffic {
                     target=Math.min(target,Math.max(0,(own-a.length/2-3)*.74));
                 }
             }
-            a.target=target;
+            a.target=target<.2?0:target;
         }
         for(const a of cars){
-            a.speed+=clamp(a.target-a.speed,-(a.target<1 ? 17 : 9)*dt,2.4*dt);
-            a.t+=a.speed*dt;
+            const decel=a.wait?14:a.target<a.speed-3?8:4.2;
+            a.braking=a.target<a.speed-.25 || a.target<.25;
+            a.speed+=clamp(a.target-a.speed,-decel*dt,2.4*dt);
+            const travel=Math.min(a.speed*dt,a.stopDistance);
+            a.t+=travel;
+            if(travel===a.stopDistance)a.speed=0;
             while(a.t>=a.path.s.len && a.next){
                 a.t-=a.path.s.len;
+                if(a.cleared===controlFor(a.path))a.cleared=null;
                 a.prev=a.path;a.path=a.next;
                 a.next=nextLane(this.roads,a);
             }
             if(a.t>a.path.s.len){a.t=a.path.s.len;a.speed=0;}
             place(a);
             a.vx=a.dx*a.speed;a.vz=a.dz*a.speed;
+            displace(a,dt);
+        }
+        for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){
+            const a=cars[i],b=cars[j];
+            if(Math.abs(a.x-b.x)>12 || Math.abs(a.z-b.z)>12)continue;
+            collide(a,b,this.roads.onImpact);
         }
     }
 }

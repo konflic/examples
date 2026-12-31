@@ -1,3 +1,4 @@
+import {updateLights} from './signals.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
@@ -266,6 +267,7 @@ function frame(time){
         world.traffic.step(car,1/90);
         if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
         tracks.step(car,world.drivingHeight);
+        world.debris.step(1/90);
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));
         if(edge>8120 || (car.offroad && world.drivingHeight(car.x,car.z)<-.38)){
             if(edge>8120)relocate(2587,-3537,1.41);
@@ -277,6 +279,8 @@ function frame(time){
         elapsed-=1/90;
     }
     if(trip>14)el('hint').style.opacity=0;
+    for(const tile of world.roads.solids.values())if(tile.moving.length)
+        tile.moving=tile.moving.filter(move=>move(dt));
     world.stream(car,dt);
     position(dt);
     if(time>=nextHud){hud();nextHud=time+50;}
@@ -287,11 +291,14 @@ function frame(time){
     const signature=[car.x,car.z,heading,car.v,car.lock.toFixed(4),car.pitch.toFixed(4),car.roll.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
     // Ambient traffic keeps moving while the driver is parked. Limit idle
     // redraws without slowing the simulation or delaying camera changes.
-    if(previousFrame===signature && (!world.traffic.cars.length || time-lastDraw<50))return;
+    if(previousFrame===signature && time-lastDraw<50)return;
     lastDraw=time;
     previousFrame=signature;
     world.visibility.update(view,world.tiles);
+    for(const tile of world.tiles.values())if(tile.lights && tile.visibility.mesh.visible)
+        updateLights(tile.lights,tile.visibility.mesh.geometry.attributes.color,world.traffic.time);
     world.fleet.update(world.traffic.cars,world.drivingHeight,world.visibility);
+    world.debris.update();
     renderer.render(world.scene,view);
     if(renderer.backend.isWebGPUBackend){
         inFlight++;

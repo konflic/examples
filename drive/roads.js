@@ -1,3 +1,5 @@
+import {shove} from './impacts.js';
+import {junctions} from './signals.js';
 import {dynamics,integrate,rollWheels} from './dynamics.js';
 
 export const SIZE = 160;
@@ -52,6 +54,7 @@ export function network(streets) {
             all.push(seg);
         }
     }
+    junctions(all);
     function nearest(x,z) {
         let best=Infinity, result;
         for(const s of grid.get(key(cell(x),cell(z)))||[]){
@@ -100,7 +103,7 @@ function contacts(car,roads,dt){
     const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
     let vx=dx*car.v-dz*car.slip,vz=dz*car.v+dx*car.slip,impact=0;
     car.x+=vx*dt;car.z+=vz*dt;
-    function segment(x,z,X,Z,r,other=null){
+    function segment(x,z,X,Z,r,other=null,tile=null,k=0){
         if(car.x<Math.min(x,X)-r-2.4 || car.x>Math.max(x,X)+r+2.4 ||
            car.z<Math.min(z,Z)-r-2.4 || car.z>Math.max(z,Z)+r+2.4)return;
         const u=X-x,w=Z-z,len=u*u+w*w;
@@ -110,17 +113,28 @@ function contacts(car,roads,dt){
             const ax=a-f*u,az=b-f*w,d2=ax*ax+az*az;
             if(d2>=(r+.96)**2 || d2<1e-10)continue;
             const d=Math.sqrt(d2),nx=ax/d,nz=az/d;
-            car.x+=nx*(r+.961-d);car.z+=nz*(r+.961-d);
+            const item=tile?.items?.get(k);
+            const light=item && ['bin','papers','meter','cone','hydrant','bench'].includes(item.kind);
+            if(light && item.hit)continue;
+            if(!light){car.x+=nx*(r+.961-d);car.z+=nz*(r+.961-d);}
             const closing=((other?.vx||0)-vx)*nx+((other?.vz||0)-vz)*nz;
             if(closing<=0)continue;
+            if(item)roads.knock?.(tile,item,-nx,-nz,Math.max(2,closing));
+            if(closing>2 && closing>impact)
+                roads.onImpact?.(x+f*u,z+f*w,closing,-nx,-nz,item?.kind || (r===.17?'tree':'metal'));
             impact=Math.max(impact,closing);
-            vx+=nx*closing*1.13;vz+=nz*closing*1.13;
-            car.yaw*=.45;
-            if(other)other.wait=.8;
+            const impulse=closing*(light ? .12 : other ? .78 : 1.13);
+            vx+=nx*impulse;vz+=nz*impulse;
+            car.yaw*=light ? .92 : .45;
+            if(other){
+                const kick=Math.min(10,closing*.46);
+                shove(other,-nx*kick,-nz*kick,(nx*other.dz-nz*other.dx)*kick*(f-.5)*1.5);
+                other.speed=(other.speed??Math.hypot(other.vx,other.vz))*.46;
+            }
         }
     }
-    function check(list){
-        for(let k=0;k<list.length;k+=5)segment(list[k],list[k+1],list[k+2],list[k+3],list[k+4]);
+    function check(list,tile){
+        for(let k=0;k<list.length;k+=5)segment(list[k],list[k+1],list[k+2],list[k+3],list[k+4],null,tile,k);
     }
     const id=key(cell(car.x),cell(car.z));
     const local=roads.solids.get(id);
@@ -128,9 +142,9 @@ function contacts(car,roads,dt){
     if(roads.rails && car.z< -5340 && car.x< -3100)check(roads.rails);
     for(let i=cell(car.x-4);i<=cell(car.x+4);i++)for(let j=cell(car.z-4);j<=cell(car.z+4);j++){
         const tile=roads.solids.get(key(i,j));
-        if(tile)check(tile.obstacles);
+        if(tile)check(tile.obstacles,tile);
     }
-    for(const s of roads.grid.get(id)||[]){
+    if(!roads.knock)for(const s of roads.grid.get(id)||[]){
         if(Math.abs((car.x-s.x)*s.dz-(car.z-s.z)*s.dx)>s.w/2+3)continue;
         s.parked??=parking(s);
         for(const p of s.parked)segment(p.x-1.3*s.dx,p.z-1.3*s.dz,p.x+1.3*s.dx,p.z+1.3*s.dz,.92);

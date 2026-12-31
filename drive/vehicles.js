@@ -42,7 +42,7 @@ const templates=new Map();
 export function vehicleGeometry(id){
     if(templates.has(id))return templates.get(id);
     const {body,length,width,height:h,paint,trim}=vehicles[id];
-    const m=new Batch(),l=length/2,w=width/2;
+    const lamps=[],m=new Batch(),l=length/2,w=width/2;
     const bus=body==='bus',truck=body==='box'||body==='flat',pickup=body==='pickup',van=body==='van';
     const tall=bus||truck||pickup||van||body==='suv';
     const r=bus?.465:truck?.404:tall?.363:.317;
@@ -86,8 +86,11 @@ export function vehicleGeometry(id){
                 m.idx.push(n,n+1,n+2);
             }
         }
-        end(-1,s*w*.5,s*w*.92,belt-.29,belt-.09,'#f13b2e');
-        end(1,s*w*.49,s*w*.93,belt-.32,belt-.12,white);
+        lamps.push({side:s,start:m.c.length});
+        end(-1,s*w*.42,s*w*.79,belt-.3,belt-.08,'#a52221');
+        end(-1,s*w*.8,s*w*.96,belt-.3,belt-.08,'#673929');
+        end(1,s*w*.8,s*w*.96,belt-.32,belt-.12,'#673929');
+        end(1,s*w*.49,s*w*.78,belt-.32,belt-.12,white);
         box(front-.32,belt+.04,s*(w+.065),.21,.11,.17,black);
     }
     box((A+B)/2,top-.035,0,B-A,.075,W*2+.05,cap);
@@ -123,6 +126,7 @@ export function vehicleGeometry(id){
     // A small dark contact patch follows the grade underneath the chassis.
     m.quad([-l,.047,-w],[l,.047,-w],[l,.047,w],[-l,.047,w],'#302f35');
     const data=m.pack();
+    data.lamps=lamps;
     templates.set(id,data);
     return data;
 }

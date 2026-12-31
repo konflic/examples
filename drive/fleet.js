@@ -3,7 +3,7 @@ import {vehicles,vehicleGeometry,placeVehicle} from './vehicles.js';
 import {fleetSize} from './traffic.js';
 import {hidden} from './visibility.js';
 
-// A slot always has the same body. Only its positions and the list of visible
+// A slot always has the same body. Only positions, lamp colors and visible
 // triangles change. All traffic is submitted with one material and one draw.
 export class Fleet extends T.Mesh {
     constructor(material){
@@ -16,7 +16,7 @@ export class Fleet extends T.Mesh {
         for(let i=0;i<fleetSize;i++){
             const data=vehicleGeometry(i%vehicles.length);
             const offset=colors.length;
-            this.slots.push({offset,position:data.position,index:Uint32Array.from(data.index,n=>n+offset/3)});
+            this.slots.push({offset,lamps:data.lamps,color:data.color,position:data.position,index:Uint32Array.from(data.index,n=>n+offset/3)});
             colors.push(...data.color);
             uv.push(...data.uv);
             count+=data.index.length;
@@ -28,9 +28,10 @@ export class Fleet extends T.Mesh {
     }
     update(cars,height,view){
         const {box,frustum,eye,shadows}=view;
-        const g=this.geometry,position=g.attributes.position;
+        const g=this.geometry,{position,color}=g.attributes;
         let count=0;
         position.clearUpdateRanges();
+        color.clearUpdateRanges();
         g.index.clearUpdateRanges();
         for(const a of cars){
             const {x,z,dx,dz,length,slot}=a;
@@ -42,6 +43,22 @@ export class Fleet extends T.Mesh {
             box.max.set(x+radius,y+a.height+rise,z+radius);
             if(!frustum.intersectsBox(box)||hidden(box,eye,shadows))continue;
             const data=this.slots[slot];
+            const signal=a.blink?(a.wait>1?2:a.turn):0;
+            const state=signal*2+Number(a.braking);
+            if(data.state!==state){
+                data.state=state;
+                for(const lamp of data.lamps){
+                    const start=data.offset+lamp.start;
+                    const flash=signal===lamp.side || signal===2;
+                    for(let k=0;k<36;k+=3){
+                        const lit=k<12?a.braking:flash;
+                        if(lit)color.array.set(k<12?[2,.055,.018]:[1,.51,.015],start+k);
+                        else color.array.set(data.color.subarray(lamp.start+k,lamp.start+k+3),start+k);
+                    }
+                    color.addUpdateRange(start,36);
+                }
+                color.needsUpdate=true;
+            }
             placeVehicle(position.array,data.offset,data.position,x,y,z,dx,dz,grade,camber);
             position.addUpdateRange(data.offset,data.position.length);
             g.index.array.set(data.index,count);

@@ -1,3 +1,4 @@
+import {lampHead} from './signals.js';
 import {SIZE,cell,key,surface,network,parking,index,random} from './roads.js';
 import {placeVehicle,vehicleGeometry} from './vehicles.js';
 import {furniture,paving,streetSign,label,lanterns,palm} from './streetscape.js';
@@ -153,7 +154,8 @@ function details(mesh,c,i,j,streets,lod){
     function prop(idx,x,z){
         const [verts,indices]=props[idx],scale=idx ? .00018 : .00036;
         const y=height(x,z);
-        if(idx)mesh.obstacles.push(x,z,x,z,.36);
+        const start=mesh.p.length;
+        mesh.obstacles.push(x,z,x,z,idx ? .36 : .22);
         for(let k=0;k<indices.length;k+=3){
             const n=mesh.p.length/3, h=verts[indices[k]*3+1]*scale;
             const color=idx?'#335558':h<.1?'#262933':(h>.3 && h<.4 || h>.53 && h<.63)?'#fffbe9':'#ff6227';
@@ -163,6 +165,7 @@ function details(mesh,c,i,j,streets,lod){
             }
             mesh.idx.push(n,n+1,n+2);
         }
+        mesh.movable(start,x,y,z,idx?'bin':'cone');
     }
     function tree(x,z,size,seed,isPalm=false){
         const y=height(x,z), rand=random(seed);
@@ -210,7 +213,13 @@ function details(mesh,c,i,j,streets,lod){
             if(!owns(p.x,p.z))continue;
             mesh.finish();
             const color=['#acc2ce','#3a556c','#f0eadc','#bf4830','#6c8899','#374350','#e5b752','#529390'][Math.floor(p.color*8)];
-            if(!lod){parkedCar(mesh,p,s);continue;}
+            if(!lod){
+                const start=mesh.p.length;
+                parkedCar(mesh,p,s);
+                mesh.obstacles.push(p.x-1.3*dx,p.z-1.3*dz,p.x+1.3*dx,p.z+1.3*dz,.92);
+                mesh.movable(start,p.x,height(p.x,p.z),p.z,'parked');
+                continue;
+            }
             const box=(t,h,l,r,d,col)=>mesh.box(p.x+dx*t*p.side,height(p.x,p.z)+h,p.z+dz*t*p.side,l,r,d,col,dx,dz);
             box(0,.18,4.34,.73,1.86,color);
             box(-.15,.88,2.74,.56,1.68,'#304151');
@@ -250,7 +259,9 @@ function details(mesh,c,i,j,streets,lod){
                 const near=roads.nearest(px,pz);
                 if(near && near.d<near.s.w/2+1.9)continue;
                 mesh.finish();
-                furniture(mesh,px,height(px,pz),pz,dx,dz,side,(n+s.seed+(side>0?1:0))%4,s.seed+n);
+                const start=mesh.p.length,kind=(n+s.seed+(side>0?1:0))%4;
+                furniture(mesh,px,height(px,pz),pz,dx,dz,side,kind,s.seed+n);
+                mesh.movable(start,px,height(px,pz),pz,['bench','planter','papers','cabinet'][kind]);
                 shadow(px+.25,pz+.42,1.22,.55,angle,.28);
             }
             // Parking meters and hydrants stand between trees and the curb.
@@ -259,7 +270,7 @@ function details(mesh,c,i,j,streets,lod){
                 const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
                 if(!owns(px,pz))continue;
                 mesh.finish();
-                const y=height(px,pz);
+                const start=mesh.p.length,y=height(px,pz);
                 mesh.obstacles.push(px,pz,px,pz,u===13?.17:.05);
                 if(u===13){
                     mesh.box(px,y-.08,pz,.32,.71,.32,'#c23c28');
@@ -271,17 +282,18 @@ function details(mesh,c,i,j,streets,lod){
                     mesh.box(px,y+1.12,pz,.23,.34,.19,'#35424a',dx,dz);
                     mesh.box(px,y+1.46,pz,.24,.086,.2,'#90a4ae',dx,dz);
                 }
+                mesh.movable(start,px,y,pz,u===13?'hydrant':'meter');
                 shadow(px+.25,pz+.31,.6,.11,.93,.35);
             }
-            const signal=side>0?b:a;
+            const control=side>0?s.endControl:s.startControl;
             const t=side>0?len-8:8;
             const X=x+dx*t-dz*offset,Z=z+dz*t+dx*offset;
-            if(!signal || !owns(X,Z))continue;
+            if(!control || !owns(X,Z))continue;
             mesh.finish();
             const y=height(X,Z);
             shadow(X,Z,.61,.5,0,.4);
             mesh.obstacles.push(X,Z,X,Z,.11);
-            mesh.box(X,y,Z,.18,signal===2 || type>=5?5.8:3.2,.18,'#536268');
+            mesh.box(X,y,Z,.18,control.signal?5.8:3.2,.18,'#536268');
             mesh.box(X,y+2.67,Z,1.8,.4,.15,'#187e60',dx,dz);
             streetSign(mesh,s.name,X,y+2.67,Z,dx,dz);
             const cross=streets.find(o=>o.name!==s.name && o.name && (
@@ -291,11 +303,10 @@ function details(mesh,c,i,j,streets,lod){
                 mesh.box(X,y+3.1,Z,1.8,.4,.15,'#187e60',-dz,dx);
                 streetSign(mesh,cross.name,X,y+3.1,Z,-dz,dx);
             }
-            if(signal===2 || type>=5){
+            if(control.signal){
                 mesh.box(X+dz*side*2.35,y+5.52,Z-dx*side*2.35,.17,.2,4.8,'#46525c',dx,dz);
                 const x1=X+dz*side*4.33,z1=Z-dx*side*4.33;
-                mesh.box(x1,y+4.32,z1,.42,1.29,.53,'#262939',dx,dz);
-                for(let k=0;k<3;k++)mesh.box(x1-dx*side*.24,y+4.46+k*.38,z1-dz*side*.24,.14,.245,.25,k===0?'#64ffb9':'#441e29',dx,dz);
+                lampHead(mesh,x1,y+4.05,z1,dx*side,dz*side,control.offset);
             }else{
                 mesh.box(X,y+1.67,Z,.1,.76,.76,'#c94337',dx,dz);
                 label(mesh,0,X-dx*side*.061,y+1.88,Z-dz*side*.061,-dz*side,dx*side,.74,.34);
@@ -304,6 +315,11 @@ function details(mesh,c,i,j,streets,lod){
     }
 }
 class TileBatch extends Batch {
+    props=[];
+    movable(start,x,y,z,kind){
+        this.props.push({start,end:this.p.length,x,y,z,kind,k:this.obstacles.length-5,range:this.ranges.length});
+    }
+    lights=[];
     obstacles=[];
     ranges=[];
     walls=[];
@@ -367,7 +383,7 @@ function tile({i,j,lod}){
     const geo=mesh.pack();
     const obstacles=new Float32Array(mesh.obstacles);
     const walls=new Float32Array(lod===0?(edges.get(id)||[]).flat():[]);
-    postMessage({i,j,lod,geo,bitmap,obstacles,walls},[walls.buffer,obstacles.buffer,...Object.values(geo).map(a=>a.buffer),...(bitmap?[bitmap]:[])]);
+    postMessage({i,j,lod,geo,bitmap,obstacles,walls,lights:mesh.lights,props:mesh.props},[walls.buffer,obstacles.buffer,...Object.values(geo).map(a=>a.buffer),...(bitmap?[bitmap]:[])]);
 }
 self.onmessage=({data})=>tile(data);
 init().catch(error=>postMessage({error:String(error)}));
