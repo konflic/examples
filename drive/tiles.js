@@ -428,10 +428,27 @@ function tile({i,j,lod}){
         pavement(c,city,x,z,lod);
         embeddedRails(c,roads.tracks.get(id)||[]);
         for(const course of courses)paintCourse(c,course,asphalt);
-        c.save();c.strokeStyle='#1f294138';c.lineCap='round';
+        // Continue asphalt under the toe of a ramp. A shadow here would
+        // make the road look detached and let old lane lines show through.
+        c.save();c.lineCap='round';
+        const approach=c.createPattern(asphalt,'repeat');
+        approach.setTransform(new DOMMatrix().scale(.018));
         for(const s of streets)if(s.layer>0 && !s.bay){
             c.lineWidth=s.w;
-            c.beginPath();c.moveTo(s.x+3,s.z+4);c.lineTo(s.X+3,s.Z+4);c.stroke();
+            for(let k=1;k<s.nodes.length;k++){
+                const a=s.nodes[k-1],b=s.nodes[k];
+                const raised=Math.min(a.y-a.base,b.y-b.base)>1.5;
+                const x=raised?3:0,z=raised?4:0;
+                c.strokeStyle=raised?'#1f294138':approach;
+                c.beginPath();c.moveTo(a.x+x,a.z+z);
+                c.lineTo(b.x+x,b.z+z);
+                while(k+1<s.nodes.length){
+                    const d=s.nodes[k],e=s.nodes[k+1];
+                    if((Math.min(d.y-d.base,e.y-e.base)>1.5)!==raised)break;
+                    c.lineTo(e.x+x,e.z+z);k++;
+                }
+                c.stroke();
+            }
         }
         c.restore();
         shade(c,shadows.get(id)||[]);

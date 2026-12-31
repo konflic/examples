@@ -71,7 +71,7 @@ export function network(streets,tags={}) {
             let score=d;
             if(car && s.layer){
                 if(d>(s.w/2+.7)**2)continue;
-                const gap=Math.abs(s.elevation(t)-car.y);
+                const gap=Math.abs(s.elevation(t,(z-pz)*s.dx-(x-px)*s.dz)-car.y);
                 if(gap>1.8)continue;
                 // Stay on a deck through crossings, but release at its end.
                 const end=t===0 || t===s.len;

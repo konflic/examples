@@ -17,14 +17,36 @@ function connected(roads,s,x,y,z){
     }
     return false;
 }
-function span(m,roads,s,i,ground){
+function span(m,asphalt,roads,s,i,ground){
     const {dx,dz,w,step,tunnel}=s,r=w/2;
     const p=s.nodes[i],q=s.nodes[i+1];
-    const y=t=>p.y+(q.y-p.y)*t/step;
-    const dot=(t,b,h)=>[p.x+dx*t-dz*b,y(t)+h,p.z+dz*t+dx*b];
-    const strip=(a,b,h,color,t=-.07,T=step+.07)=>m.quad(dot(t,a,h),dot(T,a,h),dot(T,b,h),dot(t,b,h),color);
-    const face=(b,l,h,color)=>m.quad(dot(-.08,b,l),dot(step+.08,b,l),dot(step+.08,b,h),dot(-.08,b,h),color);
-    strip(-r,r,0,tunnel?'#464a53':'#646773');
+    const landing=!tunnel && Math.min(p.y-p.base,q.y-q.base)<3;
+    const dot=(t,b,h)=>[p.x+dx*t-dz*b,s.elevation(i*step+t,b)+h,p.z+dz*t+dx*b];
+    // Subdivide only near the ground, where the deck follows uneven terrain.
+    // Lane paint and edge faces sample the same profile as the asphalt.
+    const n=landing?Math.ceil(step/1.5):1;
+    function strip(a,b,h,color,t=0,T=step){
+        const across=landing && h<=0?Math.ceil((b-a)/1.5):1;
+        for(let j=0;j<n;j++)for(let k=0;k<across;k++){
+            const l=t+(T-t)*j/n,u=t+(T-t)*(j+1)/n;
+            const v=a+(b-a)*k/across,V=a+(b-a)*(k+1)/across;
+            const corners=[dot(l,v,h),dot(u,v,h),dot(u,V,h),dot(l,V,h)];
+            if(h!==0){m.quad(...corners,color);continue;}
+            const start=asphalt.p.length/3;
+            for(const point of corners){
+                // Match the world-space 18 mm per pixel of the street tile.
+                asphalt.vertex(point,color,1,point[0]/18.432,-point[2]/18.432);
+            }
+            asphalt.idx.push(start,start+1,start+2,start,start+2,start+3);
+        }
+    }
+    function face(b,l,h,color){
+        for(let j=0;j<n;j++){
+            const a=step*j/n,t=step*(j+1)/n;
+            m.quad(dot(a,b,l),dot(t,b,l),dot(t,b,h),dot(a,b,h),color);
+        }
+    }
+    strip(-r,r,0,tunnel?'#cdced6':'white');
     strip(-r,r,-.72,'#696765');
     const lanes=s.one?Math.max(1,Math.round((w-1)/3.45)):2;
     for(let j=1;j<lanes;j++){
@@ -78,7 +100,7 @@ function span(m,roads,s,i,ground){
 
 // Group static geometry into spatial batches instead of drawing each span.
 export function structures(roads,ground){
-    const batches=new Map();
+    const batches=new Map(),pavement=new Map();
     function batch(x,z){
         const id=key(cell(x/2),cell(z/2));
         if(!batches.has(id))batches.set(id,new Batch());
@@ -87,9 +109,12 @@ export function structures(roads,ground){
     for(const s of roads.all)if(s.bay && s.layer===2)suspension(batch,s);
     for(const s of roads.all)if(s.layer)for(let i=0;i<s.nodes.length-1;i++){
         const p=s.nodes[i];
-        span(batch(p.x,p.z),roads,s,i,ground);
+        const id=key(cell(p.x/6),cell(p.z/6));
+        if(!pavement.has(id))pavement.set(id,new Batch());
+        span(batch(p.x,p.z),pavement.get(id),roads,s,i,ground);
     }
-    return Array.from(batches.values(),m=>m.pack()).concat(garageModels(roads.barrier));
+    return Array.from(batches.values(),m=>m.pack()).concat(
+        Array.from(pavement.values(),m=>({...m.pack(),pavement:true})),garageModels(roads.barrier));
 }
 
 // Tower positions follow the mapped supports on the western crossing.

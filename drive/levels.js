@@ -57,10 +57,19 @@ export function profiles(roads,ground){
         }
     }
     for(const s of deck){
-        s.elevation=t=>{
+        // Blend the whole road cross-section into the rendered terrain at
+        // landings. Using just the center sample leaves steps on hillsides.
+        s.elevation=(t,side=0)=>{
             const u=clamp(t/s.step,0,s.nodes.length-1);
             const i=Math.min(s.nodes.length-2,Math.floor(u));
-            return s.nodes[i].y+(s.nodes[i+1].y-s.nodes[i].y)*(u-i);
+            const a=s.nodes[i],b=s.nodes[i+1],f=u-i;
+            const y=a.y+(b.y-a.y)*f;
+            if(s.tunnel)return y;
+            const clearance=(a.y-a.base)*(1-f)+(b.y-b.base)*f;
+            if(clearance>=3)return y;
+            const x=a.x+(b.x-a.x)*f-s.dz*side,z=a.z+(b.z-a.z)*f+s.dx*side;
+            const land=ground(x,z),blend=clamp(clearance/3,0,1);
+            return land+Math.max(0,clearance+(y-land-clearance)*blend);
         };
     }
     roads.barriers=new Map();
@@ -82,8 +91,9 @@ export function profiles(roads,ground){
         if(!s?.layer)return ground(x,z);
         const t=(x-s.x)*s.dx+(z-s.z)*s.dz;
         const u=clamp(t,0,s.len);
-        if(Math.abs(t-u)>0 && s.nodes[u===0?0:s.nodes.length-1].fixed && !s.tunnel)return ground(x,z);
-        return s.elevation(u);
+        const end=s.nodes[u===0?0:s.nodes.length-1];
+        if(t!==u && end.fixed && end.y===end.base && !s.tunnel)return ground(x,z);
+        return s.elevation(u,(z-s.z)*s.dx-(x-s.x)*s.dz);
     };
 }
 

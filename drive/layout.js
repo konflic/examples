@@ -46,7 +46,7 @@ export function streetLayout(i,j,roads,footprints,driveway){
     // A wide cross street can extend past a nearer, narrower road.
     function onRoad(x,z,pad,except){
         for(const s of roads.grid.get(key(cell(x),cell(z)))||[]){
-            if(s.layer || s===except)continue;
+            if(s.tunnel || s===except)continue;
             const a=x-s.x,b=z-s.z,t=Math.max(0,Math.min(s.len,a*s.dx+b*s.dz));
             if((a-s.dx*t)**2+(b-s.dz*t)**2<(s.w/2+pad)**2)return true;
         }

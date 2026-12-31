@@ -98,8 +98,12 @@ export class World {
         const garageMap=texture(garageAtlas());
         garageMap.anisotropy=4;
         const garageMaterial=new T.MeshBasicMaterial({map:garageMap,vertexColors:true,side:T.DoubleSide});
-        this.structures=structures(this.roads,this.height).map(data=>{
-            const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:this.walls);
+        asphalt.colorSpace=T.SRGBColorSpace;
+        asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
+        asphalt.anisotropy=4;
+        const pavement=new T.MeshBasicMaterial({map:asphalt,vertexColors:true,side:T.DoubleSide});
+        this.structures=structures(this.roads,street).map(data=>{
+            const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:data.pavement?pavement:this.walls);
             if(data.garage)mesh.userData={floor:data.floor,shell:data.shell,garage:data.garage};
             mesh.geometry.computeBoundingSphere();
             this.scene.add(mesh);
@@ -123,11 +127,7 @@ export class World {
         this.fleet=new Fleet(this.walls);
         this.scene.add(this.fleet);
         this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
-        asphalt.colorSpace=T.SRGBColorSpace;
-        asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
-        asphalt.anisotropy=4;
-        this.scene.add(new T.Mesh(geometry(bridge.pavement),
-            new T.MeshBasicMaterial({map:asphalt,vertexColors:true,side:T.DoubleSide})));
+        this.scene.add(new T.Mesh(geometry(bridge.pavement),pavement));
         const land=new T.PlaneGeometry(16384,16384,48,48);
         land.rotateX(-Math.PI/2);
         const p=land.attributes.position;

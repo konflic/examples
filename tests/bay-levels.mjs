@@ -50,8 +50,27 @@ for(const angle of [2.29,2.29-Math.PI,.72]){
     }
 }
 console.log('Player wheel contact and bumper clearance on Columbus Avenue passed');
-const batches=structures(roads,ground);
+let landings=0;
+for(const s of roads.all)if(s.layer>0){
+    for(const [t,p] of [[0,s.nodes[0]],[s.len,s.nodes.at(-1)]])if(p.fixed){
+        for(const d of [-.5,-.25,0,.25,.5]){
+            const b=d*s.w,x=p.x-s.dz*b,z=p.z+s.dx*b;
+            assert(Math.abs(height(x,z,{road:s})-street(x,z))<.001,"full-width ramp contact");
+        }
+        landings++;
+    }
+}
+assert(landings>300);
+console.log(landings,"full-width ramp landings checked");
+const batches=structures(roads,street);
 assert.ok(batches.length<250);
+assert(batches.some(m=>m.pavement));
+for(const mesh of batches)if(mesh.pavement){
+    for(let i=0;i<mesh.position.length/3;i++){
+        assert(Math.abs(mesh.uv[i*2]*18.432-mesh.position[i*3])<.002);
+        assert(Math.abs(mesh.uv[i*2+1]*18.432+mesh.position[i*3+2])<.002);
+    }
+}
 const shells=batches.filter(m=>m.shell);
 assert.equal(shells.length,2);
 assert.notEqual(shells[0].index.length,shells[1].index.length);
