@@ -175,5 +175,8 @@ export function garageAtlas(){
         c.fillStyle='#ffc139';c.beginPath();c.moveTo(96*i,2048);c.lineTo(96*i+48,2048);
         c.lineTo(96*i+96,1952);c.lineTo(96*i+48,1952);c.fill();
     }
+    rect(776,1952,768,96,'#141e2f');
+    type('MOTOR',964,2025,72,'white',318);
+    type('WORKS',1301,2025,72,'#ff762b',330);
     return canvas;
 }

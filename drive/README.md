@@ -9,7 +9,17 @@ Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Spac
 
 Try a broad turn at 30–40 mph. Tap Shift, H or the touch DRIFT button while steering. Release the handbrake and apply throttle to keep the rear sliding. Ease off the throttle and briefly steer toward the sliding rear wheels to recover. Unwind the steering as the car straightens. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
 
-[The handling model](dynamics.js) uses separate front and rear slip angles, longitudinal load transfer and a shared limit for acceleration, braking and lateral grip at each axle. Power goes to the rear wheels. The handbrake locks those wheels while the front wheels can still steer. A short tap engages it for about a quarter second. Steering self-aligns during a slide to help with digital inputs. The model approximates low-speed rolling and wheelspin, without simulating a full suspension or driveline. The four wheels share one Blender mesh. Each has an independent rolling speed and the inner front wheel steers more sharply. Skid marks use a fixed-size buffer and clear on a new drive.
+[The handling model](dynamics.js) uses separate front and rear slip angles, longitudinal load transfer and a shared limit for acceleration, braking and lateral grip at each axle. Power goes to the rear wheels. The handbrake locks those wheels while the front wheels can still steer. A short tap engages it for about a quarter second. Steering self-aligns during a slide to help with digital inputs. The model approximates low-speed rolling and wheelspin, without simulating a full suspension or driveline. Each wheel has an independent rolling speed and the inner front wheel steers more sharply. Skid marks use a fixed-size buffer and clear on a new drive.
+
+## Motor Works tuning garages
+
+Drive onto the orange pad on the street level of either garage or choose **Tuning garages** in the pause menu. Press **T** or tap the wrench to preview your build from anywhere. Drag the car to orbit, use the scroll wheel or + and − to zoom, or use the rotating arrow to start the turntable. Pick a category and select a part or step through the options with the left and right arrows.
+
+The original Velo Sport coupe is the default. **Switch car** previews the same choices on the mid-engine Velo R. Each has its own bumper contours, deck attachment points and wheel offsets. The catalog offers 60 paint colors, 50 glass tints and 50 variants each of wheels, spoilers, bumper kits and stripe graphics. The parts are procedural variations on ten design families per category. Each bumper kit includes a chin spoiler, side skirts and a rear diffuser.
+
+The two cars share the driving model. Appearance choices are cosmetic. Under **Handling**, tune grip, steering lock and motor torque from 70% to 130%. **Apply & drive** installs the build and saves it in this browser under `bay-drive.build.v1`. If storage is unavailable, the build lasts for the session. **Cancel** or Escape discards the preview. **Reset all** restores the selected model's factory setup in the preview.
+
+Run `node tests/bay-tuning.mjs` to check catalog variations, wheel sizes, body clearances, stock restoration and handling adjustments.
 
 ## Drift courses
 
@@ -56,6 +66,7 @@ Run `node tests/bay-scenery.mjs` to validate the secondary data, mesh attributes
 - [City database](city.bin), [secondary map features](places.bin), [bridge, tunnel and rail data](levels.bin) and [road-adjusted terrain](height.bin) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from [BBBike SanFrancisco](https://download.bbbike.org/osm/bbbike/SanFrancisco/) on 2026-12-31. The derivative databases are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The transformation is in [city.py](tools/city.py).
 - Relief uses [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/). United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. See [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - Bridge proportions draw on the Golden Gate Bridge, Highway and Transportation District's [design and construction statistics](https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/). The roadway follows mapped carriageways. The tower positions and suspension curves are approximations.
+- The Velo Sport is an original Blender model. The optional Velo R adapts [Tevy’s Mid-Engine Supercar v2](https://tevy.dev/models/supercar) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The game uses repacked meshes, rescaled axles, custom materials, lighting, plates and tunable parts.
 - [NVIDIA SimReady Assets](https://huggingface.co/datasets/nvidia/simready-assets), NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The traffic cone and rain-covered trash can were extracted from USD, welded, decimated in Blender, rescaled and recolored.
 - Poly Haven [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) and [Kloofendal 48d Partly Cloudy PureSky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) under [CC0](https://polyhaven.com/license). The sky was downsampled to 4096 pixels wide.
 - Barlow Condensed Bold Italic by the Barlow Project Authors under the [SIL Open Font License](OFL.txt). Three.js r187 under the [MIT license](../vendor/three-0.187.0/LICENSE).
@@ -80,6 +91,15 @@ python3 "$ROOT/drive/tools/places.py" "$ROOT/drive"
 The live extract changes over time. [places.py](tools/places.py) writes gzip-compressed JSON with tagged ways and bus stops in whole metres. The levels file contains bridge layers keyed by street index, tunnel polylines and rail routes. Rebuild it alongside the city file. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
 
 From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
+
+To rebuild the Velo R from [Tevy’s LOD0 mesh](https://tevy.dev/models/supercar/v2/lod0.glb), run the following from the repository root. Only the offline converter needs Meshoptimizer.
+
+```sh
+WORK=$(mktemp -d)
+curl -fL https://tevy.dev/models/supercar/v2/lod0.glb -o "$WORK/supercar.glb"
+npm install --ignore-scripts --prefix "$WORK" meshoptimizer@0.25.0
+NODE_PATH="$WORK/node_modules" node drive/tools/supercar.mjs "$WORK/supercar.glb"
+```
 
 Run `node tests/bay-drive.mjs` to check the packaged geography, starts, grade response, bridge, steering and collisions. Run `node tests/bay-drift.mjs` to check drift entry, recovery, braking, tire tracks and wheel animation.
 

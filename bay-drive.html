@@ -6,6 +6,7 @@
 <title>Bay Drive · San Francisco</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="drive/style.css">
+<link rel="stylesheet" href="drive/tuning.css">
 </head>
 <body>
 <canvas id="view" aria-label="San Francisco driving simulator"></canvas>
@@ -15,6 +16,9 @@
         <button id="recover" aria-label="Reset car" title="Reset car (R)"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
         <button id="audio" aria-label="Turn sound on" title="Sound (M)">
             <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg>
+        </button>
+        <button id="customize" aria-label="Tune car" title="Tune car (T)">
+            <svg viewBox="0 0 24 24"><path d="M21 5a6 6 0 0 1-7.5 7.5L5 21a2 2 0 0 1-2-3l8-8A6 6 0 0 1 19 3l-4 4 2 2Z"/></svg>
         </button>
         <button id="camera" aria-label="Change camera" title="Camera (C)">
             <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
@@ -47,7 +51,7 @@
     <section class="atlas"><canvas id="city" width="950" height="950" aria-label="San Francisco roads"></canvas><p>Pick a road to start a new drive</p></section>
     <div><h1>Drive paused</h1>
     <p>WASD or arrows to drive. Hold S or ↓ to reverse.</p>
-    <p>Space to brake · R to recover · C for camera · M for sound</p>
+    <p>Space to brake · R to recover · C for camera · M for sound · T to tune</p>
     <p>To drift, turn at speed and briefly hold Shift or tap DRIFT. Release the handbrake and steer into the slide to straighten out.</p>
     <label>Start a new drive
         <select id="district">
@@ -79,11 +83,35 @@
                 <option value="via-3935,-726,1.5">Caltrain · 16th Street</option>
                 <option value="via-1904,-1771,.78">Streetcars · Market Street</option>
             </optgroup>
+            <optgroup label="Tuning garages">
+                <option value="tune-0">Mission Motor Works</option>
+                <option value="tune-1">Mission Bay Motor Works</option>
+            </optgroup>
         </select>
     </label>
     <button id="resume">Resume</button>
     <footer><span id="backend"></span> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="index.html">Game library</a></footer></div>
 </dialog>
+<button id="enterShop" hidden>Enter Motor Works · T</button>
+<main id="shop" hidden aria-label="Motor Works">
+    <div id="orbit">
+        <div class="studio-title"><i></i><i></i><i></i>MOTOR <em>WORKS</em></div>
+        <div class="studio-tools">
+            <button id="zoomOut" aria-label="Zoom out">−</button>
+            <button id="zoomIn" aria-label="Zoom in">+</button>
+            <button id="turntable" aria-pressed="false" aria-label="Auto rotate" title="Auto rotate">↻</button>
+        </div>
+        <div id="caption"><button id="switchCar" title="Switch car" aria-label="Switch car"></button><strong id="partName"></strong></div>
+        <div id="orbitHint">Drag to rotate</div>
+    </div>
+    <aside id="workbench">
+        <div class="shop-head"><span>Customize</span><button id="factory">Reset all</button></div>
+        <div id="departments"></div>
+        <div class="part-counter"><button id="previous" aria-label="Previous option">‹</button><span id="partIndex"></span><button id="next" aria-label="Next option">›</button></div>
+        <div id="choices" tabindex="0"></div>
+        <div class="checkout"><button id="discard">Cancel</button><button id="install">Apply &amp; drive</button></div>
+    </aside>
+</main>
 <div id="loading"><div>BAY<em>DRIVE</em></div><span>Loading San Francisco…</span></div>
 <script type="module" src="drive/game.js"></script>
 </body>

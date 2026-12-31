@@ -32,7 +32,7 @@ export function integrate(car,keys,grade,dt){
     const rolling=Math.max(3,speed);
     const frontVelocity=slip+axle*yaw,rearVelocity=slip-axle*yaw;
     const beta=Math.atan2(slip,rolling);
-    const steering=.54/(1+.007*speed*speed);
+    const steering=.54*(car.setup?.steering??100)/100/(1+.007*speed*speed);
     // Self-align the rack as the tail steps out. Keyboard countersteer still
     // has extra lock available to catch the slide.
     const assist=unit((Math.abs(beta)-.035)/.24)*unit((v-3)/5);
@@ -43,11 +43,11 @@ export function integrate(car,keys,grade,dt){
 
     // Load moves aft under power and forward under braking. Acceleration
     // and cornering share the available rubber at each axle.
-    const capacity=12.4*grip;
+    const capacity=12.4*grip*(car.setup?.grip??100)/100;
     const rearCap=capacity*(.5+car.load);
     const frontCap=capacity-rearCap;
     const braking=brake ? .98 : opposing ? .86 : 0;
-    const drive=braking ? 0 : throttle*(throttle<0 ? 4.7*unit(10+v) : 6.25);
+    const drive=braking ? 0 : throttle*(throttle<0 ? 4.7*unit(10+v) : 6.25*(car.setup?.power??100)/100);
     const power=limit(drive,rearCap*.94)*(1-hand);
     const frontX=-Math.sign(v)*frontCap*braking;
     const rearX=power-Math.sign(v)*rearCap*Math.max(braking,hand*.98);
@@ -83,6 +83,10 @@ export function integrate(car,keys,grade,dt){
     car.wheelspin=speed<.1 ? 0 : approach(car.wheelspin,power*slide*1.6,12,dt);
 }
 
+export function wheelRadius(midEngine,front){
+    return midEngine?(front?.331:.355):radius;
+}
+
 export function rollWheels(car,dt){
     const tangent=Math.tan(car.lock);
     for(const w of car.wheels){
@@ -91,6 +95,7 @@ export function rollWheels(car,dt){
         w.angle=front ? Math.atan2(tangent,1-w.x*tangent/(2*axle)) : 0;
         let speed=(car.v-w.x*car.yaw)*Math.cos(w.angle)+(car.slip-w.z*car.yaw)*Math.sin(w.angle);
         if(!front)speed=(speed+car.wheelspin)*Math.max(0,1-1.25*car.handbrake);
-        w.spin=(w.spin-speed*dt/radius)%(2*Math.PI);
+        const r=wheelRadius(car.setup?.model===0,front);
+        w.spin=(w.spin-speed*dt/r)%(2*Math.PI);
     }
 }

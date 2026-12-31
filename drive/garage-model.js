@@ -130,7 +130,7 @@ function parking(m,n,id){
                 m.box(x,3.41,s*4.28,.31,.14,.21,occupied?'#e96151':'#36ffac');
             }
         }
-        for(let j=0;j<6;j++)space(s*37,3*j-7.5,-s,0,rand()<.52);
+        for(let j=0;j<6;j++)if(n!==0 || s<0 || j===0 || j===5)space(s*37,3*j-7.5,-s,0,rand()<.52);
     }
 }
 
@@ -201,6 +201,27 @@ function endStop(m,n){
     }
 }
 
+function workshop(m){
+    const orange='#ff7227';
+    m.box(39,0,0,2,4.45,12,dark);
+    m.wall(38,-6,38,6,.22);
+    const logo=uv(776,1952,768,96);
+    m.face(37.95,2.14,0,0,1,11,1.44,logo);
+    m.box(21,3.04,0,.26,1.27,10,dark);
+    for(const s of [-1,1]){
+        m.face(21-s*.15,3.12,0,0,s,9.3,1.16,logo);
+        m.box(21,4.31,s*3,.1,.16,.1,metal);
+        m.box(36.8,0,s*3.48,1.46,1.44,4.35,'#c73c1d');
+        for(let i=0;i<6;i++)m.box(36.04,.22+i*.187,s*3.48,.06,.044,4.04,metal);
+        m.box(36.8,1.44,s*3.48,1.78,.09,4.48,metal);
+        m.box(28,.025,s*4,15,.018,.17,orange);
+        m.box(28,3.78,s*4,15,.12,.17,'#ffffea');
+        m.box(37.75,.12,s*5.7,.32,4,.12,orange);
+        for(let i=0;i<6;i++)m.box(34-i*2.35,.025,s*4.68,.7,.018,1.18,orange,.85,s*.527);
+    }
+    m.box(35,.023,0,.17,.018,8,orange);
+}
+
 export function garageModels(barrier){
     const meshes=[];
     for(const [id,g] of garages.entries()){
@@ -216,6 +237,7 @@ export function garageModels(barrier){
                 services(m,n,id);
                 for(const d of [-1,1])ramp(m,d,n);
             }
+            if(n===0)workshop(m);
             if(Math.abs(n)===2)endStop(m,n);
             meshes.push(m.pack());
         }

@@ -1,3 +1,5 @@
+import {supercar,poseWheel,finishCars} from './supercar.js';
+import {Tuning} from './tuning.js';
 import {circuits,timeLap,stopwatch} from './circuits.js';
 import {updateLights} from './signals.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
@@ -13,7 +15,7 @@ const el=id=>document.getElementById(id);
 const world=new World(), dialog=document.querySelector('dialog');
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
 const view=new T.PerspectiveCamera(57,1,.13,4500);
-let renderer,model,car,trip=0,mode=0,heading,noticeTimer,loaded=false;
+let renderer,model,car,tuning,pendingShop,trip=0,mode=0,heading,noticeTimer,loaded=false;
 const held=new Map(),taps=new Set();
 const bindings={KeyW:'gas',ArrowUp:'gas',KeyS:'reverse',ArrowDown:'reverse',
     KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'stop',
@@ -24,6 +26,13 @@ function notify(msg){
     el('notice').textContent=msg;
     clearTimeout(noticeTimer);
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
+}
+function openShop(){
+    if(!loaded || tuning.active)return;
+    held.clear();taps.clear();silence();
+    if(dialog.open)dialog.close();
+    el('enterShop').hidden=true;
+    tuning.enter();resize();
 }
 function pause(){
     held.clear();taps.clear();car.pull=0;
@@ -67,6 +76,7 @@ function sound(){
 }
 function reset(){
     car=spawn(world.roads,car.safeX,car.safeZ,car.angle);
+    car.setup=tuning.saved;
     heading=car.angle;
     tracks.prev=null;
     notify('Back on the road');
@@ -103,6 +113,7 @@ function cityMap(){
 }
 function relocate(x,z,angle,exact=false){
     car=spawn(world.roads,x,z,angle);
+    car.setup=tuning.saved;
     if(exact)Object.assign(car,{x,z,angle});
     heading=car.angle;trip=0;tracks.clearTracks();
     world.traffic.cars.length=0;world.traffic.clock=0;world.traffic.time=0;
@@ -128,10 +139,11 @@ city.onclick=e=>{
     else document.querySelector('.atlas p').textContent='Choose a spot closer to a street';
 };
 function controls(){
-    const actions={KeyP:pause,KeyM:sound,KeyC:camera,KeyR:reset};
+    const actions={KeyT:openShop,KeyP:pause,KeyM:sound,KeyC:camera,KeyR:reset};
     window.addEventListener('keydown',e=>{
         if(e.ctrlKey||e.altKey||e.metaKey||!loaded)return;
-        if(dialog.open && e.code!=='KeyP')return;
+        if(tuning.active){tuning.keydown(e);return;}
+        if(dialog.open && e.code!=='KeyP' && e.code!=='KeyT')return;
         if(!bindings[e.code]&&!actions[e.code])return;
         e.preventDefault();
         if(e.repeat)return;
@@ -143,7 +155,7 @@ function controls(){
     window.addEventListener('keyup',e=>held.delete(e.code));
     window.addEventListener('blur',()=>{
         held.clear();taps.clear();
-        if(loaded && Math.hypot(car.v,car.slip)>.2 && !dialog.open)pause();
+        if(loaded && !tuning.active && Math.hypot(car.v,car.slip)>.2 && !dialog.open)pause();
         silence();
     });
     document.querySelectorAll('[data-drive]').forEach(button=>{
@@ -154,13 +166,19 @@ function controls(){
         };
         button.onlostpointercapture=e=>held.delete(e.pointerId);
     });
+    el('customize').onclick=el('enterShop').onclick=openShop;
     el('recover').onclick=reset;
     el('camera').onclick=camera;el('pause').onclick=pause;el('resume').onclick=pause;
     el('audio').onclick=sound;
     el('district').onchange=e=>{
         if(!e.target.value)return;
         const v=e.target.value;
-        if(v.startsWith('course-'))relocate(...circuits[Number(v.slice(7))].spawn);
+        if(v.startsWith('tune-')){
+            const g=garages[Number(v.slice(5))];
+            relocate(...entrance(g),true);
+            Object.assign(car,{garage:g,road:g,level:0,y:g.y,x:g.x+27,z:g.z,angle:-Math.PI/2});
+            heading=car.angle;world.stream(car);pendingShop=true;
+        }else if(v.startsWith('course-'))relocate(...circuits[Number(v.slice(7))].spawn);
         else if(v.startsWith('garage-'))relocate(...entrance(garages[Number(v.slice(7))]),true);
         else if(v.startsWith('via-'))relocate(...v.slice(4).split(',').map(Number));
         else relocate(...v.split(',').map(Number));
@@ -196,6 +214,7 @@ function minimap(){
     for(const g of garages){
         c.fillStyle='#267dac';c.fillRect(g.x-40,g.z-24,80,48);
         c.fillRect(g.x-38,g.z+24*g.side,20,(g.depth-24)*g.side);
+        c.fillStyle='#ff892e';c.fillRect(g.x+20,g.z-6,16,12);
         if(car.garage){
             c.fillStyle='#a7d8ed';
             for(const side of [-1,1])c.fillRect(g.x-16,g.z+side*15-5,32,10);
@@ -216,6 +235,8 @@ function minimap(){
     c.fillStyle='white';c.font='bold 13px Arial';c.textAlign='center';c.fillText('N',x,y+5);
 }
 function hud(){
+    const g=car.garage;
+    el('enterShop').hidden=!(g && car.level===0 && car.x>g.x+18 && Math.abs(car.z-g.z)<7);
     const mph=Math.hypot(car.v,car.slip)*2.23694,gear=Math.min(5,1+Math.floor(mph/20));
     const rpm=Math.min(1,.11+(mph-20*(gear-1))*.038+(gear-1)*.025);
     el('street').textContent=car.offroad?'Off road':car.road.name||'San Francisco';
@@ -269,10 +290,8 @@ function position(dt){
     model.position.set(x,y+.012,z);model.rotation.set(grade,-angle,roll,'YXZ');
     model.body.rotation.set(car.pitch,0,car.roll);
     for(let i=0;i<4;i++){
-        const w=car.wheels[i],mesh=model.wheels[i];
-        mesh.position.set(w.x,radius,w.z);
-        mesh.scale.x=Math.sign(w.x);
-        mesh.rotation.set(w.spin,-w.angle,0,'YXZ');
+        const w=car.wheels[i];
+        poseWheel(model,i,w.x,radius,w.z,w.spin,w.angle);
     }
     model.lamps.emissive.setHex(car.braking?0xff9273:0x9a1f0a);
     const drift=Math.atan2(car.slip,Math.max(5,v))*Math.min(1,Math.max(0,v/6));
@@ -301,6 +320,11 @@ function position(dt){
     view.updateProjectionMatrix();
 }
 function resize(){
+    if(tuning?.active){
+        const {clientWidth:w,clientHeight:h}=el('view');
+        renderer.setPixelRatio(Math.min(1.7,devicePixelRatio*1.25,Math.sqrt(2300000/(w*h))));
+        renderer.setSize(w,h,false);tuning.dirty=true;return;
+    }
     view.aspect=innerWidth/innerHeight;
     renderer.setPixelRatio(scale*Math.min(devicePixelRatio*1.25,1.65,Math.sqrt(2200000/(innerWidth*innerHeight))));
     renderer.setSize(innerWidth,innerHeight,false);
@@ -323,6 +347,11 @@ function frame(time){
     if(!loaded){
         if(world.tiles.get(key(cell(car.x),cell(car.z)))?.userData.lod!==0 || world.queue.some(j=>j.score<130))return;
         loaded=true;el('loading').style.display='none';
+    }
+    if(pendingShop){pendingShop=false;openShop();}
+    if(tuning.active){
+        if(inFlight<2 && tuning.draw(renderer,dt))trackFrame();
+        return;
     }
     if(dialog.open){sample=frames=0;return;}
     world.transit.update(car,world.height,world.traffic.time);
@@ -365,6 +394,9 @@ function frame(time){
     world.fleet.update(world.traffic.cars,world.drivingHeight,world.visibility);
     world.debris.update();
     renderer.render(world.scene,view);
+    trackFrame();
+}
+function trackFrame(){
     if(renderer.backend.isWebGPUBackend){
         inFlight++;
         renderer.backend.device.queue.onSubmittedWorkDone().finally(()=>inFlight--);
@@ -376,10 +408,18 @@ async function start(){
         if(renderer.backend.isWebGPUBackend)location.replace('?webgl');
         else {el('loading').style.display='grid';el('loading').lastElementChild.textContent='Graphics device lost. Reload to restart.';}
     };
-    [,model]=await Promise.all([world.init(),coupe(world.scene),renderer.init()]);
+    const [,gt,sport]=await Promise.all([world.init(),supercar(world.scene),coupe(world.scene),renderer.init()]);
+    finishCars([gt,sport]);
     el('backend').textContent=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';
     world.scene.add(tracks);
     car=spawn(world.roads);heading=car.angle;
+    tuning=new Tuning([gt,sport],world,message=>{
+        model=tuning.car;
+        car.setup=tuning.saved;
+        previousFrame=null;sample=frames=0;nextHud=0;
+        resize();notify(message);
+    });
+    model=tuning.car;car.setup=tuning.saved;
     world.stream(car);
     controls();resize();window.addEventListener('resize',resize);
     renderer.setAnimationLoop(frame);

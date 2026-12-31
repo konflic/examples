@@ -1,0 +1,85 @@
+#shop[hidden],#enterShop[hidden],.tuning>header,.tuning>section,.tuning>#location,.tuning>#dial,.tuning>#credit,.tuning>#touch,.tuning>#hint,.tuning>#notice,.tuning:after{display:none}
+#enterShop{position:fixed;z-index:2;left:50%;top:4%;transform:translateX(-50%);width:auto;border-radius:8px;background:#ff782d;color:#151c27;font:bold 16px Arial;padding:0 20px;white-space:nowrap}
+.tuning{--bench:clamp(328px,30vw,440px);background:#101824}
+.tuning #view{width:calc(100% - var(--bench));height:100%}
+#shop{position:fixed;inset:0;display:grid;grid-template-columns:1fr var(--bench);color:#f4f8ff}
+#shop button{display:flex;align-items:center;justify-content:center;backdrop-filter:none;border:1px solid #ffffff24;border-radius:8px;width:auto;height:auto;min-width:0;font:600 13px Arial;color:inherit;padding:9px;transition:background .12s}
+#shop button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#orbit{position:relative;cursor:grab;background:linear-gradient(180deg,#07122294,transparent 22%,transparent 73%,#080e19c9);touch-action:none}
+#orbit:active{cursor:grabbing}
+.studio-title{display:flex;align-items:center;position:absolute;left:var(--gap);top:var(--gap);font:clamp(22px,2.4vw,36px)/1 Barlow;letter-spacing:-.03em}
+.studio-tools{display:flex;gap:6px;position:absolute;top:var(--gap);right:var(--gap)}
+#shop .studio-tools button{border-radius:50%;width:37px;height:37px;font-size:21px;background:#0d1729bd}
+#shop .studio-tools button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#caption{position:absolute;bottom:var(--gap);left:var(--gap);text-shadow:0 2px 6px #030810}
+#caption strong{font:clamp(24px,3vw,48px)/1.2 Barlow}
+#caption small{color:#ff994e}
+#orbitHint{position:absolute;right:var(--gap);bottom:var(--gap);font:600 12px Arial;color:#dde2ef}
+#workbench{display:flex;flex-direction:column;min-height:0;gap:14px;padding:clamp(16px,2vw,28px);background:linear-gradient(154deg,#233143,#111a27 62%);border-left:1px solid #ffffff26;box-shadow:-10px 0 36px #060e182b}
+.shop-head,.part-counter,.checkout{display:flex;align-items:center;justify-content:space-between}
+.shop-head span{font:32px Barlow}
+#shop #factory{background:transparent;color:#c5d0dc;border:none;font-size:12px}
+#departments{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#departments button{gap:4px;flex-direction:column;background:#101a27a8;padding:8px 2px;font-size:12px}
+#departments button:last-child{grid-column:span 3;flex-direction:row;gap:9px}
+#departments svg{width:22px;height:20px;stroke-width:1.55}
+#departments button[aria-pressed=true],#shop button.selected{border-color:var(--accent);background:#ff762b19;color:#ff9457}
+.part-counter{font:bold 11px Arial;letter-spacing:.1em;color:#d0dbe8;text-transform:uppercase}
+#shop .part-counter button{width:38px;height:29px;font-size:23px}
+#choices{overflow-y:auto;flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;scrollbar-color:#506072 transparent;scrollbar-width:thin;gap:7px;touch-action:pan-y;padding-right:4px}
+#choices.swatches{grid-template-columns:repeat(5,minmax(0,1fr))}
+#shop #choices button{position:relative;padding:6px 2px;min-height:68px;flex-direction:column;gap:4px;font-size:12px;background:#253142}
+#shop #choices button[aria-pressed=true]{border:2px solid var(--accent);padding:5px 1px;color:#ff9457}
+#shop #choices button[aria-pressed=true]:after{content:'✓';position:absolute;top:2px;right:3px;background:#121e2c;color:white;border-radius:50%;width:17px;height:17px;font:bold 12px/17px Arial}
+#shop #choices.swatches button:first-child[aria-pressed=true]:after{display:none}
+#shop #choices.swatches button{min-height:0;height:clamp(34px,6vh,60px);width:100%;border:2px solid #fff1;background:linear-gradient(141deg,#fff3,transparent 30%,#0001 53%,#fff4 56%,transparent 64%,#0005),var(--swatch,#233141)}
+#shop #choices.swatches button[aria-pressed=true]{border-color:#ff8d36;box-shadow:inset 0 0 0 2px #122033}
+#choices svg{width:86%;height:37px;stroke-width:1.8}
+#choices label,#choices p{grid-column:span 2;font-size:14px;line-height:1.55;color:#dce7f3}
+#choices label{background:#ffffff09;padding:12px;border-radius:9px}
+#choices output{float:right;color:#ff9856;font-weight:bold}
+#choices input{display:block;width:100%;margin:12px 0 0;accent-color:var(--accent);cursor:pointer}
+.checkout{gap:9px;padding-top:12px;border-top:1px solid #ffffff20}
+#shop .checkout button{font-size:15px;height:46px;flex:1}
+#shop #install{flex:1.65;background:var(--accent);color:#162031;border:0}
+#shop button:hover{filter:brightness(1.23)}
+@media(max-height:660px){
+ #workbench{padding:12px;gap:8px}
+ .shop-head span{font-size:23px}
+ #departments button{padding:6px 2px;flex-direction:row}
+ #departments svg{width:15px;height:15px}
+ .checkout{padding-top:6px}
+ #shop .checkout button{height:36px;font-size:13px}
+}
+@media(max-height:460px){
+ .tuning{--bench:285px}
+ #workbench{gap:5px;padding:7px}
+ #departments button{font-size:11px;padding:4px}
+ #departments svg,#orbitHint{display:none}
+ #shop #choices button{min-height:55px}
+ #choices svg{height:26px}
+ #shop #factory{padding:2px 8px}
+}
+@media(max-width:740px) and (orientation:portrait){
+ .tuning{--top:42dvh}
+ .tuning #view{width:100%;height:var(--top)}
+ #shop{grid-template-columns:1fr;grid-template-rows:var(--top) 1fr}
+ #workbench{padding:12px;gap:8px}
+ #departments{grid-template-columns:repeat(4,1fr)}
+ #departments button{padding:6px 1px;font-size:11px}
+ #departments svg{display:none}
+ #departments button:last-child{grid-column:span 2}
+ .shop-head span{font-size:23px}
+ #choices.swatches{grid-template-columns:repeat(7,1fr)}
+ #shop #choices.swatches button{height:36px}
+ #choices{grid-template-columns:repeat(3,1fr)}
+ #choices label,#choices p{grid-column:1/-1}
+ #shop .checkout button{height:40px}
+ #shop .studio-tools button{width:29px;height:29px}
+ #orbitHint{display:none}
+ #shop #choices button{font-size:11px}
+ .checkout{padding-top:6px}
+}
+
+@media(max-width:720px){#enterShop{top:12%;height:34px;font-size:13px}}
+#shop #switchCar{display:inline-flex;font:700 12px Arial;letter-spacing:.13em;color:#ff994e;background:#081121bb;padding:7px 11px;margin-bottom:4px}
