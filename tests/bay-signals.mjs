@@ -13,7 +13,9 @@ const roads=network([
     ['Median',5,12,0,2,2,0,0,80,0],
     ['East',5,12,0,2,0,80,0,1400,0],
     ['North',4,10,0,0,2,0,-1000,0,0],
-    ['South',4,10,0,2,0,80,0,80,1000]
+    ['South',4,10,0,2,0,80,0,80,1000],
+    // Complete the test block so the signal approach is a through route.
+    ['Return',4,12,0,0,0,1400,0,1400,1500,-1200,1500,-1200,0]
 ]);
 const [west,median,east,north,south]=roads.all;
 const light=west.endControl;

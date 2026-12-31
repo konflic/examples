@@ -8,13 +8,56 @@ function offset(s){
     if(s.one)return 0;
     return clamp(s.w/2-3.34,1.52,2.38);
 }
-function nextLane(roads,a){
-    const choices=exits(roads,a.path).filter(o=>o.s.type>=3 && o.s.w>=8 && (a.length<6 || o.s.w>=11 || o.s.type>=8));
+// A single legal exit can still lead to a dead end several blocks away.
+// Peel directed lanes with no way in or out until every remaining turn
+// has a continuation. Build once per map and keep just two bits per lane.
+const networks=new WeakMap();
+const laneId=p=>2*(p.s.seed-1)+(p.dir<0?1:0);
+const alignment=(p,q)=>p.dx*q.dx+p.dz*q.dz;
+function trafficRoutes(roads){
+    if(networks.has(roads))return networks.get(roads);
+    const count=roads.all.length*2;
+    const allowed=new Uint8Array(count),out=[],into=[];
+    for(const s of roads.all){
+        if(s.type<3 || s.w<8)continue;
+        for(const dir of [1,-1]){
+            if(s.one && dir<0)continue;
+            const p=lane(s,dir),i=laneId(p);
+            allowed[i]=s.w>=11 || (s.one && s.w>=10) || s.type>=8 ? 3 : 1;
+            for(const q of exits(roads,p)){
+                if(q.s.type<3 || q.s.w<8 || alignment(p,q)<=-.7)continue;
+                const j=laneId(q);
+                (out[i]??=[]).push(j);
+                (into[j]??=[]).push(i);
+            }
+        }
+    }
+    for(const bit of [1,2]){
+        const end=[];
+        const check=i=>{
+            if(!(allowed[i]&bit))return;
+            const usable=j=>(allowed[j]&bit)!==0;
+            if(out[i]?.some(usable) && into[i]?.some(usable))return;
+            allowed[i]&=~bit;
+            end.push(i);
+        };
+        for(let i=0;i<count;i++)check(i);
+        while(end.length){
+            const i=end.pop();
+            into[i]?.forEach(check);
+            out[i]?.forEach(check);
+        }
+    }
+    networks.set(roads,allowed);
+    return allowed;
+}
+function nextLane(roads,a,routes){
     let best=-Infinity,chosen;
-    for(const o of choices){
-        const alignment=o.dx*a.path.dx+o.dz*a.path.dz;
-        const score=alignment+a.random()*1.55;
-        if(alignment>-.7 && score>best){best=score;chosen=o;}
+    for(const o of exits(roads,a.path)){
+        const dot=alignment(o,a.path);
+        if(dot<=-.7 || !(routes[laneId(o)]&(a.length>=6?2:1)))continue;
+        const score=dot+a.random()*1.55;
+        if(score>best){best=score;chosen=o;}
     }
     return chosen;
 }
@@ -79,6 +122,7 @@ export const fleetSize=64;
 export class Traffic {
     constructor(roads){
         this.roads=roads;
+        this.routes=trafficRoutes(roads);
         this.cars=roads.traffic=[];
         this.random=random(7839);
         this.clock=0;
@@ -119,9 +163,9 @@ export class Traffic {
                     t=path.dir>0?n.t:n.s.len-n.t;
                     if(t<10 || t>path.s.len-10)continue;
                 }
-                if(model.length>6 && path.s.w<11 && path.s.type<8)continue;
+                if(!(this.routes[laneId(path)]&(model.length>=6?2:1)))continue;
                 const a={...model,id,slot,path,t,random:random(++this.serial*3719),speed:7+rand()*4,wait:0};
-                a.next=nextLane(roads,a);
+                a.next=nextLane(roads,a,this.routes);
                 if(!a.next)continue;
                 const control=controlFor(path);
                 if(control && path.s.len-t<stopLine+model.length/2+1)continue;
@@ -218,7 +262,7 @@ export class Traffic {
                 a.t-=a.path.s.len;
                 if(a.cleared===controlFor(a.path))a.cleared=null;
                 a.prev=a.path;a.path=a.next;
-                a.next=nextLane(this.roads,a);
+                a.next=nextLane(this.roads,a,this.routes);
             }
             if(a.t>a.path.s.len){a.t=a.path.s.len;a.speed=0;}
             place(a);

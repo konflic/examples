@@ -28,6 +28,7 @@ for(const m of file('bay-drive.html').toString().matchAll(/<option value="([-.,0
                 if(p!==a.path)transitions++;
                 assert(Math.hypot(a.x-x,a.z-z)<1,'discontinuous motion');
             }
+            assert(a.next,'traffic stranded at '+a.path.s.name);
             assert(!a.path.s.one || a.path.dir===1);
             for(const b of traffic.cars)if(a.slot<b.slot && Math.abs(a.x-b.x)<2){
                 assert(Math.hypot(a.x-b.x,a.z-b.z)>1.9,'overlapping traffic centers');
@@ -85,3 +86,31 @@ for(let id=0;id<vehicles.length;id++){
     }
 }
 console.log('Traffic wheel contact, grade, roll, lamps and all detail tiers passed');
+
+// Two consecutive wide turns end in a cul-de-sac. The other branch
+// comes back to the main loop, but only through a narrow one-way alley.
+const loop=network([
+    ['Loop',5,12,1,0,0,0,0,1200,0,1200,1200,0,1200,0,0],
+    ['Doomed',4,12,0,0,0,1200,0,2400,0,2600,700,3100,700],
+    ['Branch',4,12,1,0,0,1200,1200,1200,2200,0,2200],
+    ['Narrow',4,8,1,0,0,0,2200,0,1200]
+]);
+const fleet=new Traffic(loop);
+const viewer=spawn(loop,-1,50,0);
+viewer.x=-70;
+const observed=new Set();
+for(let i=0;i<1800;i++){
+    fleet.step(viewer,1/30);
+    for(const a of fleet.cars){
+        assert(a.next);
+        for(const p of [a.path,a.next]){
+            assert.notEqual(p.s.name,'Doomed');
+            if(a.length>=6)assert.equal(p.s.name,'Loop');
+            if(p.s.one)assert.equal(p.dir,1);
+            observed.add(p.s.name);
+        }
+    }
+}
+assert(fleet.cars.some(a=>a.body==='bus'));
+assert(observed.has('Narrow'));
+console.log('Traffic avoided multi-block dead ends and buses bypassed narrow exits');
