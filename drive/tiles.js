@@ -1,3 +1,5 @@
+import {addCircuits,driveway} from './circuits.js';
+import {paintCourse,courseObjects} from './course-art.js';
 import {lampHead} from './signals.js';
 import {SIZE,cell,key,surface,network,parking,index,random} from './roads.js';
 import {placeVehicle,vehicleGeometry} from './vehicles.js';
@@ -23,6 +25,7 @@ async function init(){
     const data=new Int16Array(buffer);
     for(let i=1;i<data.length;i++) data[i]+=data[i-1];
     roads=network(streets);
+    addCircuits(roads,index);
     height=surface(data,roads);
     postMessage({streets,data});
     for(const [x,z] of trees) index(forest,[x,z],x,z,x,z,12);
@@ -145,7 +148,7 @@ function contains(p,x,z){
     }
     return inside;
 }
-function details(mesh,c,i,j,streets,lod){
+function details(mesh,c,i,j,streets,lod,courses){
     const owns=(x,z)=>cell(x)===i && cell(z)===j;
     const shadow=(x,z,w,d,angle=0,opacity=.42)=>{
         c.fillStyle='rgba(14,26,47,'+opacity+')';
@@ -167,7 +170,9 @@ function details(mesh,c,i,j,streets,lod){
         }
         mesh.movable(start,x,y,z,idx?'bin':'cone');
     }
+    if(!lod)for(const course of courses)courseObjects(mesh,course,owns,height,prop);
     function tree(x,z,size,seed,isPalm=false){
+        if(driveway(x,z,1))return;
         const y=height(x,z), rand=random(seed);
         shadow(x+size*.25,z+size*.42,size*.39,size*.31,.91,.34);
         shadow(x,z,1.05,.86,0,.37);
@@ -209,6 +214,7 @@ function details(mesh,c,i,j,streets,lod){
         const angle=Math.atan2(dz,dx);
         if(!lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,height,owns);
         for(const p of parking(s)){
+            if(driveway(p.x,p.z,3))continue;
             shadow(p.x+.19,p.z+.28,2.72,1.36,angle,.6);
             if(!owns(p.x,p.z))continue;
             mesh.finish();
@@ -229,6 +235,7 @@ function details(mesh,c,i,j,streets,lod){
             const offset=(w*.5+1.23)*side;
             for(let t=16+rand()*5;t<len-11;t+=14+rand()*7){
                 const X=x+dx*t-dz*offset,Z=z+dz*t+dx*offset;
+                if(driveway(X,Z,1))continue;
                 const near=roads.nearest(X,Z);
                 if(near && near.d<near.s.w/2+.4)continue;
                 const choice=rand();
@@ -255,7 +262,7 @@ function details(mesh,c,i,j,streets,lod){
             for(let u=14.8,n=0;u<len-12;u+=16,n++){
                 const d=side*(w/2+2.35);
                 const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
-                if(!owns(px,pz))continue;
+                if(!owns(px,pz) || driveway(px,pz,1))continue;
                 const near=roads.nearest(px,pz);
                 if(near && near.d<near.s.w/2+1.9)continue;
                 mesh.finish();
@@ -268,7 +275,7 @@ function details(mesh,c,i,j,streets,lod){
             for(let u=13;u<len-12;u+=10.5){
                 const d=side*(w*.5+.52);
                 const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
-                if(!owns(px,pz))continue;
+                if(!owns(px,pz) || driveway(px,pz,1))continue;
                 mesh.finish();
                 const start=mesh.p.length,y=height(px,pz);
                 mesh.obstacles.push(px,pz,px,pz,u===13?.17:.05);
@@ -288,7 +295,7 @@ function details(mesh,c,i,j,streets,lod){
             const control=side>0?s.endControl:s.startControl;
             const t=side>0?len-8:8;
             const X=x+dx*t-dz*offset,Z=z+dz*t+dx*offset;
-            if(!control || !owns(X,Z))continue;
+            if(!control || !owns(X,Z) || driveway(X,Z,.5))continue;
             mesh.finish();
             const y=height(X,Z);
             shadow(X,Z,.61,.5,0,.4);
@@ -375,9 +382,12 @@ function tile({i,j,lod}){
                 c.restore();
             }
         }
-        pavement(c,streets,x,z,lod);
+        const courses=new Set(streets.filter(s=>s.course).map(s=>s.course));
+        const city=courses.size?streets.filter(s=>!s.course):streets;
+        pavement(c,city,x,z,lod);
+        for(const course of courses)paintCourse(c,course,asphalt);
         shade(c,shadows.get(id)||[]);
-        details(mesh,c,i,j,streets,lod);
+        details(mesh,c,i,j,city,lod,courses);
         bitmap=canvas.transferToImageBitmap();
     }
     const geo=mesh.pack();

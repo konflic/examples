@@ -1,3 +1,4 @@
+import {circuits,timeLap,stopwatch} from './circuits.js';
 import {updateLights} from './signals.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {cell,key,spawn,drive,chaseDistance} from './roads.js';
@@ -71,7 +72,7 @@ function reset(){
 }
 const city=el('city');
 function cityMap(){
-    document.querySelector('.atlas p').textContent='Pick a road to start a new drive';
+    document.querySelector('.atlas p').textContent='Pick a road or a numbered drift course';
     const c=city.getContext('2d');
     c.setTransform(1,0,0,1,0,0);
     c.fillStyle='#15394b';c.fillRect(0,0,950,950);
@@ -85,6 +86,12 @@ function cityMap(){
             c.moveTo(s.x,s.z);c.lineTo(s.X,s.Z);
         }
         c.stroke();
+    }
+    for(const [i,course] of circuits.entries()){
+        const [x,z]=course.spawn;
+        c.fillStyle='#ff7525';c.strokeStyle='white';c.lineWidth=36;
+        c.beginPath();c.arc(x,z,265,0,Math.PI*2);c.fill();c.stroke();
+        c.fillStyle='#162337';c.textAlign='center';c.font='bold 360px Arial';c.fillText(i+1,x,z+125);
     }
     c.fillStyle='#ff7525';c.strokeStyle='white';c.lineWidth=60;
     c.beginPath();c.arc(car.x,car.z,185,0,Math.PI*2);c.fill();c.stroke();
@@ -101,6 +108,9 @@ city.onclick=e=>{
     const rect=city.getBoundingClientRect();
     const x=((e.clientX-rect.left)/rect.width-.5)*15200;
     const z=((e.clientY-rect.top)/rect.height-.5)*15200;
+    for(const course of circuits){
+        if(Math.hypot(course.spawn[0]-x,course.spawn[1]-z)<345)return relocate(...course.spawn);
+    }
     let best=250,spot;
     for(const s of world.roads.all){
         const t=Math.max(0,Math.min(s.len,(x-s.x)*s.dx+(z-s.z)*s.dz));
@@ -142,7 +152,9 @@ function controls(){
     el('audio').onclick=sound;
     el('district').onchange=e=>{
         if(!e.target.value)return;
-        relocate(...e.target.value.split(',').map(Number));
+        const v=e.target.value;
+        if(v.startsWith('course-'))relocate(...circuits[Number(v.slice(7))].spawn);
+        else relocate(...v.split(',').map(Number));
         e.target.value='';
     };
 }
@@ -153,7 +165,8 @@ function minimap(){
     c.save();c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.clip();
     c.fillStyle='#111f2ce0';c.fillRect(-105,-105,210,210);
     c.rotate(-car.angle);
-    c.scale(.34,.34);c.translate(-car.x,-car.z);
+    const zoom=car.road.course ? .46 : .34;
+    c.scale(zoom,zoom);c.translate(-car.x,-car.z);
     const nearby=new Set();
     for(let i=cell(car.x)-2;i<=cell(car.x)+2;i++)for(let j=cell(car.z)-2;j<=cell(car.z)+2;j++){
         for(const s of world.roads.grid.get(key(i,j))||[])nearby.add(s);
@@ -161,9 +174,14 @@ function minimap(){
     c.lineCap='round';
     for(const major of [false,true]){
         c.beginPath();c.strokeStyle=major?'#c2cbd0':'#80909a';c.lineWidth=major?14:8;
-        for(const s of nearby)if((s.type>=5)===major){
+        for(const s of nearby)if(!s.course && (s.type>=5)===major){
             c.moveTo(s.x,s.z);c.lineTo(s.X,s.Z);
         }
+        c.stroke();
+    }
+    for(const course of circuits){
+        c.beginPath();c.lineWidth=7;c.strokeStyle='#ffcd89';
+        for(const s of nearby)if(s.course===course){c.moveTo(s.x,s.z);c.lineTo(s.X,s.Z);}
         c.stroke();
     }
     c.restore();
@@ -178,6 +196,13 @@ function hud(){
     const mph=Math.hypot(car.v,car.slip)*2.23694,gear=Math.min(5,1+Math.floor(mph/20));
     const rpm=Math.min(1,.11+(mph-20*(gear-1))*.038+(gear-1)*.025);
     el('street').textContent=car.offroad?'Off road':car.road.name||'San Francisco';
+    const course=car.road.course;
+    el('cityLabel').textContent=course && !car.offroad ? Math.round(course.length)+' M · DRIFT COURSE' : 'SAN FRANCISCO, CA';
+    el('lap').hidden=!car.lap;
+    if(car.lap){
+        el('timer').textContent=stopwatch(car.lap.elapsed);
+        el('record').textContent=course.best?'BEST '+stopwatch(course.best):'LAP';
+    }
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
     el('trip').textContent=car.drifting
@@ -266,6 +291,7 @@ function frame(time){
     while(elapsed>=1/90){
         world.traffic.step(car,1/90);
         if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
+        timeLap(car,1/90);
         tracks.step(car,world.drivingHeight);
         world.debris.step(1/90);
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));

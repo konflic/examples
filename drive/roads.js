@@ -91,7 +91,7 @@ export function spawn(roads,x=2587,z=-3537,heading=1.414) {
     const {s,px,pz}=match;
     const dir=Math.sin(heading)*s.dx-Math.cos(heading)*s.dz>0?1:-1;
     const angle=Math.atan2(dir*s.dx,-dir*s.dz);
-    const d=clamp(s.w/2-3.6,0,2.45);
+    const d=s.course?0:clamp(s.w/2-3.6,0,2.45);
     return {x:px+Math.cos(angle)*d,z:pz+Math.sin(angle)*d,angle,v:0,road:s,...dynamics(),
         safeX:px,safeZ:pz,offroad:false};
 }

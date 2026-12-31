@@ -24,9 +24,10 @@
         </button>
     </nav>
 </header>
+<section id="lap" hidden><span id="record"></span><span id="timer"></span></section>
 <section id="location">
     <canvas id="map" width="420" height="420" aria-label="Nearby streets"></canvas>
-    <div><strong id="street"></strong><small>SAN FRANCISCO, CA</small></div>
+    <div><strong id="street"></strong><small id="cityLabel">SAN FRANCISCO, CA</small></div>
 </section>
 <section id="dial">
     <canvas id="tach" width="520" height="520"></canvas>
@@ -50,7 +51,7 @@
     <p>To drift, turn at speed and briefly hold Shift or tap DRIFT. Release the handbrake and steer into the slide to straighten out.</p>
     <label>Start a new drive
         <select id="district">
-            <option value="">Choose a neighborhood</option>
+            <option value="">Choose a neighborhood or course</option>
             <option value="2587,-3537,1.41">Nob Hill</option>
             <option value="-3301,-5640,-.09">Golden Gate Bridge</option>
             <option value="1947,-3700,0">Russian Hill via Hyde Street</option>
@@ -60,6 +61,11 @@
             <option value="-5886,2141,0">Outer Sunset</option>
             <option value="3007,-3556,-.16">Chinatown</option>
             <option value="3748,-4308,2.52">The Embarcadero</option>
+            <optgroup label="City drift courses">
+                <option value="course-0">1 · Mission Rock Oval</option>
+                <option value="course-1">2 · Pier 80 Figure Eight</option>
+                <option value="course-2">3 · Candlestick Circuit</option>
+            </optgroup>
         </select>
     </label>
     <button id="resume">Resume</button>

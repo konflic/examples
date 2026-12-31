@@ -70,3 +70,8 @@ dialog div{flex:1}
 }
 @media(pointer:fine){#recover{display:none}}
 @media(max-width:390px){nav button{width:31px;height:31px}#brand{font-size:23px}}
+
+#lap{top:var(--gap);left:50%;transform:translateX(-50%);border-radius:8px;padding:7px 14px;background:#142133da;white-space:nowrap}
+#record{font:bold 11px Arial;letter-spacing:.08em;color:#ff9959;margin-right:10px;vertical-align:middle}
+#timer{font: bold 20px monospace;vertical-align:middle}
+@media(max-width:720px){#lap{top:69px;padding:5px 10px}#timer{font-size:15px}}

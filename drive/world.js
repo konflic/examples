@@ -1,6 +1,7 @@
+import {addCircuits} from './circuits.js';
 import {Debris,knock} from './damage.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {SIZE,key,cell,network,terrain,surface,random} from './roads.js';
+import {SIZE,key,cell,network,index,terrain,surface,random} from './roads.js';
 import {goldenGate} from './bridge.js';
 import {Visibility,TileVisibility} from './visibility.js';
 import {aheadTiles} from './routes.js';
@@ -54,6 +55,7 @@ export class World {
                 if(data.error)reject(Error(data.error));
                 else if(data.streets){
                     this.roads=network(data.streets);
+                    addCircuits(this.roads,index);
                     this.rawHeight=terrain(data.data);
                     this.height=surface(data.data,this.roads);
                     resolve();

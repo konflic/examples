@@ -1,3 +1,4 @@
+import {titles} from './course-art.js';
 import {ShapeUtils,Vector2,Color,IcosahedronGeometry} from '../vendor/three-0.187.0/three.core.js';
 import {paintLabels} from './streetscape.js';
 import {random} from './roads.js';
@@ -54,7 +55,7 @@ export function atlas(){
         c.font='bold 34px sans-serif';c.textAlign='center';c.fillStyle='white';
         c.fillText(signs[k],k*240+120,1845,215);
     }
-    paintLabels(c);
+    paintLabels(c);titles(c);
     return canvas;
 }
 
