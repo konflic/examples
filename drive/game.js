@@ -3,7 +3,7 @@ import {Tuning} from './tuning.js';
 import {circuits,timeLap,stopwatch} from './circuits.js';
 import {updateLights} from './signals.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {garages,entrance,floorName} from './garages.js';
+import {garages,entrance,floorName,atWorkshop} from './garages.js';
 import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
 import {Tracks} from './tracks.js';
@@ -20,7 +20,7 @@ const el=id=>document.getElementById(id);
 const world=new World(), dialog=document.querySelector('dialog');
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
 const view=new T.PerspectiveCamera(57,1,.13,4500);
-let renderer,model,car,tuning,pendingShop,trip=0,mode=0,heading,noticeTimer,loaded=false;
+let renderer,model,car,tuning,trip=0,mode=0,heading,noticeTimer,loaded=false;
 const held=new Map(),taps=new Set();
 const bindings={KeyW:'gas',ArrowUp:'gas',KeyS:'reverse',ArrowDown:'reverse',
     KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'stop',
@@ -34,6 +34,12 @@ function notify(msg){
 }
 function openShop(){
     if(!loaded || tuning.active)return;
+    if(!atWorkshop(car)){
+        if(!dialog.open)pause();
+        dialog.querySelector('h1').textContent='Motor Works';
+        el('district').focus();
+        return;
+    }
     held.clear();taps.clear();silence();
     if(dialog.open)dialog.close();
     el('enterShop').hidden=true;
@@ -42,7 +48,11 @@ function openShop(){
 function pause(){
     held.clear();taps.clear();car.pull=0;
     if(dialog.open)dialog.close();
-    else {silence();cityMap();dialog.showModal();}
+    else {
+        silence();cityMap();
+        dialog.querySelector('h1').textContent='Drive paused';
+        dialog.showModal();
+    }
 }
 function camera(){
     mode=(mode+1)%(model.steering?5:4);
@@ -174,7 +184,7 @@ function controls(){
             const g=garages[Number(v.slice(5))];
             relocate(...entrance(g),true);
             Object.assign(car,{garage:g,road:g,level:0,y:g.y,x:g.x+27,z:g.z,angle:-Math.PI/2});
-            heading=car.angle;world.stream(car);pendingShop=true;
+            heading=car.angle;world.stream(car);
         }else if(v.startsWith('course-'))relocate(...circuits[Number(v.slice(7))].spawn);
         else if(v.startsWith('garage-'))relocate(...entrance(garages[Number(v.slice(7))]),true);
         else if(v.startsWith('via-'))relocate(...v.slice(4).split(',').map(Number));
@@ -211,7 +221,7 @@ function minimap(){
     for(const g of garages){
         c.fillStyle='#267dac';c.fillRect(g.x-40,g.z-24,80,48);
         c.fillRect(g.x-38,g.z+24*g.side,20,(g.depth-24)*g.side);
-        c.fillStyle='#ff892e';c.fillRect(g.x+20,g.z-6,16,12);
+        c.fillStyle='#ff892e';c.fillRect(g.x+20.5,g.z-4,14.5,8);
         if(car.garage){
             c.fillStyle='#a7d8ed';
             for(const side of [-1,1])c.fillRect(g.x-16,g.z+side*15-5,32,10);
@@ -232,8 +242,7 @@ function minimap(){
     c.fillStyle='white';c.font='bold 13px Arial';c.textAlign='center';c.fillText('N',x,y+5);
 }
 function hud(){
-    const g=car.garage;
-    el('enterShop').hidden=!(g && car.level===0 && car.x>g.x+18 && Math.abs(car.z-g.z)<7);
+    el('enterShop').hidden=!atWorkshop(car);
     const mph=Math.hypot(car.v,car.slip)*2.23694,gear=Math.min(5,1+Math.floor(mph/20));
     const rpm=Math.min(1,.11+(mph-20*(gear-1))*.038+(gear-1)*.025);
     el('street').textContent=car.offroad?'Off road':car.road.name||'San Francisco';
@@ -354,7 +363,6 @@ function frame(time){
         if(world.tiles.get(key(cell(car.x),cell(car.z)))?.userData.lod!==0 || world.queue.some(j=>j.score<130))return;
         loaded=true;el('loading').style.display='none';
     }
-    if(pendingShop){pendingShop=false;openShop();}
     if(tuning.active){
         if(inFlight<2 && tuning.draw(renderer,dt))trackFrame();
         return;

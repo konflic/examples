@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {gunzipSync} from 'node:zlib';
+import {atWorkshop,garages} from '../drive/garages.js';
 import {unpack} from '../drive/supercar.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -7,6 +8,13 @@ import {catalog,buildPart,defaults,settings,labels,fittings} from '../drive/part
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {dynamics,integrate} from '../drive/dynamics.js';
 
+assert.equal(atWorkshop({}),false);
+for(const garage of garages){
+    const pad={garage,level:0,x:garage.x+27,z:garage.z};
+    assert(atWorkshop(pad));
+    for(const delta of [{level:1},{level:-1},{x:garage.x+18},{x:garage.x+36},{z:garage.z+5},{garage:null}])
+        assert(!atWorkshop({...pad,...delta}));
+}
 const binary=gunzipSync(readFileSync(new URL('../drive/supercar.bin',import.meta.url)));
 const groups=unpack(Uint8Array.from(binary).buffer);
 for(const [id,g] of Object.entries(groups)){

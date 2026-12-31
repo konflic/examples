@@ -5,6 +5,11 @@ export const garages=[
     {name:'Mission Bay Garage',x:4016,z:-1000,side:-1,depth:47}
 ];
 export const rise=4.8;
+// The painted Motor Works rectangle spans x=20.5..35 and z=-4..4.
+export function atWorkshop(car){
+    const g=car.garage;
+    return !!g && car.level===0 && car.x>=g.x+20.5 && car.x<=g.x+35 && Math.abs(car.z-g.z)<=4;
+}
 export function entrance(g){
     return [g.x-28,g.z+g.side*(g.depth-8),g.side>0?0:Math.PI];
 }
