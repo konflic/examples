@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {drive,network,spawn} from '../drive/roads.js';
+import {suspend} from '../drive/suspension.js';
+import {playerContact} from '../drive/road-contact.js';
+
+const roads=network([['Test road',2,100,0,0,0,0,2000,0,-2000]]);
+const car=spawn(roads,0,0,0);
+car.x=0;
+let bump=0;
+const height=(x,z)=>x<0 && z<0?bump:0;
+const step=()=>suspend(car,height,1/90);
+step();
+bump=.11;
+step();
+assert(car.heave<0 && car.pitch<0 && car.roll>0 && car.normal>1);
+const pose=playerContact(car,height);
+assert(pose.lift>=car.heave);
+for(let i=0;i<20;i++)step();
+bump=0;
+step();
+assert(car.heave>0 && car.normal<1);
+for(let i=0;i<160;i++)step();
+for(const v of [car.pitch,car.roll,car.heave,car.normal-1])assert(Math.abs(v)<.0001);
+const run=(steps,...keys)=>{
+    for(let i=0;i<steps;i++)drive(car,k=>keys.includes(k),roads,height,1/90);
+};
+run(150,'gas');
+assert(car.pitch>.01 && car.load>0);
+run(25,'stop');
+assert(car.pitch<-.02 && car.load<0);
+run(25,'right');
+assert(car.roll>.01);
+run(180);
+assert(Math.abs(car.roll)<.001 && Math.abs(car.pitch)<.001);
+console.log('Single-wheel bump, damping, tire loading, acceleration squat, brake dive and body roll passed');

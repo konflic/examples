@@ -54,11 +54,22 @@ export function playerContact(car,height){
     const travel=car.wheels.map(w=>support(-w.z,w.x));
     let y=Math.max(fit.y,...travel.map(h=>h-.055));
     // On sharp changes in grade the bumper can touch before the wheels.
+    let body=-Infinity;
     for(const end of [-2.32,2.32]){
-        for(const side of [-.92,0,.92])y=Math.max(y,support(end,side)-.09);
+        for(const side of [-.92,0,.92]){
+            const min=support(end,side)-.09;
+            y=Math.max(y,min);
+            body=Math.max(body,min-end*car.pitch-side*car.roll);
+        }
     }
     for(let i=0;i<4;i++)travel[i]=clamp((travel[i]-y)*cg*cr,-.095,.055);
-    return {y:y+.009,grade,roll,travel};
+    // Limit compression at the low bumper and at each wheel arch.
+    let lift=Math.max(car.heave,body-y);
+    for(let i=0;i<4;i++){
+        const w=car.wheels[i];
+        lift=Math.max(lift,travel[i]+w.z*car.pitch-w.x*car.roll-.072);
+    }
+    return {y:y+.009,grade,roll,travel,lift};
 }
 
 // Use an orthonormal forward/up/right frame. Adding slope directly to

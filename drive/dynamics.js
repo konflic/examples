@@ -7,6 +7,7 @@ const approach=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
 
 export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
+        pitchTarget:0,rollTarget:0,heave:0,normal:1,suspension:null,
         frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,pull:0,wheelspin:0,
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0}))};
 }
@@ -43,7 +44,7 @@ export function integrate(car,keys,grade,dt){
 
     // Load moves aft under power and forward under braking. Acceleration
     // and cornering share the available rubber at each axle.
-    const capacity=12.4*grip*(car.setup?.grip??100)/100;
+    const capacity=12.4*car.normal*grip*(car.setup?.grip??100)/100;
     const rearCap=capacity*(.5+car.load);
     const frontCap=capacity-rearCap;
     const braking=brake ? .98 : opposing ? .86 : 0;
@@ -74,8 +75,8 @@ export function integrate(car,keys,grade,dt){
     // Reproject momentum into the new body frame, including during a spin.
     car.v=forward*Math.cos(turn)+lateral*Math.sin(turn);
     car.slip=axle*slow*(1-blend)+(lateral*Math.cos(turn)-forward*Math.sin(turn))*blend;
-    car.pitch=approach(car.pitch,limit(longitudinal*.0032,.041),8,dt);
-    car.roll=approach(car.roll,limit((side+rearY)*.005,.065),8,dt);
+    car.pitchTarget=limit(longitudinal*.0032,.041);
+    car.rollTarget=limit((side+rearY)*.005,.065);
 
     car.frontSlip=frontSlip;car.rearSlip=rearSlip;
     const slide=unit((Math.abs(rearSlip)-.095)/.31);

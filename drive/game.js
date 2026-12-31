@@ -278,8 +278,9 @@ function hud(){
 }
 function position(dt){
     const {x,z,angle,v}=car,h=(u,w)=>world.drivingHeight(u,w,car);
-    const {y,grade,roll,travel}=playerContact(car,world.drivingHeight);
+    const {y,grade,roll,travel,lift:bodyLift}=playerContact(car,world.drivingHeight);
     model.position.set(x,y,z);model.rotation.set(grade,-angle,roll,'YXZ');
+    model.body.position.y=bodyLift;
     model.body.rotation.set(car.pitch,0,car.roll);
     for(let i=0;i<4;i++){
         const w=car.wheels[i];
@@ -377,7 +378,7 @@ function frame(time){
     if(inFlight>=2)return;
     if(Math.abs(car.v)>1)adaptResolution(time);
     else sample=frames=0;
-    const signature=[car.x,car.z,heading,car.v,car.lock.toFixed(4),car.pitch.toFixed(4),car.roll.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
+    const signature=[car.x,car.z,heading,car.v,car.lock.toFixed(4),car.pitch.toFixed(4),car.roll.toFixed(4),car.heave.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
     // Ambient traffic keeps moving while the driver is parked. Limit idle
     // redraws without slowing the simulation or delaying camera changes.
     if(previousFrame===signature && time-lastDraw<50)return;
