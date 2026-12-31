@@ -4,7 +4,7 @@ const travel={parked:.075,planter:.046,cabinet:.05,bench:.14,papers:.14,bin:.21,
 
 // Deform only the struck range of the existing tile. Rotate about the base
 // and update its contact segment along with the visible geometry.
-export function knock(tile,item,dx,dz,speed){
+export function knock(tile,item,dx,dz,speed,ground){
     if(item.hit || speed<1.6)return;
     const {start,end,x,y,z,kind,k,range}=item;
     const position=tile.mesh.geometry.attributes.position;
@@ -26,18 +26,22 @@ export function knock(tile,item,dx,dz,speed){
         const sn=Math.sin(angle*ease),cs=Math.cos(angle*ease);
         const sin=Math.sin(yaw*ease),cos=Math.cos(yaw*ease);
         const X=x+dx*dist*ease,Z=z+dz*dist*ease;
-        let low=0;
+        let clearance=Infinity;
         for(let i=0;i<source.length;i+=3){
             const u=source[i]-x,h=source[i+1]-y,v=source[i+2]-z;
             const along=dx*u+dz*v;
             const delta=h*sn+along*(cs-1);
             const H=h*cs-along*sn;
-            low=Math.min(low,H);
             position.array[start+i]=X+u*cos-v*sin+dx*delta;
             position.array[start+i+1]=y+H;
             position.array[start+i+2]=Z+v*cos+u*sin+dz*delta;
+            // Keep the rigid mesh together. The lowest corner after a fall
+            // can be several metres downhill from the original anchor.
+            const floor=ground?ground(position.array[start+i],position.array[start+i+2]):y;
+            clearance=Math.min(clearance,y+H-floor);
         }
-        const lift=tip?Math.max(0,-low-.05)+dist*.17*Math.sin(Math.PI*t):0;
+        const bounce=tip?dist*.17*Math.sin(Math.PI*t):0;
+        const lift=bounce-clearance*ease;
         for(let i=start+1;i<end;i+=3)position.array[i]+=lift;
         const reach=tip?sn*.85:0;
         tile.obstacles.set([X+(a-x)*cos-(b-z)*sin,Z+(a-x)*sin+(b-z)*cos,

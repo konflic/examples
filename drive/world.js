@@ -123,7 +123,7 @@ export class World {
             if(Math.hypot(x-this.sky.position.x,z-this.sky.position.z)<110)
                 this.debris.emit(x,this.drivingHeight(x,z),z,dx,dz,kind,speed);
         };
-        this.roads.knock=knock;
+        this.roads.knock=(tile,item,dx,dz,speed)=>knock(tile,item,dx,dz,speed,street);
         this.fleet=new Fleet(this.walls);
         this.scene.add(this.fleet);
         this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));

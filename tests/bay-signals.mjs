@@ -73,4 +73,14 @@ const tile={mesh:{geometry:g},obstacles:new Float32Array([0,0,0,0,.2]),ranges:ne
 knock(tile,{start:0,end:9,x:0,y:0,z:0,kind:'cone',k:0,range:0},1,0,10);
 for(let i=0;i<90;i++)tile.moving=tile.moving.filter(move=>move(1/90));
 assert(!tile.moving.length && tile.obstacles[0]>1 && g.attributes.position.getY(1)<.25);
+for(const slope of [-.22,.19]){
+    const ground=(x,z)=>slope*x+.03*z;
+    const pos=g.attributes.position;
+    pos.array.set([0,0,0,0,1,0,0,1,.1]);
+    tile.obstacles.set([0,0,0,0,.2]);
+    knock(tile,{start:0,end:9,x:0,y:0,z:0,kind:'bin',k:0,range:0},1,0,9,ground);
+    for(let i=0;i<80;i++)tile.moving=tile.moving.filter(move=>move(1/90));
+    const gap=[0,1,2].map(i=>pos.getY(i)-ground(pos.getX(i),pos.getZ(i)));
+    assert(Math.abs(Math.min(...gap))<1e-5,'fallen bin touches hillside');
+}
 console.log('Signal coordination, displayed lamps, queues, amber decisions and impacts passed');
