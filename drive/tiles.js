@@ -2,7 +2,8 @@ import {streetLayout,shopAt,snapFixture} from './layout.js';
 import {canopyScale,treeMargin} from './trees.js';
 import {harbor,cranes} from './harbor.js';
 import {trackside} from './trackside.js';
-import {patio,embeddedRails,loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk,overhead} from './places.js';
+import {patio,railLines,embeddedRails,loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk} from './places.js';
+import {overhead,streetLines,markings} from './lines.js';
 import {apron,paintGarage,reserved} from './garages.js';
 import {prepare,profiles,cutPortals} from './levels.js';
 import {addCircuits,driveway as courseEntry} from './circuits.js';
@@ -16,7 +17,7 @@ import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
 const driveway=(x,z,m)=>reserved(x,z,m)||courseEntry(x,z,m)||roads.onTrack(x,z,1.7+m);
-let roads,height,streetHeight,asphalt,props;
+let roads,rails,height,streetHeight,asphalt,props;
 
 async function decode(file) {
     const response=await fetch(file);
@@ -39,6 +40,8 @@ async function init(){
     streetHeight=roadMeshHeight(height);
     profiles(roads,streetHeight);
     postMessage({streets,data,levels});
+    streetLines(roads.all);
+    rails=railLines(places[0]);
     for(const [x,z] of trees) index(forest,[x,z],x,z,x,z,12);
     for(const list of [buildings,parks]) for(const p of list){
         let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity;
@@ -82,28 +85,11 @@ function pavement(c,streets,x,z,lod){
         }
     }
     c.lineCap='butt';
-    for(const {x,z,dx,dz,w,len,one,a,b,type,name,seed} of streets){
-        if(len<5)continue;
+    for(const s of streets){
+        const {x,z,dx,dz,w,len,a,b,type,seed}=s;
+        if(type<3)continue;
         c.save();c.transform(dx,dz,-dz,dx,x,z);
-        const start=a?10:0,end=len-(b?10:0);
-        const stripe=(d,width,color,dash=[])=>{
-            c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);
-            c.beginPath();c.moveTo(start,d);c.lineTo(end,d);c.stroke();
-        };
-        if(end>start && type>=3) {
-            for(const sign of [-1,1]){
-                if(!one)stripe(sign*.156,.133,'#ffcb52');
-                if(w>=17 || one && w>=11) stripe(sign*(one?0:w*.236),.14,'#efe8d8',[3,5]);
-                if(w>9 && type<8) stripe(sign*(w/2-2.25),.094,'#eee7d8');
-                if(name==='California Street'){
-                    for(const k of [-.57,0,.57]){
-                        stripe(sign*1.94+k,.125,'#302f30');
-                        stripe(sign*1.94+k+.06,.049,'#c9bdad');
-                    }
-                }
-            }
-        }
-        if(lod===0 && type>=3 && type<8){
+        if(!lod && type<8 && len>14){
             if(len>21)paving(c,w,len,seed,a,b);
             for(const side of [-1,1]){
                 c.fillStyle='#beb8ad';
@@ -113,14 +99,7 @@ function pavement(c,streets,x,z,lod){
                 if(b && len>22)c.fillRect(len-11.7,side*(w/2+.24),3.7,.19*side);
             }
         }
-        if(type>=3 && type<8 && len>21){
-            c.fillStyle='#f8f2de';
-            for(const t of [a?7:-1,b?len-9:-1]){
-                if(t<0)continue;
-                for(let d=-w/2+.55;d<w/2-.5;d+=.88)c.fillRect(t,d,2.1,.48);
-                c.fillRect(t===7?10:t-1.1,t===7?-w/2:0,.29,w/2);
-            }
-        }
+        markings(c,s);
         c.restore();
     }
 }
@@ -178,6 +157,8 @@ function details(mesh,c,i,j,streets,lod,courses){
     const buildings=shadows.get(id)||[];
     const layout=streetLayout(i,j,roads,shadows,driveway);
     busStops(mesh,i,j,roads,streetHeight,shadow,layout,lod);
+    for(const s of streets)overhead(mesh,s,owns,streetHeight,layout,lod);
+    mesh.finish();
     const parks=green.get(id)||[];
     for(const course of courses){
         trackside(mesh,course,owns,height,shadow,lod,roads);
@@ -272,7 +253,6 @@ function details(mesh,c,i,j,streets,lod,courses){
         const {x,z,len,dx,dz,w,type}=s;
         if(type<3 || type>=8 || len<19)continue;
         const angle=Math.atan2(dz,dx);
-        if(!lod && !courses.size)overhead(mesh,s,owns,streetHeight,roads,layout);
         if(!lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,streetHeight,owns);
         let previous;
         for(const p of parking(s)){
@@ -426,7 +406,6 @@ function tile({i,j,lod}){
         const courses=new Set(streets.filter(s=>s.course).map(s=>s.course));
         const city=streets.filter(s=>!s.layer && !s.course);
         pavement(c,city,x,z,lod);
-        embeddedRails(c,roads.tracks.get(id)||[]);
         for(const course of courses)paintCourse(c,course,asphalt);
         // Continue asphalt under the toe of a ramp. A shadow here would
         // make the road look detached and let old lane lines show through.
@@ -451,6 +430,7 @@ function tile({i,j,lod}){
             }
         }
         c.restore();
+        embeddedRails(c,rails.get(id));
         shade(c,shadows.get(id)||[]);
         grass=details(mesh,c,i,j,city,lod,courses);
         paintGarage(c);

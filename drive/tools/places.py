@@ -78,7 +78,19 @@ class Places(osmium.SimpleHandler):
         pts = [project(n) for n in w.nodes if n.location.valid()]
         if len(pts)<2 or max(map(abs,pts[0]))>8500:
             return
-        if kind in ('drive','rail','path'):
+        if kind == 'rail':
+            # Use the same decimetre coordinates as the running paths in
+            # city.py. Even a very short switch can join two long ways.
+            coords = []
+            for n in w.nodes:
+                if n.location.valid():
+                    point = (round((n.lon + 122.44)*88100, 1), round((37.76-n.lat)*111000, 1))
+                    if not coords or coords[-1] != point:
+                        coords.append(point)
+            if len(coords) >= 2:
+                features.append([kind, *[v for point in coords for v in point]])
+            return
+        if kind in ('drive','path'):
             line = LineString(pts).simplify(1.05)
             if line.length<6:
                 return

@@ -337,55 +337,51 @@ function meadow(m,c,x,z,id,sample,height){
     }
 }
 
-const electric=new Set(['Market Street','Van Ness Avenue','Stockton Street','Sacramento Street',
-    'Mission Street','California Street','Folsom Street','Geary Boulevard','The Embarcadero','Sutter Street']);
-export function overhead(mesh,s,owns,height,roads,layout){
-    if(!electric.has(s.name) || s.len<27)return;
-    const {x,z,dx,dz,w,len}=s;
-    const count=Math.ceil(len/32);
-    const point=(t,d,h)=>[x+dx*t-dz*d,h,z+dz*t+dx*d];
-    const wire=(a,b)=>{
-        const lift=p=>[p[0],p[1]+.045,p[2]];
-        mesh.quad(a,b,lift(b),lift(a),'#31343b');
-        const len=Math.hypot(a[0]-b[0],a[2]-b[2]);
-        const across=p=>[p[0]+(a[2]-b[2])*.045/len,p[1],p[2]+(b[0]-a[0])*.045/len];
-        mesh.quad(a,b,across(b),across(a),'#31343b');
-    };
-    for(let i=0;i<count;i++){
-        const a=i*len/count,b=(i+1)*len/count;
-        const t=(a+b)*.5;
-        if(!owns(x+dx*t,z+dz*t))continue;
-        mesh.finish();
-        const y=height(x+dx*t,z+dz*t)+7.32;
-        const across=w*.5+1;
-        wire(point(t,-across,y),point(t,across,y));
-        for(const sign of [-1,1]){
-            const [X,,Z]=point(t,sign*across,0);
-            const ground=height(X,Z),near=roads.nearest(X,Z);
-            if(near && near.s===s && (!layout || layout.sidewalk(X,Z,.23))){
-                mesh.box(X,ground,Z,.14,y-ground+.4,.14,'#555d5c');
-                mesh.obstacles.push(X,Z,X,Z,.083);
-            }
-            const H=height(x+dx*a,z+dz*a)+7.1,K=height(x+dx*b,z+dz*b)+7.1;
-            for(const line of [1.73,2.24]){
-                const mid=point(t,sign*line,y);
-                wire(point(a,sign*line,H),mid);wire(mid,point(b,sign*line,K));
-                mesh.box(mid[0],y-.071,mid[2],.14,.2,.17,'#272d31');
-            }
+// Keep the track bed under the road, then inlay only the two steel
+// rails over the pavement. Join bends before indexing individual spans.
+export function railLines(ways){
+    const grid=new Map(),nodes=new Map();
+    function joint(x,z,dx,dz){
+        const id=x*10*200000+z*10;
+        if(!nodes.has(id))nodes.set(id,[]);
+        // Share one pair of rail ends at bends and switches. A diamond
+        // crossing can have a second, perpendicular track at the same node.
+        const group=nodes.get(id);
+        let row=group.find(r=>Math.abs(r.dx*dx+r.dz*dz)>.7);
+        if(!row){
+            row={x,z,dx,dz,u:0,v:0,points:[]};
+            group.push(row);
+        }
+        const sign=row.dx*dx+row.dz*dz>0?1:-1;
+        row.u-=sign*dz;row.v+=sign*dx;
+        return row.points;
+    }
+    for(const p of ways)if(p[0]==='rail'){
+        for(let i=3;i<p.length;i+=2){
+            const x=p[i-2],z=p[i-1],X=p[i],Z=p[i+1],len=Math.hypot(X-x,Z-z);
+            if(!len)continue;
+            const dx=(X-x)/len,dz=(Z-z)/len;
+            const a=joint(x,z,dx,dz),b=joint(X,Z,dx,dz);
+            index(grid,[a,b],x,z,X,Z,2);
         }
     }
+    for(const rows of nodes.values())for(const {x,z,u,v,points} of rows){
+        const scale=.72/Math.hypot(u,v);
+        points.push(x+u*scale,z+v*scale,x-u*scale,z-v*scale);
+    }
+    return grid;
 }
 
-// Rails embedded in the street have to be painted after the asphalt.
 export function embeddedRails(c,lines){
-    c.save();c.lineJoin='round';
-    for(const [route,points] of lines){
-        if(route==='C')continue;
-        c.beginPath();
-        for(const [x,z] of points)c.lineTo(x,z);
-        for(const [w,color] of [[1.82,'#292734'],[1.65,'#d7cdbf'],[1.39,'#302f35'],[1.22,'#686664']]){
-            c.strokeStyle=color;c.lineWidth=w;c.stroke();
-        }
+    if(!lines)return;
+    c.save();c.lineCap='round';c.beginPath();
+    for(const [a,b] of lines){
+        const swap=(a[0]-a[2])*(b[0]-b[2])+(a[1]-a[3])*(b[1]-b[3])<0;
+        const k=swap?2:0;
+        c.moveTo(a[0],a[1]);c.lineTo(b[k],b[k+1]);
+        c.moveTo(a[2],a[3]);c.lineTo(b[2-k],b[3-k]);
     }
+    c.strokeStyle='#20222b';c.lineWidth=.39;c.stroke();
+    c.strokeStyle='#eee6d4';c.lineWidth=.145;c.stroke();
     c.restore();
 }
