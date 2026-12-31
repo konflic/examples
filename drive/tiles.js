@@ -395,7 +395,7 @@ class TileBatch extends Batch {
 function tile({i,j,lod}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE, streets=roads.grid.get(id)||[];
     const mesh=new TileBatch();
-    harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,height,lod);
+    harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,streetHeight,lod);
     for(const poly of blocks.get(id)||[]) if(lod<2 || poly[0]>=21){
         building(mesh,poly,height,lod,roads);
         mesh.finish();

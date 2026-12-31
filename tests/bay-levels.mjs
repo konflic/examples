@@ -12,9 +12,20 @@ const read=f=>gunzipSync(readFileSync(new URL('../drive/'+f+'.bin',import.meta.u
 const bytes=read('height');
 const data=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2);
 for(let i=1;i<data.length;i++)data[i]+=data[i-1];
-const [streets]=JSON.parse(read('city'));
+const [streets,buildings]=JSON.parse(read('city'));
 const roads=prepare(streets,JSON.parse(read('levels')),terrain(data));
 const ground=apron(surface(data,roads)),street=roadMeshHeight(ground),height=profiles(roads,street);
+
+// Include the rendered road adjustment at the coast, where the sea
+// plane is at -0.31 m. The exporter checks entire cells and inland water.
+for(const p of buildings){
+    for(let i=1;i<p.length;i+=2){
+        const x=p[i]/4,z=p[i+1]/4;
+        if(ground(x,z)>8)continue;
+        assert(street(x,z)>-.31,'submerged building at '+x+', '+z);
+    }
+}
+console.log('Shoreline clearance passed for',buildings.length,'buildings');
 
 // The continuous terrain approximation dips below the visible triangles
 // on Columbus Avenue. Check transformed wheels and bumpers at rest and

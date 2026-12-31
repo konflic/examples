@@ -54,8 +54,10 @@ export function harbor(mesh,x,z,owns,height,lod){
     for(let n=0;n<3;n++){
         const u=x+rng()*160,v=z+rng()*160;
         if(height(u,v)>-1.1 || Math.abs(v-1315)<45 && Math.abs(u-5420)<130)continue;
-        mesh.finish();
         const a=rng()*6.28,dx=Math.sin(a),dz=Math.cos(a);
+        // Keep the entire hull in the bay, including the bow and stern.
+        if([-5,5].some(t=>[-1.5,1.5].some(d=>height(u+t*dx-d*dz,v+t*dz+d*dx)>-.7)))continue;
+        mesh.finish();
         mesh.box(u,-.76,v,9.5,1.06,2.7,white,dx,dz);
         mesh.box(u,.26,v,4,.72,2,'#45647b',dx,dz);
         mesh.box(u,.75,v,.14,11,.14,steel);

@@ -19,6 +19,31 @@ def polygons(buildings):
     return np.array([geo.Polygon(np.array(b[1:]).reshape(-1, 2) / 4) for b in buildings])
 
 
+def dry_land(buildings, parks, height):
+    # Reject the full footprint if any overlapping terrain cell has a
+    # low corner. This covers edges and interiors of long warehouses even
+    # when both ends are on land. Allow room for projecting frontage.
+    base = polygons(buildings)
+    wet = np.round(height * 10) < 2
+    cells = wet[1:, 1:] | wet[1:, :-1] | wet[:-1, 1:] | wet[:-1, :-1]
+    rejected = set()
+    for i, (x, z, X, Z) in enumerate(geo.bounds(base)):
+        a, b = max(0, int((x-2)//8)+1024), max(0, int((z-2)//8)+1024)
+        section = cells[b:int((Z+2)//8)+1025, a:int((X+2)//8)+1025]
+        if section.any():
+            row, col = np.nonzero(section)
+            u, v = (col+a-1024)*8, (row+b-1024)*8
+            if geo.intersects(base[i], geo.box(u-2, v-2, u+10, v+10)).any():
+                rejected.add(i)
+    # Lakes and basins painted above sea level also need clearance.
+    water = polygons([p for p in parks if p[0]])
+    if len(water):
+        i, _ = geo.STRtree(water).query(base, predicate='intersects')
+        rejected.update(i)
+    print(f'Excluded {len(rejected)} waterfront and inland water footprints')
+    return [p for i, p in enumerate(buildings) if i not in rejected]
+
+
 def check(streets, buildings):
     line, width = road_lines(streets)
     base = polygons(buildings)
@@ -69,5 +94,9 @@ def clear_streets(streets, buildings):
 
 if __name__ == '__main__':
     with gzip.open(Path(__file__).resolve().parents[1] / 'city.bin') as f:
-        streets, buildings, *_ = json.load(f)
+        streets, buildings, parks, _ = json.load(f)
+    with gzip.open(Path(__file__).resolve().parents[1] / 'height.bin') as f:
+        grid = np.frombuffer(f.read(), dtype='<i2').cumsum().reshape(2049, 2049) * .1
+    if len(dry_land(buildings, parks, grid)) != len(buildings):
+        raise ValueError('Packed buildings over water')
     check(streets, buildings)
