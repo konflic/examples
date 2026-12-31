@@ -124,8 +124,22 @@ console.log('Mapped fixtures, curb placement, traffic poles and service access p
 
 // Both tree populations use the same clearance envelope at either LOD.
 const {treeForm,growTree}=await import('../drive/trees.js');
-const kinds=new Set();
-for(let seed=0;seed<256;seed++){
+const kinds=new Set(),forms=new Map();
+for(let seed=0;seed<4096;seed++){
+    const style=treeForm(seed,7);
+    if(!forms.has(style.id))forms.set(style.id,style);
+}
+assert.equal(forms.size,56);
+const geometry=new Set();
+for(const form of forms.values()){
+    const mesh=new TestBatch();
+    // Normalize dimensions and jitter. A different palette, placement or
+    // overall scale alone does not count as a new form.
+    growTree(mesh,0,0,0,{...form,h:8,r:2,rng:()=>.5},1,0);
+    geometry.add(mesh.p.map(v=>v.toFixed(2)).join());
+}
+assert.equal(geometry.size,forms.size);
+for(let seed=0;seed<512;seed++){
     const form=treeForm(seed,7,seed%2===1);
     kinds.add(form.kind);
     for(const lod of [0,1]){
@@ -138,4 +152,4 @@ for(let seed=0;seed<256;seed++){
     }
 }
 assert.equal(kinds.size,7);
-console.log('Street and park canopy envelopes checked for',kinds.size,'tree forms');
+console.log('Crown clearance and distinct geometry checked for',forms.size,'forms in',kinds.size,'families');

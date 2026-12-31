@@ -63,7 +63,7 @@ The worker pairs street approaches before streaming tiles, carries the dash patt
 
 Building façades use 16 styles with different floor heights, glazing, materials and trim. Each wall samples the terrain triangles along its length. Solid foundations step down in whole stories and keep window panels above grade. Run `node tests/bay-facades.mjs` to check every footprint against the driving surface.
 
-Tree profiles vary by planting site and use a shared clearance check. Flat open plots near streets can hold shaded benches, outdoor tables or bike parking. Run `node tests/bay-scenery.mjs` to validate the secondary data, curb reservations, tree clearance, mesh attributes and trackside clearance.
+Seven tree families combine with eight branching patterns to give 56 forms. Tree profiles vary by planting site and use a shared clearance check. Flat open plots near streets can hold shaded benches, outdoor tables or bike parking. Run `node tests/bay-scenery.mjs` to validate the secondary data, curb reservations, tree clearance, mesh attributes and trackside clearance.
 
 ## Data and assets
 
