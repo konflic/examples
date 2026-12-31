@@ -2,13 +2,15 @@
 
 ## Playing the character quiz
 
-Open [Character Quiz](transformers-quiz.html) from **Memory & logic**. Choose Transformers, Marvel or DC. Each name links to background information. The **Figure** links open manufacturer galleries or published model sheets in a separate tab. Some galleries show several characters together.
+Open [Character Quiz](transformers-quiz.html) from **Memory & logic**. Choose Transformers, Marvel or DC. Search for a name and use **Art** to open an illustration in a separate tab. The name opens background information. Switch **Illustrations** to **Figures** for the smaller set of manufacturer galleries and model sheets.
 
-| Collection | Names with descriptions | Names with figure references |
+| Collection | Illustrated references | Figure references |
 | --- | ---: | ---: |
 | Transformers | 100 | 18 |
 | Marvel | 50 | 13 |
 | DC | 50 | 12 |
+
+Most G1 links lead to the [NTFA illustrated profiles](https://www.ntfa.net/universe/english/index.php?act=intro&cat=NP). The comic character references include [Phil Cho’s reinterpretations](https://www.philchoart.com/featured/2023/7/3/iron-man-earth-27m-commission) and concept art such as [Andy Park’s Shang-Chi design](https://andyparkart.artstation.com/projects/rAaBZa). Designs, poses and framing vary by artist. External links are for reference only.
 
 Use **Add pictures** with files named after the characters, or **Add** beside an individual name. Choose one full character per file with the head and feet visible. Tap a thumbnail to check the entire picture. The quiz preserves the framing of each file and cannot restore parts missing from the source. These collections use pictures you supply. The separate original robot set is ready to play immediately.
 

@@ -64,7 +64,14 @@
             <input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden>
         </div>
         <p>Add at least three <b>full-body pictures</b>. Name files like <b id="example"></b> to match them automatically, or use <b>Add</b> beside a name. Pictures stay in this browser.</p>
-        <label id="filter"><input type="checkbox" id="featured"> Show only characters with figure references</label>
+        <div id="filter">
+            <label for="reference">References</label>
+            <select id="reference">
+                <option value="art">Illustrations</option>
+                <option value="figure">Figures</option>
+            </select>
+            <input id="find" type="search" placeholder="Search" aria-label="Find a character">
+        </div>
         <div id="message" role="status"></div>
         <div id="characters"></div>
         <footer><b id="count"></b><button id="play">Play</button></footer>

@@ -34,6 +34,7 @@ function quizRound(set, misses = null) {
     const get = id => document.getElementById(id);
     const universe = get('universe'), picker = get('set'), choices = get('answers');
     const library = get('library'), dialog = get('library-panel'), files = get('files');
+    const reference = get('reference'), find = get('find');
     const preview = get('preview');
     preview.querySelector('button').onclick = () => preview.close();
     function zoomable(image) {
@@ -252,15 +253,14 @@ function quizRound(set, misses = null) {
         link.textContent = name + ' ↗';
         link.title = 'Open reference for ' + name;
         row.append(link,button);
-        const url = figureReferences[library.value][name];
-        if (url) {
-            const figure = link.cloneNode();
-            figure.className = 'figure';
-            figure.href = url;
-            figure.textContent = 'Figure ↗';
-            figure.title = 'View the ' + name + ' figure gallery';
-            row.insertBefore(figure,button);
-        }
+        const art = reference.value === 'art';
+        const visual = link.cloneNode();
+        visual.className = 'visual';
+        visual.href = art ? artworkSource(library.value,entry) : figureReferences[library.value][name];
+        visual.textContent = art ? 'Art ↗' : 'Figure ↗';
+        visual.title = 'View ' + name + (art ? ' artwork' : ' figure gallery');
+        visual.setAttribute('aria-label',visual.title);
+        row.insertBefore(visual,button);
         if (pictures.has(entry)) {
             const image = new Image();
             image.src = pictures.get(entry);
@@ -289,23 +289,30 @@ function quizRound(set, misses = null) {
         const entries = characterReferences[library.value];
         get('message').textContent = message + (db ? '' : ' Pictures are available for this visit only.');
         get('example').textContent = entries[0][0] + '.png';
-        const rows = get('featured').checked ? entries.filter(([name]) => figureReferences[library.value][name]) : entries;
+        reference.options[0].textContent = 'Illustrations (' + entries.length + ')';
+        reference.options[1].textContent = 'Figures (' + Object.keys(figureReferences[library.value]).length + ')';
+        const search = find.value.trim().toLowerCase();
+        const rows = entries.filter(([name]) => name.toLowerCase().includes(search) &&
+            (reference.value === 'art' || figureReferences[library.value][name]));
         get('characters').replaceChildren(...rows.map(rowFor));
+        if (!rows.length) get('characters').textContent = 'No matching names in this list.';
         counts();
     }
     function openLibrary(name,initial = false) {
         dialog.classList.toggle('initial',initial);
         get('library-title').textContent = initial ? 'Character Quiz' : 'Picture library';
         library.value = name;
+        find.value = '';
+        reference.value = 'art';
         list();
         if (initial) dialog.show();
         else dialog.showModal();
         get('characters').scrollTop = 0;
     }
-    get('featured').onchange = () => { list(); get('characters').scrollTop = 0; };
+    reference.onchange = find.oninput = () => { list(); get('characters').scrollTop = 0; };
     get('demo').onclick = () => { select(original); dialog.close(); };
     get('pictures').onclick = () => openLibrary(current === original ? library.value : current);
-    library.onchange = () => { list(); get('characters').scrollTop = 0; };
+    library.onchange = () => { find.value = ''; list(); get('characters').scrollTop = 0; };
     get('close').onclick = () => dialog.close();
     get('play').onclick = () => { select(library.value); dialog.close(); };
     dialog.onclose = () => {
@@ -339,7 +346,7 @@ function quizRound(set, misses = null) {
         const entries = characterReferences[library.value];
         const skipped = [];
         dialog.oncancel = event => event.preventDefault();
-        dialog.querySelectorAll('button,select').forEach(button => button.disabled = true);
+        dialog.querySelectorAll('button,select,#find').forEach(control => control.disabled = true);
         let added = 0;
         for (const file of files.files) {
             const entry = attempted || entries.find(([name]) => pictureKey(name) === pictureKey(file.name));
@@ -355,7 +362,7 @@ function quizRound(set, misses = null) {
             skipped.push(file.name);
         }
         dialog.oncancel = null;
-        dialog.querySelectorAll('button,select').forEach(button => button.disabled = false);
+        dialog.querySelectorAll('button,select,#find').forEach(control => control.disabled = false);
         list('Added ' + added + '.' + (skipped.length ? ' Skipped ' + skipped.length +
             ' duplicate, unknown or unreadable files including ' + skipped[0] + '.' : ''));
     };

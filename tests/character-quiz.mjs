@@ -4,15 +4,16 @@ import {runInNewContext} from 'node:vm';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const ui = read('ui.js');
-const {characterReferences, characterSource, figureReferences, robotCrew, robotPortrait,
+const {characterReferences, characterSource, artworkSource, figureReferences, robotCrew, robotPortrait,
     quizSets, quizRound, pictureKey} = runInNewContext([
     ui.slice(ui.indexOf('function makePRNG'), ui.indexOf('if (document.readyState')),
     'Math.random = makePRNG(24);',
     read('character-references.js'), read('robot-portraits.js'),
     read('character-quiz.js').split('(() =>')[0],
-    '({characterReferences, characterSource, figureReferences, robotCrew, robotPortrait, quizSets, quizRound, pictureKey})'
+    '({characterReferences, characterSource, artworkSource, figureReferences, robotCrew, robotPortrait, quizSets, quizRound, pictureKey})'
 ].join('\n'));
 
+const artwork = new Set();
 for (const [universe, size] of Object.entries({Transformers:100, Marvel:50, DC:50})) {
     const entries = characterReferences[universe];
     assert.equal(entries.length, size);
@@ -21,6 +22,14 @@ for (const [universe, size] of Object.entries({Transformers:100, Marvel:50, DC:5
         const [name, description] = entry;
         assert.ok(description.length > 20, name);
         assert.equal(new URL(characterSource(universe, entry)).protocol, 'https:');
+        const page = new URL(artworkSource(universe, entry));
+        assert.equal(page.protocol, 'https:');
+        assert.ok(!artwork.has(page.href), name + ' needs its own illustration page');
+        artwork.add(page.href);
+        assert.doesNotMatch(page.pathname, /\.(jpg|webp|png|gif)$/i);
+        if (page.hostname === 'www.ntfa.net') {
+            assert.equal(page.searchParams.get('char'), name.replace(/[ -]/g, '_'));
+        }
         assert.equal(pictureKey(name.toUpperCase().replaceAll(' ', '_') + '.webp'), pictureKey(name));
     }
     for (const [name, link] of Object.entries(figureReferences[universe])) {
