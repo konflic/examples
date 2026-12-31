@@ -63,6 +63,16 @@ export function atlas(){
         c.font='bold 14px sans-serif';c.fillStyle='white';c.textAlign='center';
         c.fillText(title,1984,y+13,115);
     });
+    for(const side of [-1,1]){
+        const v=side<0?1979:2019;
+        rect(1922,v,124,23,'#0c6551');
+        c.fillStyle='white';c.font='bold 19px sans-serif';c.textAlign='center';
+        c.fillText('EXIT',1984-side*12,v+18);
+        c.save();c.translate(1984+side*32,v+12);c.scale(side,1);
+        c.beginPath();c.moveTo(-8,5);c.lineTo(5,-6);c.lineTo(-5,-6);
+        c.moveTo(5,4);c.lineTo(5,-6);
+        c.strokeStyle='white';c.lineWidth=3;c.stroke();c.restore();
+    }
     return canvas;
 }
 

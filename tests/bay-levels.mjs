@@ -167,6 +167,41 @@ for(let i=0;i<100;i++){
     if(route.s===bore)break;
 }
 assert(turned && route.s===bore && route.dir===-1,'complete east span return route');
+// Follow mapped highway branches using steering, gas and collision response.
+// A rail across a fork should fail even if the routing graph is connected.
+const approaches=[8679,8687,13266,8675,17875,20049,22232,10888,8608,21763];
+for(const id of approaches){
+    const paths=[];
+    let next=lane(roads.all.filter(s=>s.street===id).at(-1),1),total=0;
+    while(paths.length<55){
+        paths.push({...next,from:total});
+        total+=next.s.len;
+        if(!next.s.layer)break;
+        const options=exits(roads,next);
+        next=options.find(p=>!p.s.name) || options[0];
+        assert(next,'dead end after '+id);
+    }
+    const start=paths[0],distance=Math.max(1,start.s.len-65);
+    const x=start.x+start.dx*distance,z=start.z+start.dz*distance;
+    const angle=Math.atan2(start.dx,-start.dz);
+    const car=Object.assign(spawn(roads,x,z,angle),{x,z,road:start.s,angle});
+    let index=0;
+    for(let i=0;i<20000;i++){
+        const a=paths[index],d=(car.x-a.x)*a.dx+(car.z-a.z)*a.dz;
+        if(d>a.s.len-.15 && index+1<paths.length)index++;
+        if(!a.s.layer && d>=Math.min(4,a.s.len-.4))break;
+        const goal=Math.min(a.from+d+10,total);
+        const target=paths.find(p=>p.from+p.s.len>=goal)||paths.at(-1);
+        const heading=Math.atan2(target.x+target.dx*(goal-target.from)-car.x,car.z-target.z-target.dz*(goal-target.from));
+        const turn=Math.sin(heading-car.angle)-car.yaw*.19;
+        const controls=k=>k==='gas'?car.v<10:k==='left'?turn<-.025:k==='right'&&turn>.025;
+        const last=car.y;
+        assert(!drive(car,controls,roads,height,1/90),'obstructed exit '+id);
+        assert(!car.offroad && (last===undefined || Math.abs(car.y-last)<.2),'disconnected exit '+id);
+    }
+    assert(!car.road.layer && index===paths.length-1,'did not reach surface street from '+id);
+}
+console.log(approaches.length,'freeway exits driven to street level');
 const transit=new Transit(roads,shape=>{
     assert.ok(shape.position.every(Number.isFinite));
     return {position:{set(){}},rotation:{set(){}}};

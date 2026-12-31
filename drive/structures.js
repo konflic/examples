@@ -1,3 +1,4 @@
+import {lane,exits} from './routes.js';
 import {Batch} from './architecture.js';
 import {cell,key,clamp} from './roads.js';
 import {garageModels} from './garage-model.js';
@@ -9,13 +10,37 @@ function sign(m,id,x,y,z,dx,dz,w){
     m.quad(point(-w/2,0),point(w/2,0),point(w/2,w/6),point(-w/2,w/6),white,1,
         [(u+1)/2048,1-(v+15)/2048,(u+123)/2048,1-(v+1)/2048]);
 }
+// A gap is usable only where pavement really continues outside this
+// edge at the same height. A nearby endpoint or the next bend doesn't count.
 function connected(roads,s,x,y,z){
     for(const o of roads.grid.get(key(cell(x),cell(z)))||[]){
-        if(o.street===s.street||!o.layer||o.tunnel)continue;
-        const t=clamp((x-o.x)*o.dx+(z-o.z)*o.dz,0,o.len);
-        if((x-o.x-o.dx*t)**2+(z-o.z-o.dz*t)**2<(o.w/2+.6)**2 && Math.abs(y-o.elevation(t))<2)return true;
+        if(o.street===s.street || !o.layer || o.tunnel)continue;
+        const t=(x-o.x)*o.dx+(z-o.z)*o.dz;
+        if(t<0 || t>o.len)continue;
+        const side=(z-o.z)*o.dx-(x-o.x)*o.dz;
+        if(Math.abs(side)<o.w/2 && Math.abs(y-o.elevation(t,side))<.8)return true;
     }
     return false;
+}
+
+function exitBoard(m,roads,s){
+    if(!s.one || !s.name || s.len<16 || s.w<10)return;
+    const choices=exits(roads,lane(s,1)).filter(p=>s.dx*p.dx+s.dz*p.dz>.4);
+    const ramp=choices.find(p=>!p.s.name && p.s.one && p.s.w<=s.w);
+    const main=choices.find(p=>p.s.name);
+    if(!ramp || !main)return;
+    const side=s.dx*(ramp.dz-main.dz)-s.dz*(ramp.dx-main.dx)>0?1:-1;
+    const t=s.len-Math.min(s.len*.6,29),d=side*(s.w/2-.08);
+    const point=(u,h,v=0)=>[s.x+s.dx*(t+v)-s.dz*u,s.elevation(t)+h,s.z+s.dz*(t+v)+s.dx*u];
+    const box=(u,h,w,H,D,color)=>m.box(...point(u,h),D,H,w,color,s.dx,s.dz);
+    const steel='#445563',center=d-side*2.9;
+    box(d,0,.24,7.2,.24,steel);
+    box(center,6,6,.22,.21,steel);
+    box(center,5.25,4.9,1.58,.26,steel);
+    const v=side<0?1979:2019;
+    const corner=(a,h)=>point(center+a,h,-.14);
+    m.quad(corner(-2.39,5.31),corner(2.39,5.31),corner(2.39,6.77),corner(-2.39,6.77),
+        'white',1,[1923/2048,1-(v+22)/2048,2045/2048,1-(v+1)/2048]);
 }
 function span(m,asphalt,roads,s,i,ground){
     const {dx,dz,w,step,tunnel}=s,r=w/2;
@@ -52,9 +77,9 @@ function span(m,asphalt,roads,s,i,ground){
             asphalt.idx.push(start,start+1,start+2,start,start+2,start+3);
         }
     }
-    function face(b,l,h,color){
+    function face(b,l,h,color,from=0,to=step){
         for(let j=0;j<n;j++){
-            const a=step*j/n,t=step*(j+1)/n;
+            const a=from+(to-from)*j/n,t=from+(to-from)*(j+1)/n;
             m.quad(dot(a,b,l),dot(t,b,l),dot(t,b,h),dot(a,b,h),color);
         }
     }
@@ -84,25 +109,33 @@ function span(m,asphalt,roads,s,i,ground){
     }
     for(const side of [-1,1]){
         const b=r*side;
-        strip(b-side*.55,b-side*.4,.031,side<0 && s.one?gold:white);
         face(b,-.72,0,'#938c85');
-        if(!tunnel && (connected(roads,s,...dot(step*.5,b,0)) ||
-            Math.min(p.y-p.base,q.y-q.base)<.44))continue;
-        const h=tunnel?6:.96;
-        face(b,0,h,tunnel?'#ada9a4':concrete);
-        face(b-side*.04,.32,.54,tunnel?'#d69845':'#787978');
-        strip(b-side*.16,b+side*.18,h,white);
-        const [x,a,z]=dot(0,b,0),[X,A,Z]=dot(step,b,0);
-        roads.barrier(x,z,X,Z,.16,a,A);
+        // Clip the paint, physical collider and visible rail together in
+        // short intervals, then emit one contiguous piece per exposed edge.
+        const count=tunnel?1:Math.ceil(step/1.5);
+        let from=null;
+        for(let j=0;j<=count;j++){
+            const t=step*j/count;
+            const open=j===count || (!tunnel && connected(roads,s,...dot(t+step/(2*count),b+side*.18,0)));
+            if(!open){from??=t;continue;}
+            if(from===null)continue;
+            const left=from;from=null;
+            strip(b-side*.55,b-side*.4,.031,side<0 && s.one?gold:white,left,t);
+            if(!tunnel && Math.max(p.y-p.base,q.y-q.base)<.44)continue;
+            const h=tunnel?6:.96;
+            face(b,0,h,tunnel?'#ada9a4':concrete,left,t);
+            face(b-side*.04,.32,.54,tunnel?'#d69845':'#787978',left,t);
+            strip(b-side*.16,b+side*.18,h,white,left,t);
+            const [x,a,z]=dot(left,b,0),[X,A,Z]=dot(t,b,0);
+            roads.barrier(x,z,X,Z,.16,a,A);
+            if(!tunnel)m.box(...dot((left+t)/2,b-side*.07,.67),.34,.18,.2,gold,dx,dz);
+        }
         if(tunnel){
             face(b-side*.05,2.55,3.02,'#23788c');
             face(b-side*.05,3.06,3.14,'#f8eaca');
             strip(b*.72-.19,b*.72+.19,5.53,'#fff6cd',step*.14,step*.79);
             const [x,y,z]=dot(.3,b-side*.08,0);
             m.box(x,y,z,.17,5.5,.15,'#696873',dx,dz);
-        }else{
-            const [x,y,z]=dot(step*.5,b-side*.07,.67);
-            m.box(x,y,z,.34,.18,.2,gold,dx,dz);
         }
     }
     const turnaround=s.x>7900 && s.z< -6400 && s.len<6;
@@ -136,6 +169,7 @@ export function structures(roads,ground){
         const p=s.nodes[i];
         const id=key(cell(p.x/6),cell(p.z/6));
         if(!pavement.has(id))pavement.set(id,new Batch());
+        if(i===0)exitBoard(batch(s.X,s.Z),roads,s);
         span(batch(p.x,p.z),pavement.get(id),roads,s,i,ground);
     }
     return Array.from(batches.values(),m=>m.pack()).concat(
