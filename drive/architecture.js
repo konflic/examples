@@ -160,6 +160,18 @@ export function building(mesh,poly,height,lod,roads) {
             const w=Math.min(len-1,9);
             mesh.box(mx+nx*.08,ground-.3,mz+nz*.08,w,3.54,.22,'#345168',dx,dz);
             for(let j=-2;j<=2;j++)mesh.box(mx+nx*.22+dx*j*w/4,ground,mz+nz*.22+dz*j*w/4,.11,3.2,.12,'#dad8cd',dx,dz);
+            if(len>8 && h>7){
+                // Lit projecting blade sign, readable looking either way down the block.
+                const t=w*.41,px=mx+dx*t,pz=mz+dz*t;
+                const point=(side,d,y)=>[px+nx*d+dx*side*.108,ground+y,pz+nz*d+dz*side*.108];
+                mesh.box(px+nx*.8,ground+5.33,pz+nz*.8,.14,.12,1.7,'#353f4a',dx,dz);
+                mesh.box(px+nx*1.1,ground+4.08,pz+nz*1.1,.2,1.26,1.93,'#273241',dx,dz);
+                for(const side of [-1,1]){
+                    const a=clockwise=== (side>0)?1.99:.21,b=2.2-a;
+                    mesh.quad(point(side,a,4.22),point(side,b,4.22),point(side,b,5.17),point(side,a,5.17),
+                        'white',1,[(sign*240+1)/2048,185/2048,(sign*240+239)/2048,247/2048]);
+                }
+            }
             // Projecting striped awning and a lit display behind the storefront.
             const awning=(u,d,y)=>[mx+nx*d+dx*u,ground+y,mz+nz*d+dz*u];
             for(let k=0;k<16;k++){

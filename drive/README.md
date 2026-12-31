@@ -31,9 +31,15 @@ The local traffic simulation maintains up to 64 moving vehicles from 32 original
 
 The [Three.js WebGPU renderer](https://threejs.org/manual/en/webgpurenderer.html) selects WebGPU first and falls back to WebGL 2. Use `?webgl` to force the fallback. The compressed city loads once. A module worker decodes the data, builds spatial indexes and generates 160 m tiles on demand. The driver gets full detail nearby, lower resolution terrain and façades further out, then a skyline out to 1.6 km. Different entry and exit distances limit rebuilding near boundaries. Frustum culling, a shared façade atlas, merged geometry, painted shadows and a bounded tile cache limit rendering costs. The renderer caps queued WebGPU frames, scales resolution during motion and limits redraws to 20 Hz while parked with moving traffic. The driving step runs at 90 Hz with bounded catch-up.
 
+### Scenery
+
+The tile worker draws paths, service lanes, rail alignments, lawns and parking areas from the secondary map layer. A temporary one-metre mask excludes roads, buildings and course approaches from procedural ground cover, parked cars and industrial yards. The worker snaps shelters to curbs near mapped bus stops. Bicycles, market stands, vegetation, overhead cables, ships, cranes, grandstands and their occupants are illustrative. They share tile geometry and use simpler shapes at distance. The ships and spectators are static.
+
+Run `node tests/bay-scenery.mjs` to validate the secondary data, mesh attributes and trackside clearance.
+
 ## Data and assets
 
-- [City database](city.bin) and [road-adjusted terrain](height.bin) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from [BBBike SanFrancisco](https://download.bbbike.org/osm/bbbike/SanFrancisco/) on 2026-12-31. The derivative databases are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The transformation is in [city.py](tools/city.py).
+- [City database](city.bin), [secondary map features](places.bin) and [road-adjusted terrain](height.bin) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from [BBBike SanFrancisco](https://download.bbbike.org/osm/bbbike/SanFrancisco/) on 2026-12-31. The derivative databases are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The transformation is in [city.py](tools/city.py).
 - Relief uses [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/). United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. See [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - Bridge proportions draw on the Golden Gate Bridge, Highway and Transportation District's [design and construction statistics](https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/). The roadway follows mapped carriageways. The tower positions and suspension curves are approximations.
 - [NVIDIA SimReady Assets](https://huggingface.co/datasets/nvidia/simready-assets), NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The traffic cone and rain-covered trash can were extracted from USD, welded, decimated in Blender, rescaled and recolored.
@@ -54,9 +60,10 @@ for x in 653 654 655 656; do
     done
 done
 python3 "$ROOT/drive/tools/city.py" "$ROOT/drive"
+python3 "$ROOT/drive/tools/places.py" "$ROOT/drive"
 ```
 
-The live extract changes over time. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
+The live extract changes over time. [places.py](tools/places.py) writes gzip-compressed JSON with tagged ways and bus stops in whole metres. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
 
 From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
 

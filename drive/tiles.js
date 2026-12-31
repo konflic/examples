@@ -1,3 +1,6 @@
+import {harbor,cranes} from './harbor.js';
+import {trackside} from './trackside.js';
+import {loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk,overhead} from './places.js';
 import {addCircuits,driveway} from './circuits.js';
 import {paintCourse,courseObjects} from './course-art.js';
 import {lampHead} from './signals.js';
@@ -16,12 +19,12 @@ async function decode(file) {
 }
 
 async function init(){
-    const [[streets,buildings,parks,trees],buffer,texture,models]=await Promise.all([
+    const [[streets,buildings,parks,trees],buffer,texture,models,places]=await Promise.all([
         decode('city.bin').then(r=>r.json()),decode('height.bin').then(r=>r.arrayBuffer()),
         fetch('asphalt.jpg').then(r=>r.blob()).then(createImageBitmap.bind(self)),
-        fetch('props.json').then(r=>r.json())
+        fetch('props.json').then(r=>r.json()),decode('places.bin').then(r=>r.json())
     ]);
-    asphalt=texture;props=models;
+    asphalt=texture;props=models;loadPlaces(places);
     const data=new Int16Array(buffer);
     for(let i=1;i<data.length;i++) data[i]+=data[i-1];
     roads=network(streets);
@@ -170,7 +173,17 @@ function details(mesh,c,i,j,streets,lod,courses){
         }
         mesh.movable(start,x,y,z,idx?'bin':'cone');
     }
-    if(!lod)for(const course of courses)courseObjects(mesh,course,owns,height,prop);
+    const id=key(i,j);
+    const buildings=shadows.get(id)||[];
+    const clearFront=(x,z)=>!buildings.some(p=>contains(p,x,z));
+    const shelters=lod?[]:busStops(mesh,i,j,roads,height,shadow);
+    const atStop=(x,z)=>shelters.some(p=>Math.hypot(x-p[0],z-p[1])<3);
+    const parks=green.get(id)||[];
+    fillLand({mesh,c,i,j,roads,parks,cranes,blocks:buildings,streets:roads.grid.get(id)||[],height,lod,shadow});
+    for(const course of courses){
+        trackside(mesh,course,owns,height,shadow,lod,roads);
+        if(!lod)courseObjects(mesh,course,owns,height,prop);
+    }
     function tree(x,z,size,seed,isPalm=false){
         if(driveway(x,z,1))return;
         const y=height(x,z), rand=random(seed);
@@ -193,7 +206,6 @@ function details(mesh,c,i,j,streets,lod,courses){
             mesh.crown(x+Math.sin(k*1.05)*size*.21,y+size*(.6+rand()*.28),z+Math.cos(k*1.05)*size*.21,size*.18,size*.23,k%3===0?'#84a54f':color,rand);
         }
     }
-    const parks=green.get(key(i,j))||[];
     if(parks.length){
         const rng=random(key(i,j)*47);
         for(let k=0;k<52;k++){
@@ -212,6 +224,7 @@ function details(mesh,c,i,j,streets,lod,courses){
         if(type<3 || type>=8 || len<19)continue;
         const rand=random(s.seed*531);
         const angle=Math.atan2(dz,dx);
+        if(!lod && !courses.size)overhead(mesh,s,owns,height,roads);
         if(!lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,height,owns);
         for(const p of parking(s)){
             if(driveway(p.x,p.z,3))continue;
@@ -235,7 +248,7 @@ function details(mesh,c,i,j,streets,lod,courses){
             const offset=(w*.5+1.23)*side;
             for(let t=16+rand()*5;t<len-11;t+=14+rand()*7){
                 const X=x+dx*t-dz*offset,Z=z+dz*t+dx*offset;
-                if(driveway(X,Z,1))continue;
+                if(driveway(X,Z,1) || atStop(X,Z))continue;
                 const near=roads.nearest(X,Z);
                 if(near && near.d<near.s.w/2+.4)continue;
                 const choice=rand();
@@ -259,14 +272,20 @@ function details(mesh,c,i,j,streets,lod,courses){
                 }
             }
             if(lod)continue;
-            for(let u=14.8,n=0;u<len-12;u+=16,n++){
-                const d=side*(w/2+2.35);
+            for(let u=14.8,n=0;u<len-12;u+=9.5,n++){
+                const d=side*(w/2+2.18);
                 const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
-                if(!owns(px,pz) || driveway(px,pz,1))continue;
+                if(!owns(px,pz) || driveway(px,pz,1) || atStop(px,pz))continue;
                 const near=roads.nearest(px,pz);
                 if(near && near.d<near.s.w/2+1.9)continue;
+                if(!clearFront(px,pz) || !clearFront(px-dz*side*.62,pz+dx*side*.62))continue;
                 mesh.finish();
-                const start=mesh.p.length,kind=(n+s.seed+(side>0?1:0))%4;
+                const start=mesh.p.length,kind=(n*3+s.seed+(side>0?1:0))%8;
+                if(kind>=4){
+                    sidewalk(mesh,px,height(px,pz),pz,dx,dz,side,kind,s.seed+n);
+                    shadow(px+.25,pz+.42,1.28,.6,angle,.35);
+                    continue;
+                }
                 furniture(mesh,px,height(px,pz),pz,dx,dz,side,kind,s.seed+n);
                 mesh.movable(start,px,height(px,pz),pz,['bench','planter','papers','cabinet'][kind]);
                 shadow(px+.25,pz+.42,1.22,.55,angle,.28);
@@ -275,7 +294,7 @@ function details(mesh,c,i,j,streets,lod,courses){
             for(let u=13;u<len-12;u+=10.5){
                 const d=side*(w*.5+.52);
                 const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
-                if(!owns(px,pz) || driveway(px,pz,1))continue;
+                if(!owns(px,pz) || driveway(px,pz,1) || atStop(px,pz))continue;
                 mesh.finish();
                 const start=mesh.p.length,y=height(px,pz);
                 mesh.obstacles.push(px,pz,px,pz,u===13?.17:.05);
@@ -350,6 +369,7 @@ class TileBatch extends Batch {
 function tile({i,j,lod}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE, streets=roads.grid.get(id)||[];
     const mesh=new TileBatch();
+    harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,height,lod);
     for(const poly of blocks.get(id)||[]) if(lod<2 || poly[0]>=21){
         building(mesh,poly,height,lod,roads);
         mesh.finish();
@@ -369,7 +389,7 @@ function tile({i,j,lod}){
         const res=lod===0?2048:512;
         const canvas=new OffscreenCanvas(res,res),c=canvas.getContext('2d',{alpha:false});
         c.scale(res/SIZE,res/SIZE);c.translate(-x,-z);
-        c.fillStyle='#b9b29f';c.fillRect(x,z,SIZE,SIZE);
+        paintPlaces(c,id,x,z);
         for(const p of green.get(id)||[]){
             c.fillStyle=p[0]?'#5596a7':'#96b362';polygon(c,p);c.fill();
             if(!lod && !p[0]){
@@ -382,6 +402,7 @@ function tile({i,j,lod}){
                 c.restore();
             }
         }
+        paintFeatures(c,id);
         const courses=new Set(streets.filter(s=>s.course).map(s=>s.course));
         const city=courses.size?streets.filter(s=>!s.course):streets;
         pavement(c,city,x,z,lod);
