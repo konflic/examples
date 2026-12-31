@@ -1,15 +1,18 @@
 import {harbor,cranes} from './harbor.js';
 import {trackside} from './trackside.js';
-import {loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk,overhead} from './places.js';
-import {addCircuits,driveway} from './circuits.js';
+import {embeddedRails,loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk,overhead} from './places.js';
+import {apron,paintGarage,reserved} from './garages.js';
+import {prepare,profiles,cutPortals} from './levels.js';
+import {addCircuits,driveway as courseEntry} from './circuits.js';
 import {paintCourse,courseObjects} from './course-art.js';
 import {lampHead} from './signals.js';
-import {SIZE,cell,key,surface,network,parking,index,random} from './roads.js';
+import {SIZE,cell,key,terrain,surface,parking,index,random} from './roads.js';
 import {placeVehicle,vehicleGeometry} from './vehicles.js';
 import {furniture,paving,streetSign,label,lanterns,palm} from './streetscape.js';
 import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
+const driveway=(x,z,m)=>reserved(x,z,m)||courseEntry(x,z,m)||roads.onTrack(x,z,1.7+m);
 let roads,height,asphalt,props;
 
 async function decode(file) {
@@ -19,18 +22,19 @@ async function decode(file) {
 }
 
 async function init(){
-    const [[streets,buildings,parks,trees],buffer,texture,models,places]=await Promise.all([
+    const [[streets,buildings,parks,trees],buffer,texture,models,places,levels]=await Promise.all([
         decode('city.bin').then(r=>r.json()),decode('height.bin').then(r=>r.arrayBuffer()),
         fetch('asphalt.jpg').then(r=>r.blob()).then(createImageBitmap.bind(self)),
-        fetch('props.json').then(r=>r.json()),decode('places.bin').then(r=>r.json())
+        fetch('props.json').then(r=>r.json()),decode('places.bin').then(r=>r.json()),decode('levels.bin').then(r=>r.json())
     ]);
     asphalt=texture;props=models;loadPlaces(places);
     const data=new Int16Array(buffer);
     for(let i=1;i<data.length;i++) data[i]+=data[i-1];
-    roads=network(streets);
+    roads=prepare(streets,levels,terrain(data));
     addCircuits(roads,index);
-    height=surface(data,roads);
-    postMessage({streets,data});
+    height=apron(surface(data,roads));
+    profiles(roads,height);
+    postMessage({streets,data,levels});
     for(const [x,z] of trees) index(forest,[x,z],x,z,x,z,12);
     for(const list of [buildings,parks]) for(const p of list){
         let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity;
@@ -38,6 +42,11 @@ async function init(){
             const u=p[i]/=4,v=p[i+1]/=4;
             x=Math.min(x,u);z=Math.min(z,v);X=Math.max(X,u);Z=Math.max(Z,v);
         }
+        // The five pier footprints in the extract are tagged as buildings.
+        // Leave the through spans to the open steel frames.
+        const cx=(x+X)/2,cz=(z+Z)/2;
+        if(list===buildings && cx>4680 && cx<6210 && Math.abs(cz+1.18*(cx-4340)+2910)<40 &&
+            (p[0]===160 || p[0]===67))continue;
         if(list===parks) index(green,p,x,z,X,Z);
         else {
             for(let i=1,j=p.length-2;i<p.length;j=i,i+=2){
@@ -387,7 +396,7 @@ function tile({i,j,lod}){
     }
     if(lod<2){
         const res=lod===0?2048:512;
-        const canvas=new OffscreenCanvas(res,res),c=canvas.getContext('2d',{alpha:false});
+        const canvas=new OffscreenCanvas(res,res),c=canvas.getContext('2d');
         c.scale(res/SIZE,res/SIZE);c.translate(-x,-z);
         paintPlaces(c,id,x,z);
         for(const p of green.get(id)||[]){
@@ -404,11 +413,20 @@ function tile({i,j,lod}){
         }
         paintFeatures(c,id);
         const courses=new Set(streets.filter(s=>s.course).map(s=>s.course));
-        const city=courses.size?streets.filter(s=>!s.course):streets;
+        const city=streets.filter(s=>!s.layer && !s.course);
         pavement(c,city,x,z,lod);
+        embeddedRails(c,roads.tracks.get(id)||[]);
         for(const course of courses)paintCourse(c,course,asphalt);
+        c.save();c.strokeStyle='#1f294138';c.lineCap='round';
+        for(const s of streets)if(s.layer>0 && !s.bay){
+            c.lineWidth=s.w;
+            c.beginPath();c.moveTo(s.x+3,s.z+4);c.lineTo(s.X+3,s.Z+4);c.stroke();
+        }
+        c.restore();
         shade(c,shadows.get(id)||[]);
         details(mesh,c,i,j,city,lod,courses);
+        paintGarage(c);
+        cutPortals(c,streets);
         bitmap=canvas.transferToImageBitmap();
     }
     const geo=mesh.pack();

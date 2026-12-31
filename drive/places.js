@@ -1,3 +1,4 @@
+import {reserved} from './garages.js';
 import {SIZE,key,index,random} from './roads.js';
 
 const features=new Map(),stops=new Map();
@@ -83,7 +84,7 @@ function mask(x,z,id,parks,blocks,streets){
     }
     const pixels=c.getImageData(0,0,SIZE,SIZE).data;
     return (u,v)=>{
-        if(u<0 || v<0 || u>=SIZE || v>=SIZE)return 0;
+        if(reserved(x+u,z+v,4) || u<0 || v<0 || u>=SIZE || v>=SIZE)return 0;
         const r=pixels[4*(Math.floor(u)+SIZE*Math.floor(v))];
         return r%28===0?r/28:0;
     };
@@ -227,6 +228,7 @@ export function busStops(mesh,i,j,roads,height,shadow){
         const dx=side*s.dx,dz=side*s.dz;
         const X=near.px-dz*(s.w/2+2.05),Z=near.pz+dx*(s.w/2+2.05);
         if(Math.floor(X/SIZE)!==i || Math.floor(Z/SIZE)!==j)continue;
+        if(reserved(X,Z,4) || roads.onTrack?.(X,Z,4))continue;
         const match=roads.nearest(X,Z);
         if(!match || match.d<match.s.w/2+1.5 || centers.some(p=>Math.hypot(X-p[0],Z-p[1])<6))continue;
         const Y=height(X,Z);
@@ -359,4 +361,18 @@ export function overhead(mesh,s,owns,height,roads){
             }
         }
     }
+}
+
+// Rails embedded in the street have to be painted after the asphalt.
+export function embeddedRails(c,lines){
+    c.save();c.lineJoin='round';
+    for(const [route,points] of lines){
+        if(route==='C')continue;
+        c.beginPath();
+        for(const [x,z] of points)c.lineTo(x,z);
+        for(const [w,color] of [[1.82,'#292734'],[1.65,'#d7cdbf'],[1.39,'#302f35'],[1.22,'#686664']]){
+            c.strokeStyle=color;c.lineWidth=w;c.stroke();
+        }
+    }
+    c.restore();
 }

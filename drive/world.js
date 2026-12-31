@@ -1,10 +1,14 @@
+import {apron} from './garages.js';
+import {profiles,prepare} from './levels.js';
+import {structures} from './structures.js';
 import {addCircuits} from './circuits.js';
 import {Debris,knock} from './damage.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {SIZE,key,cell,network,index,terrain,surface,random} from './roads.js';
+import {SIZE,key,cell,index,terrain,surface,random} from './roads.js';
 import {goldenGate} from './bridge.js';
 import {Visibility,TileVisibility} from './visibility.js';
 import {aheadTiles} from './routes.js';
+import {Transit} from './transit.js';
 import {Traffic} from './traffic.js';
 import {Fleet} from './fleet.js';
 import {atlas} from './architecture.js';
@@ -54,10 +58,10 @@ export class World {
             worker.onmessage=({data})=>{
                 if(data.error)reject(Error(data.error));
                 else if(data.streets){
-                    this.roads=network(data.streets);
+                    this.roads=prepare(data.streets,data.levels,terrain(data.data));
                     addCircuits(this.roads,index);
                     this.rawHeight=terrain(data.data);
-                    this.height=surface(data.data,this.roads);
+                    this.height=apron(surface(data.data,this.roads));
                     resolve();
                 } else {
                     const target=this.requested.get(key(data.i,data.j));
@@ -78,12 +82,25 @@ export class World {
         this.sky.rotation.y=.6;
         this.sky.renderOrder=-10;
         this.scene.add(this.sky);
-        const water=new T.Mesh(new T.PlaneGeometry(23000,23000),bayWater());
+        const water=this.water=new T.Mesh(new T.PlaneGeometry(23000,23000),bayWater());
         water.rotation.x=-Math.PI/2;water.position.y=-.31;
         this.scene.add(water);
         await ready;
         const bridge=goldenGate(this.roads,this.height);
-        this.drivingHeight=bridge.height;
+        this.drivingHeight=this.roads.height=profiles(this.roads,bridge.height);
+        this.structures=structures(this.roads,this.height).map(data=>{
+            const mesh=new T.Mesh(geometry(data),this.walls);
+            mesh.geometry.computeBoundingSphere();
+            this.scene.add(mesh);
+            return mesh;
+        });
+        const stock=new Map();
+        this.transit=new Transit(this.roads,(shape,route)=>{
+            if(!stock.has(route))stock.set(route,geometry(shape));
+            const mesh=new T.Mesh(stock.get(route),this.walls);
+            this.scene.add(mesh);
+            return mesh;
+        });
         this.traffic=new Traffic(this.roads);
         this.debris=new Debris();
         this.scene.add(this.debris);
@@ -167,7 +184,7 @@ export class World {
             }
             const map=texture(bitmap);
             map.flipY=false;map.anisotropy=4;
-            group.add(new T.Mesh(ground,new T.MeshBasicMaterial({map})));
+            group.add(new T.Mesh(ground,new T.MeshBasicMaterial({map,alphaTest:.48})));
         }
         this.revision++;
         this.tiles.set(id,group);
@@ -176,6 +193,11 @@ export class World {
     }
     stream(car,dt=0){
         const {x,z,angle,v,steer,slip}=car;
+        this.water.visible=!car.garage || car.level>=1;
+        for(const m of this.structures){
+            const {center,radius}=m.geometry.boundingSphere;
+            m.visible=(center.x-x)**2+(center.z-z)**2<(radius+(this.reduced?960:1500))**2;
+        }
         if(Math.hypot(v,slip)>1){
             this.readiness.seconds+=dt;
             const dx=Math.sin(angle),dz=-Math.cos(angle);

@@ -1,7 +1,7 @@
 import {titles} from './course-art.js';
 import {ShapeUtils,Vector2,Color,IcosahedronGeometry} from '../vendor/three-0.187.0/three.core.js';
 import {paintLabels} from './streetscape.js';
-import {random} from './roads.js';
+import {random,clamp,key,cell} from './roads.js';
 
 const signs=['PACIFIC','MARKET','LA LUNA','COFFEE','BURGER','BAY CITY','HOTEL','BAKERY'];
 const accents=['#226565','#c2462c','#174875','#914232','#e08c32','#255149','#273849','#b65e44'];
@@ -56,6 +56,12 @@ export function atlas(){
         c.fillText(signs[k],k*240+120,1845,215);
     }
     paintLabels(c);titles(c);
+    ['P   PARKING','↑   UP','↓   DOWN','EXIT','TUNNEL'].forEach((title,i)=>{
+        const y=1897+i*17;
+        rect(1922,y,124,16,['#1555a4','#087654','#af5328','#1555a4','#176553'][i]);
+        c.font='bold 14px sans-serif';c.fillStyle='white';c.textAlign='center';
+        c.fillText(title,1984,y+13,115);
+    });
     return canvas;
 }
 
@@ -117,7 +123,15 @@ export function building(mesh,poly,height,lod,roads) {
         points.push(new Vector2(x,z));cx+=x;cz+=z;
     }
     cx/=points.length;cz/=points.length;
-    const roof=top+h, base=bottom-.65;
+    let base=bottom-.65;
+    for(const s of roads.grid.get(key(cell(cx),cell(cz)))||[])if(s.tunnel){
+        for(const {x,y:z} of points){
+            const t=clamp((x-s.x)*s.dx+(z-s.z)*s.dz,0,s.len);
+            if(Math.hypot(x-s.x-t*s.dx,z-s.z-t*s.dz)<s.w/2+3)
+                base=Math.max(base,s.elevation(t)+6.15);
+        }
+    }
+    const roof=Math.max(top+h,base+2);
     const clockwise=ShapeUtils.isClockWise(points);
     const taper=h===260 && Math.abs(x0-3248)<100 ? .02 : h===326?.66:1;
     const summit=([x,z])=>[cx+(x-cx)*taper,roof,cz+(z-cz)*taper];

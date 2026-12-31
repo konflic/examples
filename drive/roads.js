@@ -24,7 +24,7 @@ export function terrain(data) {
 export function surface(data,roads) {
     const raw=terrain(data);
     return (x,z)=>{
-        const y=raw(x,z), n=roads.nearest(x,z);
+        const y=raw(x,z), n=roads.nearest(x,z,null);
         if(!n)return y;
         const along=clamp(Math.min(n.t,n.s.len-n.t)/12,0,1);
         const across=clamp((n.s.w/2+6-n.d)/6,0,1);
@@ -41,28 +41,44 @@ export function index(grid,item,x,z,X=x,Z=z,pad=0) {
         }
 }
 
-export function network(streets) {
+export function network(streets,tags={}) {
     const grid = new Map(), all = [];
-    for(const [name,type,w,one,a,b,...pts] of streets) {
+    for(const [street,[name,type,w,one,a,b,...pts]] of streets.entries()) {
         for(let i=2;i<pts.length;i+=2){
             const x=pts[i-2]/10, z=pts[i-1]/10, X=pts[i]/10, Z=pts[i+1]/10;
             const len=Math.hypot(X-x,Z-z);
             if(len<.1) continue;
             const seg={name,type,w,one,x,z,X,Z,len,dx:(X-x)/len,dz:(Z-z)/len,
                 a:i===2?a:0,b:i===pts.length-2?b:0,seed:all.length+1};
+            if(tags[street]){
+                seg.layer=tags[street];seg.street=street;
+                seg.bay=name==='Dwight D. Eisenhower Highway' && len>1000 && x<6600;
+                seg.type=Math.max(8,type);
+            }
             index(grid,seg,x,z,X,Z,32);
             all.push(seg);
         }
     }
     junctions(all);
-    function nearest(x,z) {
+    function nearest(x,z,car) {
         let best=Infinity, result;
         for(const s of grid.get(key(cell(x),cell(z)))||[]){
+            if(car===null && s.layer)continue;
             const t=clamp((x-s.x)*s.dx+(z-s.z)*s.dz,0,s.len);
             const px=s.x+t*s.dx, pz=s.z+t*s.dz;
             const d=(x-px)**2+(z-pz)**2;
-            if(d<best){
-                best=d;
+            let score=d;
+            if(car && s.layer){
+                if(d>(s.w/2+.7)**2)continue;
+                const gap=Math.abs(s.elevation(t)-car.y);
+                if(gap>1.8)continue;
+                // Stay on a deck through crossings, but release at its end.
+                const end=t===0 || t===s.len;
+                score+=gap*gap*4-(car.road?.layer && !end?100:0);
+                if(!car.road?.layer && gap>.75)continue;
+            }
+            if(score<best){
+                best=score;
                 result={s,t,px,pz,d:Math.sqrt(d)};
             }
         }
@@ -126,7 +142,7 @@ function contacts(car,roads,dt){
             const impulse=closing*(light ? .12 : other ? .78 : 1.13);
             vx+=nx*impulse;vz+=nz*impulse;
             car.yaw*=light ? .92 : .45;
-            if(other){
+            if(other && !other.rail){
                 const kick=Math.min(10,closing*.46);
                 shove(other,-nx*kick,-nz*kick,(nx*other.dz-nz*other.dx)*kick*(f-.5)*1.5);
                 other.speed=(other.speed??Math.hypot(other.vx,other.vz))*.46;
@@ -138,18 +154,27 @@ function contacts(car,roads,dt){
     }
     const id=key(cell(car.x),cell(car.z));
     const local=roads.solids.get(id);
-    if(local)check(local.walls);
-    if(roads.rails && car.z< -5340 && car.x< -3100)check(roads.rails);
-    for(let i=cell(car.x-4);i<=cell(car.x+4);i++)for(let j=cell(car.z-4);j<=cell(car.z+4);j++){
-        const tile=roads.solids.get(key(i,j));
-        if(tile)check(tile.obstacles,tile);
+    roads.boundaries?.(car,segment);
+    if(!car.garage && !car.road?.layer){
+        if(local)check(local.walls);
+        if(roads.rails && car.z< -5340 && car.x< -3100)check(roads.rails);
+        for(let i=cell(car.x-4);i<=cell(car.x+4);i++)for(let j=cell(car.z-4);j<=cell(car.z+4);j++){
+            const tile=roads.solids.get(key(i,j));
+            if(tile)check(tile.obstacles,tile);
+        }
+        if(!roads.knock)for(const s of roads.grid.get(id)||[]){
+            if(Math.abs((car.x-s.x)*s.dz-(car.z-s.z)*s.dx)>s.w/2+3)continue;
+            s.parked??=parking(s);
+            for(const p of s.parked)segment(p.x-1.3*s.dx,p.z-1.3*s.dz,p.x+1.3*s.dx,p.z+1.3*s.dz,.92);
+        }
     }
-    if(!roads.knock)for(const s of roads.grid.get(id)||[]){
-        if(Math.abs((car.x-s.x)*s.dz-(car.z-s.z)*s.dx)>s.w/2+3)continue;
-        s.parked??=parking(s);
-        for(const p of s.parked)segment(p.x-1.3*s.dx,p.z-1.3*s.dz,p.x+1.3*s.dx,p.z+1.3*s.dz,.92);
+    for(const a of roads.transit||[]){
+        if(Math.abs(a.y-car.y)>2.6)continue;
+        const h=(a.length-a.width)*.5;
+        segment(a.x-a.dx*h,a.z-a.dz*h,a.x+a.dx*h,a.z+a.dz*h,a.width/2,a);
     }
     for(const a of roads.traffic||[]){
+        if(Math.abs(a.y-car.y)>2.6)continue;
         const half=a.length/2-a.width/2;
         segment(a.x-a.dx*half,a.z-a.dz*half,a.x+a.dx*half,a.z+a.dz*half,a.width/2,a);
     }
@@ -161,15 +186,19 @@ function contacts(car,roads,dt){
 }
 
 export function drive(car,keys,roads,height,dt) {
-    const near=roads.nearest(car.x,car.z);
-    const paved=near && near.d<=near.s.w/2;
-    car.offroad=!paved;
-    if(near){
-        car.road=near.s;
-        if(paved){car.safeX=near.px;car.safeZ=near.pz;}
+    car.y??=height(car.x,car.z,car);
+    if(!roads.locate?.(car)){
+        const near=roads.nearest(car.x,car.z,car);
+        const paved=near && near.d<=near.s.w/2;
+        car.offroad=!paved;
+        if(near){
+            car.road=near.s;
+            if(paved){car.safeX=near.px;car.safeZ=near.pz;}
+        }
+        car.y=height(car.x,car.z,car);
     }
     const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
-    const grade=(height(car.x+dx*2,car.z+dz*2)-height(car.x-dx*2,car.z-dz*2))/4;
+    const grade=(height(car.x+dx*2,car.z+dz*2,car)-height(car.x-dx*2,car.z-dz*2,car))/4;
     integrate(car,keys,grade,dt);
     const hit=contacts(car,roads,dt);
     rollWheels(car,dt);

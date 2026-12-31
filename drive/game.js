@@ -1,6 +1,7 @@
 import {circuits,timeLap,stopwatch} from './circuits.js';
 import {updateLights} from './signals.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
+import {garages,entrance,floorName} from './garages.js';
 import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
 import {Tracks} from './tracks.js';
@@ -72,7 +73,7 @@ function reset(){
 }
 const city=el('city');
 function cityMap(){
-    document.querySelector('.atlas p').textContent='Pick a road or a numbered drift course';
+    document.querySelector('.atlas p').textContent='Pick a road, drift course or P for parking';
     const c=city.getContext('2d');
     c.setTransform(1,0,0,1,0,0);
     c.fillStyle='#15394b';c.fillRect(0,0,950,950);
@@ -93,13 +94,18 @@ function cityMap(){
         c.beginPath();c.arc(x,z,265,0,Math.PI*2);c.fill();c.stroke();
         c.fillStyle='#162337';c.textAlign='center';c.font='bold 360px Arial';c.fillText(i+1,x,z+125);
     }
+    for(const g of garages){
+        c.fillStyle='#1470be';c.fillRect(g.x-216,g.z-216,432,432);
+        c.fillStyle='white';c.textAlign='center';c.font='bold 360px Arial';c.fillText('P',g.x,g.z+128);
+    }
     c.fillStyle='#ff7525';c.strokeStyle='white';c.lineWidth=60;
     c.beginPath();c.arc(car.x,car.z,185,0,Math.PI*2);c.fill();c.stroke();
 }
-function relocate(x,z,angle){
+function relocate(x,z,angle,exact=false){
     car=spawn(world.roads,x,z,angle);
+    if(exact)Object.assign(car,{x,z,angle});
     heading=car.angle;trip=0;tracks.clearTracks();
-    world.traffic.cars.length=0;world.traffic.clock=0;
+    world.traffic.cars.length=0;world.traffic.clock=0;world.traffic.time=0;
     dialog.close();
     loaded=false;el('loading').style.display='grid';
     world.stream(car);
@@ -111,6 +117,7 @@ city.onclick=e=>{
     for(const course of circuits){
         if(Math.hypot(course.spawn[0]-x,course.spawn[1]-z)<345)return relocate(...course.spawn);
     }
+    for(const g of garages)if(Math.hypot(x-g.x,z-g.z)<325)return relocate(...entrance(g),true);
     let best=250,spot;
     for(const s of world.roads.all){
         const t=Math.max(0,Math.min(s.len,(x-s.x)*s.dx+(z-s.z)*s.dz));
@@ -154,6 +161,8 @@ function controls(){
         if(!e.target.value)return;
         const v=e.target.value;
         if(v.startsWith('course-'))relocate(...circuits[Number(v.slice(7))].spawn);
+        else if(v.startsWith('garage-'))relocate(...entrance(garages[Number(v.slice(7))]),true);
+        else if(v.startsWith('via-'))relocate(...v.slice(4).split(',').map(Number));
         else relocate(...v.split(',').map(Number));
         e.target.value='';
     };
@@ -165,7 +174,7 @@ function minimap(){
     c.save();c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.clip();
     c.fillStyle='#111f2ce0';c.fillRect(-105,-105,210,210);
     c.rotate(-car.angle);
-    const zoom=car.road.course ? .46 : .34;
+    const zoom=car.garage?1.35:car.road.course ? .46 : .34;
     c.scale(zoom,zoom);c.translate(-car.x,-car.z);
     const nearby=new Set();
     for(let i=cell(car.x)-2;i<=cell(car.x)+2;i++)for(let j=cell(car.z)-2;j<=cell(car.z)+2;j++){
@@ -184,6 +193,20 @@ function minimap(){
         for(const s of nearby)if(s.course===course){c.moveTo(s.x,s.z);c.lineTo(s.X,s.Z);}
         c.stroke();
     }
+    for(const g of garages){
+        c.fillStyle='#267dac';c.fillRect(g.x-40,g.z-24,80,48);
+        c.fillRect(g.x-38,g.z+24*g.side,20,(g.depth-24)*g.side);
+        if(car.garage){
+            c.fillStyle='#a7d8ed';
+            for(const side of [-1,1])c.fillRect(g.x-16,g.z+side*15-5,32,10);
+        }
+    }
+    c.strokeStyle='#ffcb54';c.lineWidth=7;
+    for(const a of world.roads.transit){
+        const r=a.length*.5;
+        c.beginPath();c.moveTo(a.x-r*a.dx,a.z-r*a.dz);
+        c.lineTo(a.x+r*a.dx,a.z+r*a.dz);c.stroke();
+    }
     c.restore();
     c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.strokeStyle='#ffffffbb';c.lineWidth=1.6;c.stroke();
     c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle='#ff7525';
@@ -198,6 +221,11 @@ function hud(){
     el('street').textContent=car.offroad?'Off road':car.road.name||'San Francisco';
     const course=car.road.course;
     el('cityLabel').textContent=course && !car.offroad ? Math.round(course.length)+' M · DRIFT COURSE' : 'SAN FRANCISCO, CA';
+    if(car.garage){
+        el('cityLabel').textContent='PARKING  ·  '+(Number.isInteger(car.level)?floorName(car.level):
+            floorName(Math.floor(car.level))+' ↔ '+floorName(Math.ceil(car.level)));
+    }else if(car.road.tunnel)el('cityLabel').textContent='TUNNEL';
+    else if(car.road.layer)el('cityLabel').textContent='ELEVATED ROAD';
     el('lap').hidden=!car.lap;
     if(car.lap){
         el('timer').textContent=stopwatch(car.lap.elapsed);
@@ -234,7 +262,7 @@ function hud(){
     minimap();
 }
 function position(dt){
-    const {x,z,angle,v}=car,h=world.drivingHeight;
+    const {x,z,angle,v}=car,h=(u,w)=>world.drivingHeight(u,w,car);
     const dx=Math.sin(angle),dz=-Math.cos(angle),y=h(x,z);
     const grade=Math.atan((h(x+dx*2,z+dz*2)-h(x-dx*2,z-dz*2))/4);
     const roll=Math.atan((h(x-dz,z+dx)-h(x+dz,z-dx))/2);
@@ -252,12 +280,22 @@ function position(dt){
     heading=Math.abs(course-heading)<.00001 ? course : heading+(course-heading)*(1-Math.exp(-dt*8));
     const a=mode===1?angle:mode===3?angle+.93:heading;
     const reach=[7.55,-.56,12,6.35][mode];
-    const distance=chaseDistance(world.roads,x,z,a,reach);
-    const lift=[3.04,1.51,5.3,1.94][mode];
+    const inside=car.garage || car.road.tunnel;
+    let distance=inside?Math.min(6.6,reach):chaseDistance(world.roads,x,z,a,reach);
+    const lift=Math.min(inside?2.68:5.3,[3.04,1.51,5.3,1.94][mode]);
+    if(inside && distance>0){
+        const dx=-Math.sin(a),dz=Math.cos(a);
+        world.roads.boundaries(car,(u,w,U,W,r)=>{
+            const det=dx*(W-w)-dz*(U-u);
+            if(Math.abs(det)<.001)return;
+            const d=((u-x)*(W-w)-(w-z)*(U-u))/det,t=((u-x)*dz-(w-z)*dx)/det;
+            if(t>=0 && t<=1 && d>0)distance=Math.min(distance,Math.max(.5,d-r-.28));
+        });
+    }
     const slope=grade*Math.cos(a-angle)+roll*Math.sin(a-angle);
     const X=x-Math.sin(a)*distance,Z=z+Math.cos(a)*distance;
     view.position.set(X,Math.max(h(X,Z)+1.2,y+lift-Math.tan(slope)*distance),Z);
-    const pitch=mode!==1 && distance<reach ? Math.atan2(lift-1,distance+2) : [.175,.105,.27,.15][mode];
+    const pitch=mode!==1 && distance<(inside?6.6:reach) ? Math.atan2(lift-1,distance+2) : [inside?.21:.175,.105,.27,.15][mode];
     view.rotation.set(slope-pitch,-a,0,'YXZ');
     view.fov=Math.max(57,Math.min(96,80/view.aspect**.6))+Math.abs(v)*.16;
     view.updateProjectionMatrix();
@@ -287,6 +325,7 @@ function frame(time){
         loaded=true;el('loading').style.display='none';
     }
     if(dialog.open){sample=frames=0;return;}
+    world.transit.update(car,world.height,world.traffic.time);
     elapsed+=dt;
     while(elapsed>=1/90){
         world.traffic.step(car,1/90);

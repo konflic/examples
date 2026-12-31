@@ -14,6 +14,13 @@ classes = dict(motorway=9, trunk=8, primary=7, secondary=6, tertiary=5,
                residential=4, unclassified=3, living_street=2, service=1)
 roads, buildings, parks, lights, trees = [], [], [], set(), []
 degree = Counter()
+bridges, tunnels, rail = {}, [], []
+# Surface stretches of Muni and the Peninsula corridor, ordered by direction.
+routes = {331003151:'F',160305461:'F',122595702:'E',706534251:'E',
+          142961070:'C',144783747:'C',685523690:'T',145486768:'T',
+          401138586:'N',158628364:'N',119709558:'Caltrain',8920472:'Caltrain',
+          639288326:'Caltrain',389800281:'Caltrain'}
+bores = {8921175:9,26938250:9,417099350:13,23874453:7.25,59766608:7.25}
 class Extract(osmium.SimpleHandler):
     def node(self, n):
         if n.tags.get('highway') == 'traffic_signals':
@@ -29,10 +36,17 @@ class Extract(osmium.SimpleHandler):
         road = classes.get(kind, 3 if kind.endswith('_link') else 0)
         house = 'building' in t and t['building'] != 'no'
         green = t.get('leisure') in ('park','garden','golf_course','pitch') or t.get('landuse') in ('grass','forest','recreation_ground','cemetery') or t.get('natural') in ('wood','scrub','grassland','water')
-        if not (road or house or green) or len(w.nodes)<2:
+        if not (road or house or green or w.id in bores or w.id in routes) or len(w.nodes)<2:
             return
         coords = [project(n) for n in w.nodes if n.location.valid()]
         if not coords or max(map(abs, coords[0])) > 8250:
+            return
+        if w.id in routes:
+            rail.append([routes[w.id],coords])
+            return
+        if w.id in bores:
+            tunnels.append([t.get('name'),8,bores[w.id],int(w.id!=417099350),0,0,
+                            *[round(v*10) for p in coords for v in p]])
             return
         if house or green:
             if len(coords)<4 or coords[0]!=coords[-1]:
@@ -62,14 +76,16 @@ class Extract(osmium.SimpleHandler):
             width = max((0,4,6,9,11,12,13,14,10,10)[road], min(24, n*3+(4 if 3<=road<=7 else 0)))
             if oneway and road<=7 and n<3:
                 width = min(width,10)
-            roads.append((t.get('name',''),road,width,int(oneway),coords))
+            roads.append((t.get('name',''),road,width,int(oneway),coords,
+                          int(t.get('layer','1')) if t.get('bridge') in ('yes','viaduct')
+                          and t.get('name')!='Golden Gate Bridge' else 0))
             for a,b in zip(coords,coords[1:]):
                 degree[a]+=1
                 degree[b]+=1
 
 Extract().apply_file('sf.pbf',locations=True)
 streets = []
-for name,kind,width,oneway,pts in roads:
+for name,kind,width,oneway,pts,layer in roads:
     start = 0
     for end,b in enumerate(pts[1:],1):
         if degree[b] < 3 and end<len(pts)-1 and b not in lights:
@@ -81,8 +97,13 @@ for name,kind,width,oneway,pts in roads:
         def junction(p):
             return 2 if p in lights else int(degree[p]>=3)
         coords = list(line.coords)
+        if layer:
+            bridges[len(streets)] = layer
         streets.append([name,kind,width,oneway,junction(coords[0]),junction(coords[-1]),
                         *[round(v*10) for p in coords for v in p]])
+
+with gzip.GzipFile(sys.argv[1]+'/levels.bin','wb',mtime=0) as f:
+    f.write(json.dumps([bridges,tunnels,rail],separators=(',',':')).encode())
 
 # Resample at 8 m. Pull the surface toward the road centreline to soften cross-slopes.
 src = np.vstack([np.hstack([np.array(Image.open(f'{x}-{y}.png')) for x in range(653,657)]) for y in range(1582,1585)]).astype(float)

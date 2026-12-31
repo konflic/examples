@@ -128,6 +128,7 @@ export class Traffic {
                 approach(a,this.time);
                 a.speed=Math.min(a.speed,Math.sqrt(7*a.stopDistance));
                 place(a);
+                a.y=roads.height?.(a.x,a.z,a);
                 const d=Math.hypot(a.x-car.x,a.z-car.z);
                 if(d<(fresh?32:195) || d>490)continue;
                 if(cars.some(b=>Math.hypot(a.x-b.x,a.z-b.z)<16))continue;
@@ -163,9 +164,20 @@ export class Traffic {
             const turn=a.next && a.dx*a.next.dx+a.dz*a.next.dz<.8;
             if(turn)target=Math.min(target,5+Math.max(0,remaining-7)*.4);
             if(!a.next)target=Math.min(target,Math.sqrt(Math.max(0,9*(remaining-5))));
+            for(const train of this.roads.transit||[]){
+                if(Math.abs(a.y-train.y)>2.6)continue;
+                for(const t of [0,.8,1.6]){
+                    const x=train.x+train.vx*t-a.x,z=train.z+train.vz*t-a.z;
+                    const ahead=x*a.dx+z*a.dz;
+                    const cross=Math.abs(a.dx*z-a.dz*x);
+                    const width=Math.abs(a.dx*train.dz-a.dz*train.dx)*train.length/2;
+                    if(ahead>0 && ahead<44 && cross<width+(a.width+train.width)*.5)
+                        target=Math.min(target,Math.max(0,(ahead-(train.length+a.length)*.5-2)*.75));
+                }
+            }
             for(let i=-1;i<cars.length;i++){
                 const b=i<0?car:cars[i];
-                if(a===b)continue;
+                if(a===b || Math.abs(a.y-b.y)>2.6)continue;
                 const x=b.x-a.x,z=b.z-a.z;
                 if(Math.abs(x)>46 || Math.abs(z)>46)continue;
                 const forward=x*a.dx+z*a.dz;
@@ -211,10 +223,11 @@ export class Traffic {
             place(a);
             a.vx=a.dx*a.speed;a.vz=a.dz*a.speed;
             displace(a,dt);
+            a.y=this.roads.height?.(a.x,a.z,a);
         }
         for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){
             const a=cars[i],b=cars[j];
-            if(Math.abs(a.x-b.x)>12 || Math.abs(a.z-b.z)>12)continue;
+            if(Math.abs(a.y-b.y)>2.6 || Math.abs(a.x-b.x)>12 || Math.abs(a.z-b.z)>12)continue;
             collide(a,b,this.roads.onImpact);
         }
     }

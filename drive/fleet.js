@@ -35,9 +35,10 @@ export class Fleet extends T.Mesh {
         g.index.clearUpdateRanges();
         for(const a of cars){
             const {x,z,dx,dz,length,slot}=a;
-            const y=height(x,z),r=length*.5;
-            const grade=(height(x+dx*r,z+dz*r)-height(x-dx*r,z-dz*r))/length;
-            const camber=(height(x-dz,z+dx)-height(x+dz,z-dx))*.5;
+            const h=(u,v)=>height(u,v,a);
+            const y=h(x,z),r=length*.5;
+            const grade=(h(x+dx*r,z+dz*r)-h(x-dx*r,z-dz*r))/length;
+            const camber=(h(x-dz,z+dx)-h(x+dz,z-dx))*.5;
             const radius=r+a.width*.5, rise=Math.abs(grade)*r+Math.abs(camber)*a.width+.6;
             box.min.set(x-radius,y-rise,z-radius);
             box.max.set(x+radius,y+a.height+rise,z+radius);

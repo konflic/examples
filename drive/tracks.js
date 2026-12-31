@@ -39,7 +39,7 @@ export class Tracks extends T.Mesh {
             for(const edge of [-.115,.115]){
                 const d=side*halfTrack+edge;
                 const px=point.x-point.dz*d,pz=point.z+point.dx*d;
-                position.setXYZ(i,px,height(px,pz)+.035,pz);
+                position.setXYZ(i,px,height(px,pz,car)+.035,pz);
                 color.setXYZW(i++,.012,.01,.018,point.alpha);
             }
         }
