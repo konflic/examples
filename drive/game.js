@@ -9,7 +9,9 @@ import {World,coupe} from './world.js';
 import {Tracks} from './tracks.js';
 import {radius} from './dynamics.js';
 
-const tracks=new Tracks();
+import {TireSmoke} from './smoke.js';
+
+const tracks=new Tracks(), smoke=new TireSmoke();
 
 const el=id=>document.getElementById(id);
 const world=new World(), dialog=document.querySelector('dialog');
@@ -78,7 +80,7 @@ function reset(){
     car=spawn(world.roads,car.safeX,car.safeZ,car.angle);
     car.setup=tuning.saved;
     heading=car.angle;
-    tracks.prev=null;
+    tracks.prev=null;smoke.clearSmoke();
     notify('Back on the road');
 }
 const city=el('city');
@@ -115,7 +117,7 @@ function relocate(x,z,angle,exact=false){
     car=spawn(world.roads,x,z,angle);
     car.setup=tuning.saved;
     if(exact)Object.assign(car,{x,z,angle});
-    heading=car.angle;trip=0;tracks.clearTracks();
+    heading=car.angle;trip=0;tracks.clearTracks();smoke.clearSmoke();
     world.traffic.cars.length=0;world.traffic.clock=0;world.traffic.time=0;
     dialog.close();
     loaded=false;el('loading').style.display='grid';
@@ -361,6 +363,7 @@ function frame(time){
         if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
         timeLap(car,1/90);
         tracks.step(car,world.drivingHeight);
+        smoke.step(car,world.drivingHeight,1/90);
         world.debris.step(1/90);
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));
         if(edge>8120 || (car.offroad && world.drivingHeight(car.x,car.z)<-.38)){
@@ -392,6 +395,7 @@ function frame(time){
     for(const tile of world.tiles.values())if(tile.lights && tile.visibility.mesh.visible)
         updateLights(tile.lights,tile.visibility.mesh.geometry.attributes.color,world.traffic.time);
     world.fleet.update(world.traffic.cars,world.drivingHeight,world.visibility);
+    smoke.update();
     world.debris.update();
     renderer.render(world.scene,view);
     trackFrame();
@@ -411,7 +415,7 @@ async function start(){
     const [,gt,sport]=await Promise.all([world.init(),supercar(world.scene),coupe(world.scene),renderer.init()]);
     finishCars([gt,sport]);
     el('backend').textContent=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';
-    world.scene.add(tracks);
+    world.scene.add(tracks,smoke);
     car=spawn(world.roads);heading=car.angle;
     tuning=new Tuning([gt,sport],world,message=>{
         model=tuning.car;

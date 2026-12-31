@@ -81,3 +81,22 @@ tracks.clearTracks();
 tracks.step(left,flat);
 assert(!tracks.visible && tracks.geometry.drawRange.count===0);
 console.log('Drift entry, grip recovery, countersteer, wheel rotation and skid marks passed');
+
+const {TireSmoke}=await import('../drive/smoke.js');
+const smoke=new TireSmoke();
+function emit(car,n){
+    for(let i=0;i<n;i++)smoke.step(car,flat,1/90);
+    smoke.update();
+}
+emit(carAt(18),90);
+assert(!smoke.visible);
+emit(slide(),75);
+assert(smoke.visible && smoke.geometry.drawRange.count>0);
+assert(smoke.geometry.attributes.position.array.every(Number.isFinite));
+emit(carAt(0),100);
+assert(!smoke.visible);
+emit({...carAt(9),wheelspin:6},50);
+assert(smoke.visible);
+smoke.clearSmoke();
+assert(!smoke.visible && smoke.geometry.drawRange.count===0);
+console.log('Smoke onset, decay, wheelspin and reset passed');
