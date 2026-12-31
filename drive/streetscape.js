@@ -8,7 +8,7 @@ const labels=['STOP','California','Powell','Hyde','Taylor','Mason','Jones','Stoc
 export function paintLabels(c){
     for(let i=0;i<labels.length;i++){
         const x=i%10*192,y=1872+Math.floor(i/10)*43;
-        c.fillStyle='#fffcde';c.fillRect(x,y,190,40);
+        c.fillStyle=i===0?'#be352a':'#fffcde';c.fillRect(x,y,190,40);
         c.fillStyle=i===0?'#be352a':'#155d55';c.fillRect(x+2,y+2,186,36);
         c.fillStyle='white';c.font='bold 29px sans-serif';c.textAlign='center';
         c.fillText(labels[i],x+95,y+30,178);
@@ -25,7 +25,27 @@ export function label(mesh,id,x,y,z,dx,dz,width,h){
 export function streetSign(mesh,name,x,y,z,dx,dz){
     const id=labels.indexOf(name.replace(/^The /,'').replace(/ (Street|Avenue|Boulevard|Drive|Road)$/,''));
     if(id<1)return;
-    for(const s of [-1,1])label(mesh,id,x-dz*s*.084,y,z+dx*s*.084,dx*s,dz*s,1.8,.4);
+    // The square post is 18 cm across. Clear even the diagonal of a
+    // rotated post with a collar and a separate blade on either side.
+    mesh.box(x,y+.075,z,.19,.25,.302,'#46525c',dx,dz);
+    for(const s of [-1,1]){
+        const u=-dz*s,v=dx*s;
+        mesh.box(x+u*.166,y,z+v*.166,1.8,.4,.034,'#187e60',dx,dz);
+        label(mesh,id,x+u*.19,y,z+v*.19,dx*s,dz*s,1.8,.4);
+    }
+}
+
+export function stopSign(mesh,x,y,z,dx,dz){
+    mesh.box(x,y-.13,z,.295,.26,.14,'#536268',dx,dz);
+    const point=(i,r,d)=>{
+        const angle=(i+.5)*Math.PI/4,w=Math.cos(angle)*r;
+        return [x-d*dx-w*dz,y+Math.sin(angle)*r,z-d*dz+w*dx];
+    };
+    for(const [r,d,color] of [[.435,.154,'#f4f3df'],[.403,.16,'#be352a']]){
+        for(let i=1;i<7;i+=2)
+            mesh.quad(point(0,r,d),point(i,r,d),point(i+1,r,d),point(i+2,r,d),color);
+    }
+    label(mesh,0,x-dx*.167,y-.124,z-dz*.167,-dz,dx,.685,.248);
 }
 
 export function paving(c,w,len,seed,a,b){

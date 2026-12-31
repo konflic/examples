@@ -11,7 +11,7 @@ import {lampHead} from './signals.js';
 import {SIZE,cell,key,terrain,surface,parking,index,random} from './roads.js';
 import {roadMeshHeight} from './road-contact.js';
 import {parkedCar} from './vehicles.js';
-import {furniture,paving,streetSign,label,lanterns,palm} from './streetscape.js';
+import {furniture,paving,streetSign,stopSign,lanterns,palm} from './streetscape.js';
 import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
@@ -345,24 +345,17 @@ function details(mesh,c,i,j,streets,lod,courses){
             const y=streetHeight(X,Z);
             shadow(X,Z,.61,.5,0,.4);
             mesh.obstacles.push(X,Z,X,Z,.11);
-            mesh.box(X,y,Z,.18,control.signal?5.8:3.2,.18,'#536268');
-            mesh.box(X,y+2.67,Z,1.8,.4,.15,'#187e60',dx,dz);
+            mesh.box(X,y,Z,.18,control.signal?5.8:3.56,.18,'#536268');
             streetSign(mesh,s.name,X,y+2.67,Z,dx,dz);
             const cross=streets.find(o=>o.name!==s.name && o.name && (
                 (o.x===x && o.z===z || o.X===x && o.Z===z) && side<0 ||
                 (o.x===s.X && o.z===s.Z || o.X===s.X && o.Z===s.Z) && side>0));
-            if(cross){
-                mesh.box(X,y+3.1,Z,1.8,.4,.15,'#187e60',-dz,dx);
-                streetSign(mesh,cross.name,X,y+3.1,Z,-dz,dx);
-            }
+            if(cross)streetSign(mesh,cross.name,X,y+3.3,Z,-dz,dx);
             if(control.signal){
                 mesh.box(X+dz*side*2.35,y+5.52,Z-dx*side*2.35,.17,.2,4.8,'#46525c',dx,dz);
                 const x1=X+dz*side*4.33,z1=Z-dx*side*4.33;
                 lampHead(mesh,x1,y+4.05,z1,dx*side,dz*side,control.offset);
-            }else{
-                mesh.box(X,y+1.67,Z,.1,.76,.76,'#c94337',dx,dz);
-                label(mesh,0,X-dx*side*.061,y+1.88,Z-dz*side*.061,-dz*side,dx*side,.74,.34);
-            }
+            }else stopSign(mesh,X,y+2.05,Z,dx*side,dz*side);
         }
     }
     return grass;

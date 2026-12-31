@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {streetSign,stopSign} from '../drive/streetscape.js';
 import {Batch} from '../drive/architecture.js';
 import {blocksAccess,loadLayout,shopAt,snapFixture,streetLayout} from '../drive/layout.js';
 import {network,index} from '../drive/roads.js';
@@ -35,6 +36,24 @@ function check(m){
     assert(m.uv.length===m.p.length*2/3);
     assert(m.idx.every(i=>i>=0 && i<m.p.length/3));
     assert(m.obstacles.every(Number.isFinite));
+}
+for(const angle of [0,Math.PI/4,.7,-1.23]){
+    const m=new TestBatch(),dx=Math.cos(angle),dz=Math.sin(angle);
+    streetSign(m,'Unnamed',0,2.67,0,dx,dz);
+    assert.equal(m.p.length,0,'no empty name plates');
+    streetSign(m,'Broadway',0,2.67,0,dx,dz);
+    streetSign(m,'Stockton Street',0,3.3,0,-dz,dx);
+    stopSign(m,0,2.05,0,dx,dz);
+    check(m);
+    let labeled=0;
+    for(let i=0;i<m.uv.length/2;i++)if(m.uv[2*i]<.95){
+        const [x,y,z]=m.p.slice(i*3,i*3+3);
+        const along=x*dx+z*dz;
+        const clearance=y<2.6?-along:y<3.09?Math.abs(z*dx-x*dz):Math.abs(along);
+        assert(clearance>Math.SQRT2*.09+.02,'text clears square post');
+        labeled++;
+    }
+    assert.equal(labeled,20,'two double-sided street names and one stop face');
 }
 let count=0;
 for(const c of circuits){
