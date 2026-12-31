@@ -1,5 +1,6 @@
 import {SIZE,cell,key,surface,network,parking,index,random} from './roads.js';
 import {placeVehicle,vehicleGeometry} from './vehicles.js';
+import {furniture,paving,streetSign,label,lanterns,palm} from './streetscape.js';
 import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
@@ -61,7 +62,7 @@ function pavement(c,streets,x,z,lod){
         }
     }
     c.lineCap='butt';
-    for(const {x,z,dx,dz,w,len,one,a,b,type,name} of streets){
+    for(const {x,z,dx,dz,w,len,one,a,b,type,name,seed} of streets){
         if(len<5)continue;
         c.save();c.transform(dx,dz,-dz,dx,x,z);
         const start=a?10:0,end=len-(b?10:0);
@@ -83,9 +84,8 @@ function pavement(c,streets,x,z,lod){
             }
         }
         if(lod===0 && type>=3 && type<8){
+            if(len>21)paving(c,w,len,seed);
             for(const side of [-1,1]){
-                c.fillStyle='#867f75';
-                for(let t=10;t<len-10;t+=2.4)c.fillRect(t,side*w/2,.055,side*3.1);
                 c.fillStyle='#beb8ad';
                 c.fillRect(7,side*(w/2+2.7),len-14,.05);
                 c.fillStyle='#c3493e';
@@ -113,8 +113,12 @@ function shade(c,polys){
         for(let i=1;i<p.length;i+=2){
             const j=i+2<p.length?i+2:1;
             const x=p[i],z=p[i+1],X=p[j],Z=p[j+1];
-            if((X-x)*dz<(Z-z)*dx)continue;
-            path.moveTo(x,z);path.lineTo(X,Z);path.lineTo(X+dx,Z+dz);path.lineTo(x+dx,z+dz);path.closePath();
+            if((X-x)*dz>(Z-z)*dx){
+                path.moveTo(x,z);path.lineTo(X,Z);path.lineTo(X+dx,Z+dz);path.lineTo(x+dx,z+dz);
+            }else{
+                path.moveTo(X,Z);path.lineTo(x,z);path.lineTo(x+dx,z+dz);path.lineTo(X+dx,Z+dz);
+            }
+            path.closePath();
         }
     }
     c.fill(path);
@@ -160,7 +164,7 @@ function details(mesh,c,i,j,streets,lod){
             mesh.idx.push(n,n+1,n+2);
         }
     }
-    function tree(x,z,size,seed){
+    function tree(x,z,size,seed,isPalm=false){
         const y=height(x,z), rand=random(seed);
         shadow(x+size*.25,z+size*.42,size*.39,size*.31,.91,.34);
         shadow(x,z,1.05,.86,0,.37);
@@ -168,12 +172,17 @@ function details(mesh,c,i,j,streets,lod){
         if(!owns(x,z))return;
         mesh.finish();
         mesh.obstacles.push(x,z,x,z,.17);
+        if(isPalm)return palm(mesh,x,y,z,seed);
         mesh.box(x,y-.2,z,.33,size*.72,.33,'#6d5641');
         if(!lod)mesh.box(x,y-.07,z,1.14,.11,1.14,'#635852');
+        if(!lod)for(const side of [-1,1]){
+            const p=(u,v)=>[x+side*size*u,y+size*v,z+size*u*.53];
+            mesh.quad(p(-.017,.28),p(.02,.28),p(.18,.62),p(.157,.62),'#5f4834');
+        }
         const color=['#80a643','#5e9348','#a6b950','#569269','#658948'][Math.floor(rand()*5)];
         mesh.crown(x,y+size*.79,z,size*.315,size*.39,color,rand);
         if(!lod)for(let k=0;k<6;k++){
-            mesh.crown(x+Math.sin(k*1.05)*size*.21,y+size*(.6+rand()*.28),z+Math.cos(k*1.05)*size*.21,size*.18,size*.23,color,rand);
+            mesh.crown(x+Math.sin(k*1.05)*size*.21,y+size*(.6+rand()*.28),z+Math.cos(k*1.05)*size*.21,size*.18,size*.23,k%3===0?'#84a54f':color,rand);
         }
     }
     const parks=green.get(key(i,j))||[];
@@ -195,6 +204,7 @@ function details(mesh,c,i,j,streets,lod){
         if(type<3 || type>=8 || len<19)continue;
         const rand=random(s.seed*531);
         const angle=Math.atan2(dz,dx);
+        if(!lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,height,owns);
         for(const p of parking(s)){
             shadow(p.x+.19,p.z+.28,2.72,1.36,angle,.6);
             if(!owns(p.x,p.z))continue;
@@ -213,11 +223,17 @@ function details(mesh,c,i,j,streets,lod){
                 const near=roads.nearest(X,Z);
                 if(near && near.d<near.s.w/2+.4)continue;
                 const choice=rand();
-                if(choice<.59) tree(X,Z,5.3+rand()*3.6,Math.round(t*55+X));
+                if(choice<.59) tree(X,Z,5.3+rand()*3.6,Math.round(t*55+X),s.name==='The Embarcadero'||s.name==='Market Street');
                 else if(owns(X,Z)){
                     mesh.finish();
                     const y=height(X,Z);
                     if(choice<.87){
+                        shadow(X+1.9,Z+2.9,3.55,.09,.99,.31);
+                        if((s.seed+Math.floor(t))%3===0){
+                            mesh.box(X+dx*.53,y+4.12,Z+dz*.53,.92,1.95,.065,'#d95130',dx,dz);
+                            for(let band=0;band<3;band++)
+                                mesh.box(X+dx*.53,y+4.29+band*.16,Z+dz*.53,.92,.062,.074,'#ffcb59',dx,dz);
+                        }
                         mesh.obstacles.push(X,Z,X,Z,.16);
                         mesh.box(X,y,Z,.16,7.85,.16,'#566068');
                         mesh.box(X+dz*side,y+7.7,Z-dx*side,.17,.14,2.24,'#54616b',dx,dz);
@@ -227,6 +243,16 @@ function details(mesh,c,i,j,streets,lod){
                 }
             }
             if(lod)continue;
+            for(let u=14.8,n=0;u<len-12;u+=16,n++){
+                const d=side*(w/2+2.35);
+                const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
+                if(!owns(px,pz))continue;
+                const near=roads.nearest(px,pz);
+                if(near && near.d<near.s.w/2+1.9)continue;
+                mesh.finish();
+                furniture(mesh,px,height(px,pz),pz,dx,dz,side,(n+s.seed+(side>0?1:0))%4,s.seed+n);
+                shadow(px+.25,pz+.42,1.22,.55,angle,.28);
+            }
             // Parking meters and hydrants stand between trees and the curb.
             for(let u=13;u<len-12;u+=10.5){
                 const d=side*(w*.5+.52);
@@ -256,13 +282,24 @@ function details(mesh,c,i,j,streets,lod){
             shadow(X,Z,.61,.5,0,.4);
             mesh.obstacles.push(X,Z,X,Z,.11);
             mesh.box(X,y,Z,.18,signal===2 || type>=5?5.8:3.2,.18,'#536268');
-            mesh.box(X,y+2.67,Z,1.58,.36,.15,'#187e60',dx,dz);
+            mesh.box(X,y+2.67,Z,1.8,.4,.15,'#187e60',dx,dz);
+            streetSign(mesh,s.name,X,y+2.67,Z,dx,dz);
+            const cross=streets.find(o=>o.name!==s.name && o.name && (
+                (o.x===x && o.z===z || o.X===x && o.Z===z) && side<0 ||
+                (o.x===s.X && o.z===s.Z || o.X===s.X && o.Z===s.Z) && side>0));
+            if(cross){
+                mesh.box(X,y+3.1,Z,1.8,.4,.15,'#187e60',-dz,dx);
+                streetSign(mesh,cross.name,X,y+3.1,Z,-dz,dx);
+            }
             if(signal===2 || type>=5){
                 mesh.box(X+dz*side*2.35,y+5.52,Z-dx*side*2.35,.17,.2,4.8,'#46525c',dx,dz);
                 const x1=X+dz*side*4.33,z1=Z-dx*side*4.33;
                 mesh.box(x1,y+4.32,z1,.42,1.29,.53,'#262939',dx,dz);
                 for(let k=0;k<3;k++)mesh.box(x1-dx*side*.24,y+4.46+k*.38,z1-dz*side*.24,.14,.245,.25,k===0?'#64ffb9':'#441e29',dx,dz);
-            } else mesh.box(X,y+1.67,Z,.1,.76,.76,'#c94337',dx,dz);
+            }else{
+                mesh.box(X,y+1.67,Z,.1,.76,.76,'#c94337',dx,dz);
+                label(mesh,0,X-dx*side*.061,y+1.88,Z-dz*side*.061,-dz*side,dx*side,.74,.34);
+            }
         }
     }
 }
@@ -312,6 +349,15 @@ function tile({i,j,lod}){
         c.fillStyle='#b9b29f';c.fillRect(x,z,SIZE,SIZE);
         for(const p of green.get(id)||[]){
             c.fillStyle=p[0]?'#5596a7':'#96b362';polygon(c,p);c.fill();
+            if(!lod && !p[0]){
+                c.save();c.clip();
+                const rng=random(id+p[1]);
+                for(let k=0;k<1100;k++){
+                    c.fillStyle=k%2?'#42663825':'#eef98d30';
+                    c.fillRect(x+rng()*SIZE,z+rng()*SIZE,.15+rng()*.52,.06+rng()*.21);
+                }
+                c.restore();
+            }
         }
         pavement(c,streets,x,z,lod);
         shade(c,shadows.get(id)||[]);

@@ -1,4 +1,5 @@
 import {ShapeUtils,Vector2,Color,IcosahedronGeometry} from '../vendor/three-0.187.0/three.core.js';
+import {paintLabels} from './streetscape.js';
 import {random} from './roads.js';
 
 const signs=['PACIFIC','MARKET','LA LUNA','COFFEE','BURGER','BAY CITY','HOTEL','BAKERY'];
@@ -28,6 +29,14 @@ export function atlas(){
         sky.addColorStop(.52,modern?'#547997':'#354459');
         sky.addColorStop(1,'#1b2435');
         rect(x+3,y+4,w-6,h-7,sky);
+        if(modern){
+            const skyline=rand()*39+31;
+            for(let j=0;j<7;j++){
+                const rise=skyline+rand()*19;
+                rect(x+3+j*16.5,y+rise,17,h-rise,'#24304555');
+                for(let k=rise+4;k<h-2;k+=5)rect(x+5+j*16.5,y+k,11,2,'#90adb072');
+            }
+        }
         if(rand()<.38) rect(x+3,y+4,w-6,h-7,rand()<.2?'#ffd18a99':'#0e162866');
         if(!modern && rand()<.6){
             const l=rand()*50;
@@ -45,6 +54,7 @@ export function atlas(){
         c.font='bold 34px sans-serif';c.textAlign='center';c.fillStyle='white';
         c.fillText(signs[k],k*240+120,1845,215);
     }
+    paintLabels(c);
     return canvas;
 }
 
@@ -146,18 +156,42 @@ export function building(mesh,poly,height,lod,roads) {
         mesh.box(mx,ground+3.26,mz,len,.23,.42,'#e6d7c7',dx,dz);
         if(len<5) continue;
         if(shop){
-            const w=Math.min(len-1,8);
+            const w=Math.min(len-1,9);
             mesh.box(mx+nx*.08,ground-.3,mz+nz*.08,w,3.54,.22,'#345168',dx,dz);
             for(let j=-2;j<=2;j++)mesh.box(mx+nx*.22+dx*j*w/4,ground,mz+nz*.22+dz*j*w/4,.11,3.2,.12,'#dad8cd',dx,dz);
-            mesh.box(mx+nx*.53,ground+2.9,mz+nz*.53,w,.21,1.07,accents[sign],dx,dz);
+            // Projecting striped awning and a lit display behind the storefront.
+            const awning=(u,d,y)=>[mx+nx*d+dx*u,ground+y,mz+nz*d+dz*u];
+            for(let k=0;k<16;k++){
+                const t=w*(k/16-.5),u=t+w/16;
+                const cloth=k%2?accents[sign]:'#ffebcd';
+                mesh.quad(awning(t,.19,3.56),awning(u,.19,3.56),awning(u,1.07,2.88),awning(t,1.07,2.88),cloth);
+                mesh.quad(awning(t,1.07,2.88),awning(u,1.07,2.88),awning(u,1.07,2.65),awning(t,1.07,2.65),cloth,.79);
+                if(k%4===0){
+                    mesh.quad(awning(t+.1,.205,2.1),awning(t+w/4-.1,.205,2.1),awning(t+w/4-.1,.205,2.21),awning(t+.1,.205,2.21),'#ffdf97');
+                    mesh.quad(awning(t+.1,.205,.29),awning(t+w/4-.1,.205,.29),awning(t+w/4-.1,.205,.89),awning(t+.1,.205,.89),accents[sign]);
+                }
+            }
             const pt=(s,y)=>[mx+nx*1.08+dx*s,ground+y,mz+nz*1.08+dz*s];
             const d=Math.min(w/2,1.9)*(clockwise?1:-1);
             mesh.quad(pt(-d,2.77),pt(d,2.77),pt(d,3.57),pt(-d,3.57),'white',1,
                 [(sign*240+1)/2048,185/2048,(sign*240+239)/2048,247/2048]);
         } else {
+            // Angled bay windows on lower residential floors.
+            if(kind===0 && len>6){
+                const pt=(t,d,y)=>[mx+dx*t+nx*d,y,mz+dz*t+nz*d];
+                const bay=[[-1.85,.04],[-1.15,.88],[1.15,.88],[1.85,.04]];
+                for(let y=ground+3.5;y<Math.min(roof-2.95,ground+16);y+=3.45){
+                    for(let k=0;k<3;k++){
+                        const a=bay[k],b=bay[k+1];
+                        mesh.quad(pt(...a,y),pt(...b,y),pt(...b,y+3.45),pt(...a,y+3.45),
+                            color,k===1?1.12:.9,[.001,.563,.062,.616]);
+                    }
+                    mesh.box(mx+nx*.45,y,mz+nz*.45,3.1,.19,.95,'#fff2dc',dx,dz);
+                }
+            }
             mesh.box(mx+nx*.11,ground-.18,mz+nz*.11,1.9,2.99,.26,'#59443b',dx,dz);
             mesh.box(mx+nx*.25,ground+1,mz+nz*.25,1.55,1.56,.05,'#293948',dx,dz);
-            for(let y=ground+3.65;y<Math.min(roof-1,ground+24);y+=3.45){
+            if(kind!==0)for(let y=ground+3.65;y<Math.min(roof-1,ground+24);y+=3.45){
                 mesh.box(mx+nx*.35,y,mz+nz*.35,3.5,.18,.91,'#ded4c2',dx,dz);
                 const rail=(s,h)=>[mx+nx*.78+dx*s,y+h,mz+nz*.78+dz*s];
                 mesh.quad(rail(-1.77,.8),rail(1.77,.8),rail(1.77,.89),rail(-1.77,.89),'#353a42');
@@ -172,5 +206,12 @@ export function building(mesh,poly,height,lod,roads) {
     const faces=ShapeUtils.triangulateShape(points,[]);
     for(const p of points)mesh.vertex(summit([p.x,p.y]),'#b4afa7');
     for(const [a,b,c] of faces)mesh.idx.push(n+a,n+b,n+c);
-    if(lod===0 && h>6) mesh.box(cx,roof,cz,2,1.15,2,'#9b9b97');
+    if(lod===0 && h>6){
+        mesh.box(cx,roof,cz,2,1.15,2,'#9b9b97');
+        mesh.box(cx,roof+1.15,cz,2.08,.12,2.08,'#d1cebd');
+        if(h>20){
+            mesh.box(cx+1,roof,cz,.13,4.7,.13,'#5e626a');
+            for(let j=0;j<3;j++)mesh.box(cx+1,roof+3.5+j*.4,cz,1.5,.065,.09,'#484854');
+        }
+    }
 }

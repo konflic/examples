@@ -20,7 +20,7 @@ const steps=(car,ticks,...keys)=>{
 };
 const starts=Array.from(file('bay-drive.html').toString().matchAll(/<option value="([-.,0-9]+)"/g),
     m=>spawn(roads,...m[1].split(',').map(Number)));
-assert.equal(starts.length,7);
+assert.equal(starts.length,9);
 for(const car of starts){
     const {x,z,road}=car;
     assert(Number.isFinite(height(x,z)));

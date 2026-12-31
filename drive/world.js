@@ -1,5 +1,5 @@
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {SIZE,key,cell,network,terrain,surface} from './roads.js';
+import {SIZE,key,cell,network,terrain,surface,random} from './roads.js';
 import {goldenGate} from './bridge.js';
 import {Visibility,TileVisibility} from './visibility.js';
 import {aheadTiles} from './routes.js';
@@ -19,6 +19,21 @@ function geometry({position,color,index,uv}){
     g.setAttribute('color',new T.BufferAttribute(color,3));
     g.setIndex(new T.BufferAttribute(index,1));
     return g;
+}
+
+function bayWater(){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=512;
+    const c=canvas.getContext('2d'),rand=random(1343);
+    c.fillStyle='#448da0';c.fillRect(0,0,512,512);
+    for(let i=0;i<5000;i++){
+        c.fillStyle=i%3?'#1e5c751f':'#e5f7f543';
+        c.fillRect(rand()*512,rand()*512,3+rand()*14,.5+rand()*1.7);
+    }
+    const map=texture(canvas);
+    map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.repeat.set(150,240);
+    return new T.MeshBasicMaterial({map});
 }
 
 export class World {
@@ -52,14 +67,15 @@ export class World {
         });
         this.walls=new T.MeshBasicMaterial({map:texture(atlas()),vertexColors:true,side:T.DoubleSide});
         this.scene.fog=new T.FogExp2(0xc3deed,.00108);
-        const sky=await new T.TextureLoader().loadAsync('drive/sky.jpg');
+        const loader=new T.TextureLoader();
+        const [sky,asphalt]=await Promise.all(['sky','asphalt'].map(name=>loader.loadAsync('drive/'+name+'.jpg')));
         sky.colorSpace=T.SRGBColorSpace;
         this.sky=new T.Mesh(new T.SphereGeometry(3600,32,20),
             new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false,depthWrite:false}));
         this.sky.rotation.y=.6;
         this.sky.renderOrder=-10;
         this.scene.add(this.sky);
-        const water=new T.Mesh(new T.PlaneGeometry(23000,23000),new T.MeshBasicMaterial({color:0x418fa9}));
+        const water=new T.Mesh(new T.PlaneGeometry(23000,23000),bayWater());
         water.rotation.x=-Math.PI/2;water.position.y=-.31;
         this.scene.add(water);
         await ready;
@@ -69,6 +85,11 @@ export class World {
         this.fleet=new Fleet(this.walls);
         this.scene.add(this.fleet);
         this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
+        asphalt.colorSpace=T.SRGBColorSpace;
+        asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
+        asphalt.anisotropy=4;
+        this.scene.add(new T.Mesh(geometry(bridge.pavement),
+            new T.MeshBasicMaterial({map:asphalt,vertexColors:true,side:T.DoubleSide})));
         const land=new T.PlaneGeometry(16384,16384,48,48);
         land.rotateX(-Math.PI/2);
         const p=land.attributes.position;

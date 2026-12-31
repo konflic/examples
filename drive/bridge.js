@@ -24,7 +24,7 @@ export function goldenGate(roads,surface) {
         if(-z>=south && -z<=north && Math.abs(x-center(-z))<16)return elevation(x,-z);
         return surface(x,z);
     };
-    const mesh=new Batch();
+    const mesh=new Batch(),pavement=new Batch();
     roads.rails=[];
     const point=(d,w,h)=>[center(d)+w,h,-d];
     function beam(d,w,y,end,W,Y,size,color){
@@ -41,7 +41,11 @@ export function goldenGate(roads,surface) {
         function slab(w,W,y,color){
             mesh.quad(point(d,w,base+y),point(d,W,base+y),point(v,W,next+y),point(v,w,next+y),color);
         }
-        slab(-13.5,13.5,0,'#56545c');
+        const shade=Math.abs(d-6010)<10 || Math.abs(d-7290)<10?'#a1a0af':'#ffffff';
+        pavement.quad(point(d,-13.5,base),point(d,13.5,base),point(v,13.5,next),point(v,-13.5,next),
+            shade,1,[0,d/18,1.5,v/18]);
+        if(d%40===0)mesh.quad(point(d,-9.5,base+.022),point(d,9.5,base+.022),
+            point(d+.13,9.5,base+.022),point(d+.13,-9.5,base+.022),'#33333b');
         slab(-.22,.22,.036,'#efaa39');
         for(const side of [-1,1]){
             const w=12*side;
@@ -55,6 +59,7 @@ export function goldenGate(roads,surface) {
             beam(d,w,base-3,v,w,next-3,2.8,dark);
             for(const h of [.31,.96])beam(d,w,base+h,v,w,next+h,.18,red);
             mesh.box(center(d)+w,base,-d,.29,1.15,.31,red);
+            if(d%30===0)mesh.box(center(d)+w,base+.5,-d,.36,.19,.37,'#ffe7a7');
             if(d%60===0){
                 mesh.box(center(d)+w,base,-d,.24,7.87,.26,red);
                 mesh.box(center(d)+w-side*1.5,base+7.75,-d,3.2,.18,.28,red);
@@ -90,5 +95,5 @@ export function goldenGate(roads,surface) {
             }
         }
     }
-    return {height,geometry:mesh.pack()};
+    return {height,geometry:mesh.pack(),pavement:pavement.pack()};
 }

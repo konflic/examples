@@ -1,0 +1,164 @@
+import {random} from './roads.js';
+
+const labels=['STOP','California','Powell','Hyde','Taylor','Mason','Jones','Stockton','Grant','Pine',
+    'Bush','Clay','Jackson','Washington','Sacramento','Montgomery','Van Ness','Columbus','Broadway','Market',
+    'Mission','Valencia','Geary','Lombard','Franklin','Polk','Larkin','Leavenworth','Kearny','Battery',
+    'Embarcadero','Bay','Sutter','Union','Fremont','Howard','Folsom','Pacific','Green','Haight'];
+
+export function paintLabels(c){
+    for(let i=0;i<labels.length;i++){
+        const x=i%10*192,y=1872+Math.floor(i/10)*43;
+        c.fillStyle='#fffcde';c.fillRect(x,y,190,40);
+        c.fillStyle=i===0?'#be352a':'#155d55';c.fillRect(x+2,y+2,186,36);
+        c.fillStyle='white';c.font='bold 29px sans-serif';c.textAlign='center';
+        c.fillText(labels[i],x+95,y+30,178);
+    }
+}
+
+export function label(mesh,id,x,y,z,dx,dz,width,h){
+    const u=id%10*192,v=1872+Math.floor(id/10)*43;
+    const point=(s,t)=>[x+dx*width*s,y+t*h,z+dz*width*s];
+    mesh.quad(point(-.5,0),point(.5,0),point(.5,1),point(-.5,1),'white',1,
+        [(u+1)/2048,1-(v+39)/2048,(u+189)/2048,1-(v+1)/2048]);
+}
+
+export function streetSign(mesh,name,x,y,z,dx,dz){
+    const id=labels.indexOf(name.replace(/^The /,'').replace(/ (Street|Avenue|Boulevard|Drive|Road)$/,''));
+    if(id<1)return;
+    for(const s of [-1,1])label(mesh,id,x-dz*s*.084,y,z+dx*s*.084,dx*s,dz*s,1.8,.4);
+}
+
+export function paving(c,w,len,seed){
+    const rand=random(seed*331);
+    c.setLineDash([]);
+    for(const side of [-1,1]){
+        c.save();c.scale(1,side);
+        const curb=w*.5;
+        for(let t=10;t<len-11;t+=2.4){
+            for(let i=0;i<2;i++){
+                c.fillStyle='rgba(75,63,51,'+(.03+rand()*.1)+')';
+                c.fillRect(t,curb+.36+i*1.45,2.38,1.43);
+            }
+            c.fillStyle='#8c8275';c.fillRect(t,curb,.054,3.2);
+        }
+        c.fillStyle='#796f65';c.fillRect(10,curb+1.79,len-20,.04);
+        c.fillStyle='#ffefd6';c.fillRect(10,curb+.34,len-20,.08);
+        c.fillStyle='#413c38';
+        for(let t=13;t<len-12;t+=23.5){
+            c.fillRect(t,curb-.41,1.04,.4);
+            c.fillStyle='#9b9287';
+            for(let i=0;i<6;i++)c.fillRect(t+.05+i*.17,curb-.4,.072,.38);
+            c.fillStyle='#413c38';
+        }
+        c.fillStyle='#eeaf4d';
+        for(const t of [7,len-9])c.fillRect(t,curb+.4,2,.81);
+        if(len>39){
+            // Short parking bay end markings and worn wheel paths.
+            c.fillStyle='#faf3dcbd';
+            for(let t=12;t<len-10;t+=7.8)c.fillRect(t,curb-2.21,.1,.76);
+            c.fillStyle='#2224371c';
+            for(const d of [1.32,2.91])c.fillRect(10,d,len-20,.39);
+        }
+        c.restore();
+    }
+    for(let t=18;t<len-12;t+=37){
+        c.beginPath();c.arc(t, .81,.47,0,Math.PI*2);
+        c.fillStyle='#3c3a40';c.fill();c.strokeStyle='#888278';c.lineWidth=.07;c.stroke();
+        c.fillStyle='#636067';
+        for(let k=-2;k<=2;k++)c.fillRect(t-.28,.81+k*.12,.56,.05);
+    }
+}
+
+// Street furniture uses the same local curb axes as the lamp poles. Each
+// base also contributes its footprint to the physics tile.
+export function furniture(mesh,x,y,z,dx,dz,side,kind,seed){
+    const near=(t,d)=>[x+dx*t-dz*side*d,z+dz*t+dx*side*d];
+    const box=(t,d,b,w,h,r,color)=>{
+        const [X,Z]=near(t,d);
+        mesh.box(X,y+b,Z,w,h,r,color,dx,dz);
+    };
+    const solid=(span,r)=>mesh.obstacles.push(...near(-span,0),...near(span,0),r);
+    const steel='#344656',wood='#c08048';
+    if(kind===0){
+        solid(.77,.32);
+        for(const s of [-.74,.74]){
+            box(s,0,-.17,.102,.68,.52,steel);
+            box(s,.24,.43,.09,.58,.09,steel);
+        }
+        for(let k=-1;k<=1;k++)box(0,k*.171,.48,1.98,.067,.153,wood);
+        for(let k=0;k<3;k++)box(0,.234,.63+k*.15,1.98,.125,.061,wood);
+    }else if(kind===1){
+        solid(.56,.36);
+        box(0,0,-.12,1.68,.58,.72,'#908278');
+        box(0,0,.4,1.76,.12,.8,'#efd5ae');
+        const rand=random(seed);
+        for(let k=-2;k<=2;k++){
+            const [X,Z]=near(k*.31,rand()*.16-.08);
+            mesh.crown(X,y+.67,Z,.36,.28+rand()*.22,k%2?'#659145':'#8fae53',rand);
+            mesh.crown(X,y+1,Z,.14,.12,k%2?'#ffcd57':'#ef6953',rand);
+        }
+    }else if(kind===2){
+        solid(.36,.28);
+        for(let k=-1;k<=1;k++){
+            const col=['#c34236','#e9ae43','#276d8c'][k+1];
+            box(k*.54,0,-.12,.24,.67,.27,steel);
+            box(k*.54,0,.49,.5,.75,.49,col);
+            box(k*.54,-.25,.66,.395,.445,.035,'#263944');
+            box(k*.54,-.278,.69,.305,.315,.015,'#d7cdb5');
+            box(k*.54,-.287,.93,.27,.055,.01,steel);
+        }
+    }else{
+        solid(.42,.34);
+        box(0,0,-.13,1.32,1.31,.68,'#6f867e');
+        box(0,0,1.16,1.4,.11,.73,'#476260');
+        for(const t of [-.31,.31]){
+            box(t,-.353,.15,.57,.91,.042,'#9baba0');
+            for(let k=0;k<4;k++)box(t,-.38,.8+k*.053,.4,.022,.02,steel);
+        }
+    }
+}
+
+export function lanterns(mesh,s,height,owns){
+    const {x,z,dx,dz,len,w}=s;
+    const red='#d72f28',gold='#ffd46c',wire='#3b3033';
+    const rand=random(s.seed*769);
+    for(let t=13;t<len-10;t+=19){
+        const X=x+dx*t,Z=z+dz*t;
+        if(!owns(X,Z))continue;
+        mesh.finish();
+        const radius=w/2+1.6;
+        const center=height(X,Z)+6.65;
+        const point=(u,h)=>[X-dz*u*radius,center+.78*u*u+h,Z+dx*u*radius];
+        for(const side of [-1,1]){
+            const [px,y,pz]=point(side,0),ground=height(px,pz);
+            mesh.box(px,ground,pz,.13,y-ground,.13,wire);
+            mesh.obstacles.push(px,pz,px,pz,.07);
+        }
+        for(let i=0;i<10;i++){
+            const t=i*.2-1;
+            mesh.quad(point(t,0),point(t+.2,0),point(t+.2,.047),point(t,.047),wire);
+            if(!i)continue;
+            const [px,y,pz]=point(t,-.46);
+            mesh.crown(px,y,pz,.29,.41,red,rand);
+            mesh.box(px,y+.29,pz,.23,.17,.23,gold);
+            mesh.box(px,y-.39,pz,.22,.11,.22,gold);
+            mesh.box(px,y-.62,pz,.075,.28,.075,red);
+        }
+    }
+}
+
+export function palm(mesh,x,y,z,seed){
+    const rand=random(seed),height=8+rand()*3;
+    mesh.box(x,y-.05,z,.39,height,.39,'#967254');
+    for(let k=0;k<12;k++){
+        const a=k*2.4,s=Math.sin(a),c=Math.cos(a);
+        const lift=.75+rand()*1.34,droop=rand()*2.2;
+        const pt=(d,w,h)=>[x+d*c-s*w,y+height+h,z+d*s+w*c];
+        const shade=k%2?'#558337':'#7da347';
+        const start=pt(0,0,-.2),tip=pt(3.2,0,lift-droop-.6);
+        for(const side of [-1,1]){
+            mesh.quad(start,pt(1.43,side*.54,lift-.43),pt(2.4,side*.32,lift-.74),pt(1.8,0,lift),shade,side===1 ? .71 : 1.04);
+            mesh.quad(pt(1.8,0,lift),pt(2.4,side*.32,lift-.74),tip,pt(2.72,0,lift-droop*.42),shade);
+        }
+    }
+}
