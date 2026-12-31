@@ -8,6 +8,7 @@ import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
 import {Tracks} from './tracks.js';
 import {radius} from './dynamics.js';
+import {playerContact} from './road-contact.js';
 
 import {TireSmoke} from './smoke.js';
 
@@ -286,14 +287,13 @@ function hud(){
 }
 function position(dt){
     const {x,z,angle,v}=car,h=(u,w)=>world.drivingHeight(u,w,car);
-    const dx=Math.sin(angle),dz=-Math.cos(angle),y=h(x,z);
-    const grade=Math.atan((h(x+dx*2,z+dz*2)-h(x-dx*2,z-dz*2))/4);
-    const roll=Math.atan((h(x-dz,z+dx)-h(x+dz,z-dx))/2);
-    model.position.set(x,y+.012,z);model.rotation.set(grade,-angle,roll,'YXZ');
+    const {y,grade,roll,travel}=playerContact(car,world.drivingHeight);
+    model.position.set(x,y,z);model.rotation.set(grade,-angle,roll,'YXZ');
     model.body.rotation.set(car.pitch,0,car.roll);
     for(let i=0;i<4;i++){
         const w=car.wheels[i];
         poseWheel(model,i,w.x,radius,w.z,w.spin,w.angle);
+        model.wheels[i].position.y+=travel[i];
     }
     model.lamps.emissive.setHex(car.braking?0xff9273:0x9a1f0a);
     const drift=Math.atan2(car.slip,Math.max(5,v))*Math.min(1,Math.max(0,v/6));

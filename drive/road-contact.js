@@ -1,3 +1,4 @@
+import {axle,halfTrack} from './dynamics.js';
 import {SIZE,clamp} from './roads.js';
 
 export const groundDivisions=20;
@@ -25,16 +26,39 @@ export function roadMeshHeight(height){
 
 // Fit a plane through the four tire patches. Limit body roll over gutters
 // and allow the individual wheels to take up small changes at a crest.
-export function contact(car,model,height){
-    const {x,z,dx,dz}=car,{axle,track}=model;
+export function contact(car,model,height,dx=car.dx,dz=car.dz){
+    const {x,z}=car,{axle,track}=model;
     const h=(u,v)=>height(x+u*dx-v*dz,z+u*dz+v*dx,car);
     const a=h(-axle,-track),b=h(-axle,track),c=h(axle,-track),d=h(axle,track);
     const grade=clamp((c+d-a-b)/(4*axle),-.43,.43);
-    const camber=clamp((b+d-a-c)/(4*track),-.098,.098);
+    const maxRoll=model.maxRoll??.098;
+    const camber=clamp((b+d-a-c)/(4*track),-maxRoll,maxRoll);
     const y=Math.max((a+b+c+d)*.25,h(0,0)-.074,
         a+axle*grade+track*camber-.075,b+axle*grade-track*camber-.075,
         c-axle*grade+track*camber-.075,d-axle*grade-track*camber-.075);
     return {y,grade,camber,tires:[a,b,c,d]};
+}
+
+const player={axle,track:halfTrack,maxRoll:.36};
+export function playerContact(car,height){
+    const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
+    const fit=contact(car,player,height,dx,dz);
+    const grade=Math.atan(fit.grade),roll=Math.atan(fit.camber*Math.cos(grade));
+    // Project local points after the same YXZ rotation as the model.
+    // The difference is the height the chassis needs to clear that point.
+    const cg=Math.cos(grade),sg=Math.sin(grade),cr=Math.cos(roll),sr=Math.sin(roll);
+    function support(forward,right){
+        const u=forward*cg-right*sr*sg,v=right*cr;
+        return height(car.x+u*dx-v*dz,car.z+u*dz+v*dx,car)-forward*sg-right*sr*cg;
+    }
+    const travel=car.wheels.map(w=>support(-w.z,w.x));
+    let y=Math.max(fit.y,...travel.map(h=>h-.055));
+    // On sharp changes in grade the bumper can touch before the wheels.
+    for(const end of [-2.32,2.32]){
+        for(const side of [-.92,0,.92])y=Math.max(y,support(end,side)-.09);
+    }
+    for(let i=0;i<4;i++)travel[i]=clamp((travel[i]-y)*cg*cr,-.095,.055);
+    return {y:y+.009,grade,roll,travel};
 }
 
 // Use an orthonormal forward/up/right frame. Adding slope directly to

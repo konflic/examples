@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {playerContact,roadMeshHeight} from '../drive/road-contact.js';
+import {Euler,Vector3} from '../vendor/three-0.187.0/three.core.js';
 import {surface,terrain,drive,spawn} from '../drive/roads.js';
 import {profiles,prepare} from '../drive/levels.js';
 import {apron,garages,entrance} from '../drive/garages.js';
@@ -12,7 +14,31 @@ const data=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2);
 for(let i=1;i<data.length;i++)data[i]+=data[i-1];
 const [streets]=JSON.parse(read('city'));
 const roads=prepare(streets,JSON.parse(read('levels')),terrain(data));
-const ground=apron(surface(data,roads)),height=profiles(roads,ground);
+const ground=apron(surface(data,roads)),street=roadMeshHeight(ground),height=profiles(roads,street);
+
+// The continuous terrain approximation dips below the visible triangles
+// on Columbus Avenue. Check transformed wheels and bumpers at rest and
+// as both axles cross grid seams, facing uphill, downhill and sideways.
+const player=Object.assign(spawn(roads,2470.5,-4610.41,2.29),{x:2470.5,z:-4610.41});
+assert(street(player.x,player.z)-ground(player.x,player.z)>.2);
+for(const angle of [2.29,2.29-Math.PI,.72]){
+    for(let i=-80;i<=80;i++){
+        Object.assign(player,{angle,x:2470.5+i*.08,z:-4610.41+i*.07});
+        const pose=playerContact(player,height);
+        const rotation=new Euler(pose.grade,-angle,pose.roll,'YXZ');
+        const gap=(x,y,z)=>{
+            const p=new Vector3(x,y,z).applyEuler(rotation);
+            return pose.y+p.y-street(player.x+p.x,player.z+p.z);
+        };
+        player.wheels.forEach((w,k)=>{
+            const clearance=gap(w.x,pose.travel[k],w.z);
+            assert(clearance>=-.002 && clearance<.06,'wheel gap '+clearance);
+        });
+        for(const z of [-2.32,2.32])for(const x of [-.92,0,.92])
+            assert(gap(x,.11,z)>0,'bumper clipping at road seam');
+    }
+}
+console.log('Player wheel contact and bumper clearance on Columbus Avenue passed');
 const batches=structures(roads,ground);
 assert.ok(batches.length<250);
 const shells=batches.filter(m=>m.shell);

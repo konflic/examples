@@ -36,8 +36,8 @@ async function init(){
     roads=prepare(streets,levels,terrain(data));
     addCircuits(roads,index);
     height=apron(surface(data,roads));
-    profiles(roads,height);
     streetHeight=roadMeshHeight(height);
+    profiles(roads,streetHeight);
     postMessage({streets,data,levels});
     for(const [x,z] of trees) index(forest,[x,z],x,z,x,z,12);
     for(const list of [buildings,parks]) for(const p of list){

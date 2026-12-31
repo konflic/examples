@@ -88,11 +88,12 @@ export class World {
         water.rotation.x=-Math.PI/2;water.position.y=-.31;
         this.scene.add(water);
         await ready;
-        const bridge=goldenGate(this.roads,this.height);
-        this.drivingHeight=this.roads.height=profiles(this.roads,bridge.height);
+        // The adjusted DEM is only sampled at mesh vertices. Use the same
+        // triangles for driving, tire effects and traffic between vertices.
         const street=roadMeshHeight(this.height);
-        this.trafficHeight=(x,z,a)=>a.path?.s.layer || a.path?.s.name==='Golden Gate Bridge'?
-            this.drivingHeight(x,z,a):street(x,z);
+        const bridge=goldenGate(this.roads,street);
+        this.drivingHeight=this.roads.height=profiles(this.roads,bridge.height);
+        this.trafficHeight=this.drivingHeight;
         const garageMap=texture(garageAtlas());
         garageMap.anisotropy=4;
         const garageMaterial=new T.MeshBasicMaterial({map:garageMap,vertexColors:true,side:T.DoubleSide});
