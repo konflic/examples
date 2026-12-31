@@ -100,8 +100,13 @@ assert.ok(run({power:70}).v<run({power:130}).v);
 assert.ok(run({grip:70}).v<run({grip:130}).v);
 assert.ok(run({steering:70},true).lock<run({steering:130},true).lock);
 const coupe=JSON.parse(readFileSync(new URL('../drive/coupe.json',import.meta.url)));
-for(const name of ['wing.paint','wing.trim','paint','glass','led','lens','amber','seam'])
+for(const name of ['wing.paint','wing.trim','paint','glass','led','lens','amber','seam',
+    'cabin.leather','cabin.graphite','cabin.piping','cabin.suede','steer.rubber','steer.satin'])
     assert.ok(coupe[name]?.[0].length>0);
+const leatherY=coupe['cabin.leather'][0].filter((v,i)=>i%3===1);
+assert.ok(Math.min(...leatherY)<500 && Math.max(...leatherY)>1250,'full-height seats');
+const rimX=coupe['steer.rubber'][0].filter((v,i)=>i%3===0);
+assert.ok(Math.min(...rimX)<-150 && Math.max(...rimX)>150,'wheel centered on steering pivot');
 console.log('Build validation, stock restoration, steering, torque, grip and detailed coupe passed');
 
 // Axle-specific radii must be applied before the spin wraps at a full turn.

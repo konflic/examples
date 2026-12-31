@@ -389,7 +389,7 @@ export function fittings(model){
         const tint=catalog.glass[options.glass];
         model.paint.color.set(paint);
         model.glass.color.set(tint?.color||'#1e3649');
-        model.glass.opacity=tint?.opacity??(model.midEngine?.75:.94);
+        model.glass.opacity=tint?.opacity??(model.midEngine ? .75 : .46);
         model.stockWing.visible=options.spoiler===-1;
         if(model.stockKit)model.stockKit.visible=options.bumpers===-1;
         for(const key of Object.keys(designs)){

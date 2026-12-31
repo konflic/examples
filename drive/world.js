@@ -1,4 +1,5 @@
 import {groundDivisions,roadMeshHeight} from './road-contact.js';
+import {cabin} from './cabin.js';
 import {garageAtlas} from './garage-art.js';
 import {apron,reserved} from './garages.js';
 import {profiles,prepare} from './levels.js';
@@ -271,8 +272,10 @@ export async function coupe(scene){
     const sun=new T.DirectionalLight(0xffebce,2.52);
     sun.position.set(-5.5,10,-8.4);
     scene.add(sun,new T.HemisphereLight(0xe4f6ff,0xd3c5bf,1.92));
+    cabin(car,parts);
     const rim={position:[],color:[],index:[]};
     for(const [name,[verts,idx]] of Object.entries(parts)){
+        if(name.startsWith('cabin.') || name.startsWith('steer.'))continue;
         if(name.startsWith('wheel.')){
             const color=new T.Color(colors[name.slice(6)]);
             const offset=rim.position.length/3;

@@ -3,7 +3,7 @@
 Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html).
 For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
 
-Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space operates the foot brake. Shift or H pulls the handbrake. R returns the car to the last safe street, C cycles four views, M toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, neighborhoods, roads, garages, rail crossings, three drift courses and a clickable citywide road map. Selecting a location resets the trip.
+Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space operates the foot brake. Shift or H pulls the handbrake. R returns the car to the last safe street, C cycles camera views, M toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, neighborhoods, roads, garages, rail crossings, three drift courses and a clickable citywide road map. Selecting a location resets the trip.
 
 ## Sliding and recovery
 
@@ -15,7 +15,7 @@ Try a broad turn at 30–40 mph. Tap Shift, H or the touch DRIFT button while st
 
 Drive onto the orange pad on the street level of either garage or choose **Tuning garages** in the pause menu. Press **T** or tap the wrench to preview your build from anywhere. Drag the car to orbit, use the scroll wheel or + and − to zoom, or use the rotating arrow to start the turntable. Pick a category and select a part or step through the options with the left and right arrows.
 
-The original Velo Sport coupe is the default. **Switch car** previews the same choices on the mid-engine Velo R. Each has its own bumper contours, deck attachment points and wheel offsets. The catalog offers 60 paint colors, 50 glass tints and 50 variants each of wheels, spoilers, bumper kits and stripe graphics. The parts are procedural variations on ten design families per category. Each bumper kit includes a chin spoiler, side skirts and a rear diffuser.
+The original Velo Sport coupe is the default. Press C four times from chase view for the Sport’s driver seat. The Blender model includes contoured seats, belts, door trim, pedals, a shifter and a steering wheel that follows the front wheels. The dash shows speed, engine revs and gear. The rearview mirror refreshes at 10 Hz only in this view. **Switch car** previews the same choices on the mid-engine Velo R. Each has its own bumper contours, deck attachment points and wheel offsets. The catalog offers 60 paint colors, 50 glass tints and 50 variants each of wheels, spoilers, bumper kits and stripe graphics. The parts are procedural variations on ten design families per category. Each bumper kit includes a chin spoiler, side skirts and a rear diffuser.
 
 The two cars share the driving model. Appearance choices are cosmetic. Under **Handling**, tune grip, steering lock and motor torque from 70% to 130%. **Apply & drive** installs the build and saves it in this browser under `bay-drive.build.v1`. If storage is unavailable, the build lasts for the session. **Cancel** or Escape discards the preview. **Reset all** restores the selected model's factory setup in the preview.
 

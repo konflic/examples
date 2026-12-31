@@ -59,6 +59,14 @@ for side in [-1,1]:
         cut=body.modifiers.new('Wheel well','BOOLEAN')
         cut.operation='DIFFERENCE'
         cut.object=cutter
+# Open the shell down to the floor so the cabin has real depth.
+bpy.ops.mesh.primitive_cube_add(size=1,location=(0,0,1.06))
+cutter=bpy.context.object
+cutter.dimensions=(1.61,1.866,1.51)
+bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+cut=body.modifiers.new('Passenger cell','BOOLEAN')
+cut.operation='DIFFERENCE'
+cut.object=cutter
 # Separate the recessed well normals from the outer panels. Otherwise
 # smoothing the boolean cuts pulls dark triangles across the fenders.
 split=body.modifiers.new('Panel edges','EDGE_SPLIT')
@@ -163,10 +171,6 @@ for s in [-1,1]:
     box((s*.985,.01,.275),(.022,1.81,.031),'paint')
     for i in range(3):
         box((s*.966,.84,.484+i*.067),(.038,.144,.024),'black',.005,(.13,0,0))
-    box((s*.396,-.248,1.033),(.472,.159,.372),'trim',.06,(-.13,0,0))
-    box((s*.396,-.31,1.225),(.283,.154,.182),'black',.052)
-    box((s*.396,-.389,1.235),(.095,.021,.019),'chrome')
-    box((s*.395,.681,.977),(.704,.183,.095),'trim')
     # Side indicator and brake lens fasteners.
     box((s*.983,-.336,.845),(.016,.145,.011),'chrome')
     box((s*.921,-2.047,.62),(.02,.179,.048),'red')
@@ -183,26 +187,119 @@ for s in [-1,1]:
 for i in range(-2,3):
     box((i*.18,-2.215,.201),(.022,.14,.123),'kit.black')
 
-# Cabin tray hides the exterior shell through the lightest tint.
-box((0,-.224,.993),(1.524,1.93,.074),'black',.025)
-box((0,.688,1.027),(1.48,.224,.08),'trim',.032)
-box((-.395,.537,1.079),(.336,.147,.089),'black',.036)
-box((0,.59,1.072),(.251,.078,.099),'black',.016)
-box((0,.55,1.072),(.212,.01,.063),'lens',.005)
-box((0,.237,1.049),(.138,.69,.038),'trim',.01)
-box((0,.443,1.309),(.291,.047,.093),'black',.013)
-box((0,.425,1.347),(.041,.045,.089),'trim')
-bpy.ops.mesh.primitive_torus_add(major_segments=32,minor_segments=8,major_radius=.132,minor_radius=.017,
-    location=(-.392,.368,1.059),rotation=(1.34,0,0))
-finish(bpy.context.object,'black')
-box((-.392,.36,1.06),(.246,.031,.027),'trim')
-cylinder((-.392,.361,1.06),.039,.044,'chrome','y')
+# The cockpit sits down inside the shell. Local +Y points forward, +Z up.
+def trim(p,d,color='graphite',bevel=.004,tilt=0):
+    box(p,d,'cabin.'+color,bevel,(tilt,0,0))
+
+trim((0,0,.316),(1.655,1.98,.082),'carpet')
+trim((0,-.856,.696),(1.635,.247,.698),'graphite',.02)
+trim((0,-1.03,1.035),(1.54,.718,.049),'carpet',.021)
+trim((0,-1.402,1.028),(1.49,.051,.041),'graphite')
+trim((0,-.817,1.067),(.49,.067,.053),'graphite')
+trim((0,-.854,1.07),(.418,.009,.025),'red')
+trim((0,-.11,1.351),(1.272,.94,.029),'carpet',.012)
 for s in [-1,1]:
-    box((s*.394,-.178,1.106),(.412,.08,.173),'seam',.034)
+    # The rear bulkhead carries the harnesses and speaker grilles.
+    trim((s*.44,-1.086,1.066),(.32,.204,.022),'graphite',.01)
+    for i in range(7):
+        trim((s*.44,-1.159+.024*i,1.079),(.276,.013,.007),'rubber',0)
+    trim((s*.77,-.32,1.097),(.056,.118,.41),'graphite')
+    trim((s*.726,-.284,1.017),(.036,.054,.51),'belt',.009,-.15)
+    trim((s*.724,-.265,1.222),(.055,.067,.056),'satin')
+    # Contoured buckets with a separate rear shell, shoulder wings,
+    # contrasting piping, ribbed centre panels and bridged headrests.
+    x=s*.394
+    trim((x,.035,.416),(.494,.51,.11),'rubber',.027)
+    trim((x,.041,.508),(.497,.49,.134),'leather',.051,.095)
+    trim((x,-.238,.827),(.49,.142,.704),'graphite',.054,.185)
+    def back(u,z,depth,w,d,h,color,bevel):
+        trim((x+u,-.238-(z-.827)*.187+depth,z),(w,d,h),color,bevel,.185)
+    back(0,.847,.048,.436,.118,.635,'leather',.052)
+    back(0,.842,.108,.292,.05,.569,'suede',.021)
+    for k in range(7):
+        back(0,.651+k*.059,.139,.259,.023,.049,'suede',.011)
     for t in [-1,1]:
-        box((s*.394+t*.186,-.094,1.081),(.086,.202,.126),'black',.027)
-    box((s*.389,-.231,1.249),(.173,.025,.02),'seam')
-    box((s*.704,-.17,1.046),(.047,.064,.209),'black')
+        trim((x+t*.218,.044,.572),(.099,.515,.146),'leather',.044,.078)
+        back(t*.209,.83,.116,.111,.202,.47,'leather',.047)
+        back(t*.147,.856,.143,.009,.012,.423,'piping',.003)
+        back(t*.196,1.082,.054,.118,.149,.153,'leather',.044)
+        back(t*.099,1.098,.124,.088,.028,.052,'graphite',.012)
+        back(t*.099,1.098,.139,.066,.015,.022,'rubber',.005)
+        back(t*.072,1.175,.012,.019,.019,.088,'satin',.004)
+    back(0,1.245,.018,.305,.149,.165,'leather',.051)
+    back(0,1.251,.091,.22,.036,.105,'suede',.016)
+    back(0,1.254,.111,.078,.007,.012,'piping',.002)
+    back(0,1.251,-.057,.166,.019,.063,'graphite',.009)
+    for k in [-1,0,1]:
+        box((x+k*.021,-.389,1.251),(.011,.01,.034),'cabin.satin',.002,(0,.27,0))
+    trim((x-s*.268,-.049,.577),(.044,.075,.126),'rubber')
+    trim((x-s*.268,-.049,.64),(.036,.069,.019),'red')
+    # Full depth door cards with beltline cap, pull handle and speaker.
+    trim((s*.793,.015,.667),(.071,1.786,.635),'graphite',.02)
+    trim((s*.757,.079,.76),(.036,1.198,.248),'leather',.014)
+    trim((s*.782,.055,.952),(.109,1.586,.072),'graphite',.017)
+    trim((s*.725,.102,.728),(.1,.66,.068),'rubber',.019)
+    trim((s*.736,.333,.853),(.033,.147,.026),'satin')
+    trim((s*.742,.637,.542),(.051,.264,.216),'rubber',.018)
+    trim((s*.744,.07,.907),(.017,1.291,.013),'piping')
+    # Sun visors and windshield trim.
+    trim((s*.317,.215,1.339),(.465,.104,.023),'graphite',.011,-.1)
+    box((s*.727,.746,1.139),(.053,.968,.047),'cabin.graphite',.015,(-.47,0,-s*.135))
+
+# Dashboard, instrument binnacle, AC ducts, centre stack and passenger shelf.
+trim((0,.776,.64),(1.575,.317,.423),'graphite',.044)
+trim((0,.805,.887),(1.56,.434,.153),'graphite',.057)
+trim((0,.582,.859),(1.506,.041,.037),'satin')
+trim((0,.555,.861),(1.46,.017,.01),'piping')
+trim((-.394,.688,.948),(.477,.298,.153),'rubber',.041)
+trim((-.394,.539,.935),(.436,.045,.147),'graphite',.014)
+trim((.414,.597,.747),(.431,.051,.179),'carpet',.021)
+trim((.415,.566,.781),(.13,.02,.025),'satin')
+for x in [-.677,-.072,.072,.67]:
+    trim((x,.584,.91),(.116,.059,.068),'rubber',.01)
+    for i in range(4):
+        trim((x,.55,.889+i*.014),(.107,.019,.005),'satin',0)
+trim((0,.551,.682),(.276,.17,.327),'rubber',.023,-.19)
+trim((0,.461,.759),(.24,.048,.119),'graphite',.013,-.19)
+for k in [-1,0,1]:
+    cylinder((k*.079,.423,.635),.029,.039,'cabin.satin','y')
+    cylinder((k*.079,.401,.635),.022,.012,'cabin.graphite','y')
+    trim((k*.079,.393,.648),(.004,.006,.012),'piping',0)
+for k in range(7):
+    trim(((k-3)*.033,.43,.69),(.024,.022,.012),'satin',.002)
+# Tunnel, gear selector, handbrake, pedals and leather armrest.
+trim((0,.033,.438),(.241,1.316,.241),'graphite',.042)
+trim((0,-.095,.582),(.196,.407,.088),'leather',.032)
+trim((0,.26,.564),(.18,.212,.028),'satin',.013)
+trim((0,.26,.585),(.143,.153,.037),'rubber',.013)
+trim((0,.248,.635),(.03,.03,.107),'satin',.008,.19)
+trim((0,.234,.697),(.064,.062,.07),'graphite',.023)
+trim((0,.234,.731),(.043,.043,.007),'satin',.003)
+trim((-.1,.059,.594),(.032,.277,.033),'rubber',.011,.2)
+for i in [-1,0,1]:
+    trim((-.401+i*.124,.558,.462),(.076,.03,.142),'satin',.006,-.28)
+    for k in range(4):
+        trim((-.401+i*.124,.532+k*.009,.421+k*.029),(.064,.012,.009),'rubber',0)
+trim((0,.488,1.258),(.23,.044,.078),'rubber',.014)
+trim((0,.464,1.259),(.212,.01,.059),'mirror')
+trim((0,.518,1.297),(.027,.058,.049),'graphite')
+trim((-.394,.447,.888),(.087,.26,.081),'graphite',.02,-.32)
+
+# Wheel in hub space. The runtime rotates it about the tilted column.
+bpy.ops.mesh.primitive_torus_add(major_segments=40,minor_segments=8,major_radius=.155,minor_radius=.018,
+    location=(0,0,0),rotation=(pi/2,0,0))
+finish(bpy.context.object,'steer.rubber')
+box((0,0,.155),(.021,.039,.037),'steer.piping',.006)
+for s in [-1,1]:
+    box((s*.09,0,-.006),(.127,.025,.048),'steer.graphite',.011,(0,-s*.09,0))
+    box((s*.089,-.014,-.015),(.122,.013,.013),'steer.satin',.004,(0,-s*.09,0))
+    box((s*.096,-.019,.005),(.037,.013,.023),'steer.rubber',.006)
+    box((s*.025,0,-.089),(.022,.031,.123),'steer.satin',.006,(0,-s*.19,0))
+box((0,-.01,-.009),(.145,.055,.106),'steer.graphite',.026)
+for k in [-1,0,1]:
+    box((k*.014,-.04,0),(.008,.006,.024),'steer.satin',.002,(0,.28,0))
+
+for s in [-1,1]:
     # Front lip and side skirts frame the lower grille.
     box((s*.766,2.127,.211),(.232,.238,.064),'paint',.026)
     box((s*.834,2.18,.365),(.083,.16,.247),'paint',.023)

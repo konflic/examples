@@ -106,6 +106,11 @@ export class Tuning {
         if(!this.active)return;
         this.room.scene.add(this.car);
         this.car.position.set(0,0,0);this.car.rotation.set(0,0,0);
+        if(this.car.steering){
+            if(this.car.mirror)this.car.mirror.panel.visible=false;
+            this.car.steering.rotation.z=0;
+            this.car.instruments(0,0,'P');
+        }
         this.car.body.position.y=0;
         this.car.body.rotation.set(0,0,0);
         this.car.lamps.emissive.setHex(0x9a1f0a);

@@ -10,6 +10,7 @@ import {Tracks} from './tracks.js';
 import {radius} from './dynamics.js';
 import {playerContact} from './road-contact.js';
 
+import {rearView} from './cabin.js';
 import {TireAudio} from './tire-audio.js';
 import {TireSmoke} from './smoke.js';
 
@@ -44,8 +45,8 @@ function pause(){
     else {silence();cityMap();dialog.showModal();}
 }
 function camera(){
-    mode=(mode+1)%4;
-    notify(['Chase camera','Hood camera','Wide camera','Quarter view'][mode]);
+    mode=(mode+1)%(model.steering?5:4);
+    notify(['Chase camera','Hood camera','Wide camera','Quarter view','Driver seat'][mode]);
 }
 let audio,gain,engine,tires,muted=true;
 function silence(){
@@ -250,6 +251,7 @@ function hud(){
     }
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
+    if(mode===4)model.instruments(mph,rpm,car.v<-.05?'R':gear);
     el('trip').textContent=car.drifting
         ? 'DRIFT '+Math.round(Math.atan2(Math.abs(car.slip),car.v)*180/Math.PI)+'°'
         : (trip/1609.344).toFixed(1)+' MI';
@@ -281,6 +283,7 @@ function position(dt){
     const {y,grade,roll,travel,lift:bodyLift}=playerContact(car,world.drivingHeight);
     model.position.set(x,y,z);model.rotation.set(grade,-angle,roll,'YXZ');
     model.body.position.y=bodyLift;
+    if(model.steering)model.steering.rotation.z=-car.lock*9;
     model.body.rotation.set(car.pitch,0,car.roll);
     for(let i=0;i<4;i++){
         const w=car.wheels[i];
@@ -291,6 +294,15 @@ function position(dt){
     const drift=Math.atan2(car.slip,Math.max(5,v))*Math.min(1,Math.max(0,v/6));
     const course=angle+drift*.7;
     heading=Math.abs(course-heading)<.00001 ? course : heading+(course-heading)*(1-Math.exp(-dt*8));
+    if(mode===4){
+        model.body.localToWorld(view.position.set(-.394,1.183,.105));
+        model.body.getWorldQuaternion(view.quaternion);
+        view.rotateX(-.19);
+        view.near=.04;view.fov=Math.min(100,Math.max(69,86/view.aspect**.58));
+        view.updateProjectionMatrix();
+        return;
+    }
+    view.near=.13;
     const a=mode===1?angle:mode===3?angle+.93:heading;
     const reach=[7.55,-.56,12,6.35][mode];
     const inside=car.garage || car.road.tunnel;
@@ -384,6 +396,8 @@ function frame(time){
     if(previousFrame===signature && time-lastDraw<50)return;
     lastDraw=time;
     previousFrame=signature;
+    if(mode===4)rearView(model,renderer,world,time);
+    else if(model.mirror)model.mirror.panel.visible=false;
     world.visibility.update(view,world.tiles);
     for(const tile of world.tiles.values())if(tile.lights && tile.visibility.mesh.visible)
         updateLights(tile.lights,tile.visibility.mesh.geometry.attributes.color,world.traffic.time);
@@ -412,6 +426,7 @@ async function start(){
     car=spawn(world.roads);heading=car.angle;
     tuning=new Tuning([gt,sport],world,message=>{
         model=tuning.car;
+        if(mode===4 && !model.steering)mode=0;
         car.setup=tuning.saved;
         previousFrame=null;sample=frames=0;nextHud=0;
         resize();notify(message);
