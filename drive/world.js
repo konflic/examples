@@ -1,3 +1,4 @@
+import {groundDivisions,roadMeshHeight} from './road-contact.js';
 import {garageAtlas} from './garage-art.js';
 import {apron} from './garages.js';
 import {profiles,prepare} from './levels.js';
@@ -89,6 +90,9 @@ export class World {
         await ready;
         const bridge=goldenGate(this.roads,this.height);
         this.drivingHeight=this.roads.height=profiles(this.roads,bridge.height);
+        const street=roadMeshHeight(this.height);
+        this.trafficHeight=(x,z,a)=>a.path?.s.layer || a.path?.s.name==='Golden Gate Bridge'?
+            this.drivingHeight(x,z,a):street(x,z);
         const garageMap=texture(garageAtlas());
         garageMap.anisotropy=4;
         const garageMaterial=new T.MeshBasicMaterial({map:garageMap,vertexColors:true,side:T.DoubleSide});
@@ -178,7 +182,7 @@ export class World {
             group.add(mesh);
         }
         if(bitmap){
-            const n=20;
+            const n=groundDivisions;
             const ground=new T.PlaneGeometry(SIZE,SIZE,n,n);
             ground.rotateX(-Math.PI/2);
             ground.translate((i+.5)*SIZE,0,(j+.5)*SIZE);

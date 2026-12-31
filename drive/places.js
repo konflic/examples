@@ -1,3 +1,4 @@
+import {parkedCar} from './vehicles.js';
 import {canopyScale} from './trees.js';
 import {reserved} from './garages.js';
 import {SIZE,key,index,random} from './roads.js';
@@ -123,19 +124,13 @@ export function cargo(m,x,y,z,dx,dz,rows,rng,lod){
     }
     m.obstacles.push(x-dx*1.93,z-dz*1.93,x+dx*1.93,z+dz*1.93,1.21);
 }
-function parkingBay(m,c,x,y,z,rng,lod){
+function parkingBay(m,c,x,height,z,rng,lod){
     c.save();c.translate(x,z);c.fillStyle='#ede8cb';c.fillRect(-2.61,-1.47,5.22,.11);
     c.fillRect(-2.61,1.4,5.22,.11);c.restore();
     if(rng()<.28)return;
-    const start=m.p.length,paintId=Math.floor(rng()*paint.length),col=paint[paintId];
-    const h=rng()<.26?1.84:1.43;
-    m.box(x,y+.14,z,4.27,.72,1.83,col);
-    m.box(x-.21,y+.86,z,2.75,h-.86,1.68,'#304453');
-    m.box(x-.21,y+h,z,2.8,.075,1.74,col);
-    if(!lod)for(const s of [-1,1]){
-        m.box(x+s*1.4,y,z,.58,.56,1.91,'#232835');
-        m.box(x+s*2.14,y+.55,z,.05,.18,1.64,s>0?'#fff5d5':'#e65237');
-    }
+    const start=m.p.length;
+    const id=[0,1,2,3,5,6,9,10,11,19,31][Math.floor(rng()*11)];
+    const y=parkedCar(m,id,x,z,rng()>.5?1:-1,0,height,lod?2:1);
     m.obstacles.push(x-1.3,z,x+1.3,z,.9);
     m.movable(start,x,y,z,'parked');
 }
@@ -184,7 +179,7 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
             if(y<.3 || !clear(X,Z) || Math.abs(height(X+2,Z)-height(X-2,Z))>.36)continue;
             m.finish();
             const start=m.p.length;
-            parkingBay(m,c,X,y,Z,random(Math.round(X*335+Z*35171)),lod);
+            parkingBay(m,c,X,height,Z,random(Math.round(X*335+Z*35171)),lod);
             if(m.p.length>start)shadow(X+.3,Z+.45,2.88,1.36,0,.47);
         }
     }

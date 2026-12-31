@@ -394,7 +394,7 @@ function frame(time){
     world.visibility.update(view,world.tiles);
     for(const tile of world.tiles.values())if(tile.lights && tile.visibility.mesh.visible)
         updateLights(tile.lights,tile.visibility.mesh.geometry.attributes.color,world.traffic.time);
-    world.fleet.update(world.traffic.cars,world.drivingHeight,world.visibility);
+    world.fleet.update(world.traffic.cars,world.trafficHeight,world.visibility);
     smoke.update();
     world.debris.update();
     renderer.render(world.scene,view);

@@ -8,13 +8,14 @@ import {addCircuits,driveway as courseEntry} from './circuits.js';
 import {paintCourse,courseObjects} from './course-art.js';
 import {lampHead} from './signals.js';
 import {SIZE,cell,key,terrain,surface,parking,index,random} from './roads.js';
-import {placeVehicle,vehicleGeometry} from './vehicles.js';
+import {roadMeshHeight} from './road-contact.js';
+import {parkedCar} from './vehicles.js';
 import {furniture,paving,streetSign,label,lanterns,palm} from './streetscape.js';
 import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
 const driveway=(x,z,m)=>reserved(x,z,m)||courseEntry(x,z,m)||roads.onTrack(x,z,1.7+m);
-let roads,height,asphalt,props;
+let roads,height,streetHeight,asphalt,props;
 
 async function decode(file) {
     const response=await fetch(file);
@@ -35,6 +36,7 @@ async function init(){
     addCircuits(roads,index);
     height=apron(surface(data,roads));
     profiles(roads,height);
+    streetHeight=roadMeshHeight(height);
     postMessage({streets,data,levels});
     for(const [x,z] of trees) index(forest,[x,z],x,z,x,z,12);
     for(const list of [buildings,parks]) for(const p of list){
@@ -140,19 +142,6 @@ function shade(c,polys){
     }
     c.fill(path);
 }
-function parkedCar(mesh,p,s){
-    const dx=s.dx*p.side,dz=s.dz*p.side;
-    const y=height(p.x,p.z);
-    const slope=(height(p.x+dx*2,p.z+dz*2)-height(p.x-dx*2,p.z-dz*2))*.25;
-    const camber=(height(p.x-dz,p.z+dx)-height(p.x+dz,p.z-dx))*.5;
-    const model=vehicleGeometry(Math.floor(p.color*12));
-    const offset=mesh.p.length;
-    placeVehicle(mesh.p,offset,model.position,p.x,y,p.z,dx,dz,slope,camber);
-    mesh.c.push(...model.color);
-    mesh.uv.push(...model.uv);
-    for(const n of model.index)mesh.idx.push(offset/3+n);
-}
-
 function contains(p,x,z){
     let inside=false;
     for(let i=1,j=p.length-2;i<p.length;j=i,i+=2){
@@ -189,7 +178,7 @@ function details(mesh,c,i,j,streets,lod,courses){
     const shelters=lod?[]:busStops(mesh,i,j,roads,height,shadow);
     const atStop=(x,z)=>shelters.some(p=>Math.hypot(x-p[0],z-p[1])<3);
     const parks=green.get(id)||[];
-    fillLand({mesh,c,i,j,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height,lod,shadow});
+    fillLand({mesh,c,i,j,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height:streetHeight,lod,shadow});
     for(const course of courses){
         trackside(mesh,course,owns,height,shadow,lod,roads);
         if(!lod)courseObjects(mesh,course,owns,height,prop);
@@ -244,18 +233,12 @@ function details(mesh,c,i,j,streets,lod,courses){
             shadow(p.x+.19,p.z+.28,2.72,1.36,angle,.6);
             if(!owns(p.x,p.z))continue;
             mesh.finish();
-            const color=['#acc2ce','#3a556c','#f0eadc','#bf4830','#6c8899','#374350','#e5b752','#529390'][Math.floor(p.color*8)];
+            const start=mesh.p.length;
+            const y=parkedCar(mesh,Math.floor(p.color*12),p.x,p.z,dx*p.side,dz*p.side,streetHeight,lod?2:1);
             if(!lod){
-                const start=mesh.p.length;
-                parkedCar(mesh,p,s);
                 mesh.obstacles.push(p.x-1.3*dx,p.z-1.3*dz,p.x+1.3*dx,p.z+1.3*dz,.92);
-                mesh.movable(start,p.x,height(p.x,p.z),p.z,'parked');
-                continue;
+                mesh.movable(start,p.x,y,p.z,'parked');
             }
-            const box=(t,h,l,r,d,col)=>mesh.box(p.x+dx*t*p.side,height(p.x,p.z)+h,p.z+dz*t*p.side,l,r,d,col,dx,dz);
-            box(0,.18,4.34,.73,1.86,color);
-            box(-.15,.88,2.74,.56,1.68,'#304151');
-            box(-.18,1.44,2.53,.1,1.67,color);
         }
         for(const side of [-1,1]){
             const offset=(w*.5+1.23)*side;

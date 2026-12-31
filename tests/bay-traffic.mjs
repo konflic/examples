@@ -49,3 +49,39 @@ assert(drive(car,()=>false,test,()=>0,1/90));
 assert(other.wait>0 && other.braking && other.kickZ< -4);
 assert(car.v>4 && car.v<7 && other.speed<4);
 console.log('Traffic models, motion, lane transitions, spacing and impact passed');
+
+const {contact,placeVehicle,roadMeshHeight}=await import('../drive/road-contact.js');
+const triangle=roadMeshHeight((x,z)=>x*z/8);
+assert.equal(triangle(2,2),0);
+assert.equal(triangle(7,6),5);
+const model=vehicleGeometry(0);
+const hill=(x,z)=>5+.17*x-.04*z;
+const pose=contact({x:0,z:0,dx:1,dz:0},model,hill);
+assert(Math.abs(pose.grade-.17)<1e-6 && Math.abs(pose.camber+.04)<1e-6);
+const cliff=contact({x:0,z:0,dx:1,dz:0},model,(x,z)=>z);
+assert(Math.abs(cliff.camber)<.1);
+const axes=[];
+placeVehicle(axes,0,[1,0,0,0,1,0,0,0,1],0,0,0,.8,-.6,.24,.079);
+for(let i=0;i<9;i+=3)for(let j=i;j<9;j+=3){
+    const dot=axes[i]*axes[j]+axes[i+1]*axes[j+1]+axes[i+2]*axes[j+2];
+    assert(Math.abs(dot-(i===j?1:0))<1e-6,'rigid orientation');
+}
+for(let id=0;id<vehicles.length;id++){
+    for(let lod=0;lod<3;lod++){
+        const g=vehicleGeometry(id,lod);
+        const output=[];
+        placeVehicle(output,0,g.position,0,5,0,1,0,.17,-.04,g,contact({x:0,z:0,dx:1,dz:0},g,hill).tires,.55);
+        assert(output.every(Number.isFinite));
+        assert.equal(g.wheels.length,4);
+        for(const [j,w] of g.wheels.entries()){
+            let gap=Infinity;
+            for(let k=w.start;k<(g.wheels[j+1]?.start??output.length);k+=3)
+                gap=Math.min(gap,output[k+1]-hill(output[k],output[k+2]));
+            assert(Math.abs(gap)<.04,'tire contact '+id+' / '+lod);
+        }
+        assert.equal(g.lamps.length,2);
+        for(const l of g.lamps)assert(l.start+36<g.color.length);
+        if(lod===2)assert(g.index.length<vehicleGeometry(id).index.length*.49);
+    }
+}
+console.log('Traffic wheel contact, grade, roll, lamps and all detail tiers passed');

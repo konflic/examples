@@ -1,5 +1,6 @@
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {vehicles,vehicleGeometry,placeVehicle} from './vehicles.js';
+import {contact} from './road-contact.js';
 import {fleetSize} from './traffic.js';
 import {hidden} from './visibility.js';
 
@@ -16,7 +17,7 @@ export class Fleet extends T.Mesh {
         for(let i=0;i<fleetSize;i++){
             const data=vehicleGeometry(i%vehicles.length);
             const offset=colors.length;
-            this.slots.push({offset,lamps:data.lamps,color:data.color,position:data.position,index:Uint32Array.from(data.index,n=>n+offset/3)});
+            this.slots.push({model:data,offset,lamps:data.lamps,color:data.color,position:data.position,index:Uint32Array.from(data.index,n=>n+offset/3)});
             colors.push(...data.color);
             uv.push(...data.uv);
             count+=data.index.length;
@@ -35,15 +36,13 @@ export class Fleet extends T.Mesh {
         g.index.clearUpdateRanges();
         for(const a of cars){
             const {x,z,dx,dz,length,slot}=a;
-            const h=(u,v)=>height(u,v,a);
-            const y=h(x,z),r=length*.5;
-            const grade=(h(x+dx*r,z+dz*r)-h(x-dx*r,z-dz*r))/length;
-            const camber=(h(x-dz,z+dx)-h(x+dz,z-dx))*.5;
+            const data=this.slots[slot];
+            const {y,grade,camber,tires}=contact(a,data.model,height);
+            const r=length*.5;
             const radius=r+a.width*.5, rise=Math.abs(grade)*r+Math.abs(camber)*a.width+.6;
             box.min.set(x-radius,y-rise,z-radius);
             box.max.set(x+radius,y+a.height+rise,z+radius);
             if(!frustum.intersectsBox(box)||hidden(box,eye,shadows))continue;
-            const data=this.slots[slot];
             const signal=a.blink?(a.wait>1?2:a.turn):0;
             const state=signal*2+Number(a.braking);
             if(data.state!==state){
@@ -60,7 +59,7 @@ export class Fleet extends T.Mesh {
                 }
                 color.needsUpdate=true;
             }
-            placeVehicle(position.array,data.offset,data.position,x,y,z,dx,dz,grade,camber);
+            placeVehicle(position.array,data.offset,data.position,x,y,z,dx,dz,grade,camber,data.model,tires,(a.odometer||0)/data.model.radius);
             position.addUpdateRange(data.offset,data.position.length);
             g.index.array.set(data.index,count);
             count+=data.index.length;

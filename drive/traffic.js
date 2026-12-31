@@ -212,6 +212,7 @@ export class Traffic {
             a.speed+=clamp(a.target-a.speed,-decel*dt,2.4*dt);
             const travel=Math.min(a.speed*dt,a.stopDistance);
             a.t+=travel;
+            a.odometer=(a.odometer||0)+travel;
             if(travel===a.stopDistance)a.speed=0;
             while(a.t>=a.path.s.len && a.next){
                 a.t-=a.path.s.len;
