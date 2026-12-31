@@ -2,6 +2,16 @@ function pictureKey(name) {
     return name.replace(/\.[a-z0-9]+$/i, '').toLowerCase().replace(/^the[ _-]+/, '').replace(/[^a-z0-9]/g, '');
 }
 
+// Older saves may point at the retired demo. Only resume a playable collection.
+function quizSelection(saved, pictures) {
+    const [name, index] = Array.isArray(saved) ? saved : [];
+    const collections = Object.keys(characterReferences);
+    const ready = key => characterReferences[key].filter(entry => pictures.has(entry)).length >= 3;
+    if (collections.includes(name)) return {name, index, play:ready(name)};
+    const playable = collections.find(ready);
+    return {name:playable || 'Transformers', index:0, play:!!playable};
+}
+
 // Keep the published order and avoid leaving only one or two choices in the last set.
 function quizSets(entries) {
     const sets = [];
@@ -55,14 +65,13 @@ function quizRound(set, misses = null) {
         };
     }
     zoomable(get('portrait'));
-    const original = universe.value;
-    const pictures = new Map(robotCrew.map((entry,i) => [entry, robotPortrait(i)]));
+    const pictures = new Map();
     for (const name of Object.keys(characterReferences)) {
         universe.add(new Option(name));
         library.add(new Option(name));
     }
     function available(name) {
-        return name === original ? robotCrew : characterReferences[name].filter(item => pictures.has(item));
+        return characterReferences[name].filter(item => pictures.has(item));
     }
     function saved(key, fallback) {
         try { return JSON.parse(gameStorage.getItem(key)) ?? fallback; }
@@ -95,8 +104,7 @@ function quizRound(set, misses = null) {
         get('results').hidden = true;
         get('review').replaceChildren();
         get('progress').replaceChildren(...round.deck.map(() => document.createElement('i')));
-        get('prompt').textContent = current === original ? 'Who is this robot?' :
-            current === 'Transformers' ? 'Who is this Transformer?' : 'Who is this character?';
+        get('prompt').textContent = current === 'Transformers' ? 'Who is this Transformer?' : 'Who is this character?';
         stats();
         question();
     }
@@ -110,7 +118,6 @@ function quizRound(set, misses = null) {
         get('progress').children[index].className = 'current';
         get('verdict').textContent = get('description').textContent = '';
         get('next').hidden = true;
-        get('frame').classList.toggle('photo', current !== original);
         choices.replaceChildren();
         for (const option of round.options(index)) {
             const button = document.createElement('button'), number = document.createElement('span');
@@ -122,7 +129,7 @@ function quizRound(set, misses = null) {
         }
         get('retry').hidden = true;
         image.hidden = true;
-        image.alt = current === original ? entry[2] : current + ' character to identify';
+        image.alt = current + ' character to identify';
         image.onload = () => {
             image.hidden = false;
             for (const button of choices.children) button.disabled = false;
@@ -282,7 +289,7 @@ function quizRound(set, misses = null) {
     }
     function counts() {
         const count = available(library.value).length;
-        get('count').textContent = count + ' / ' + characterReferences[library.value].length + ' ready';
+        get('count').textContent = count < 3 ? 'Add ' + (3 - count) + ' more to play' : count + ' pictures ready';
         get('play').disabled = count < 3;
     }
     function list(message = '') {
@@ -310,13 +317,11 @@ function quizRound(set, misses = null) {
         get('characters').scrollTop = 0;
     }
     reference.onchange = find.oninput = () => { list(); get('characters').scrollTop = 0; };
-    get('demo').onclick = () => { select(original); dialog.close(); };
-    get('pictures').onclick = () => openLibrary(current === original ? library.value : current);
+    get('pictures').onclick = () => openLibrary(current);
     library.onchange = () => { find.value = ''; list(); get('characters').scrollTop = 0; };
     get('close').onclick = () => dialog.close();
     get('play').onclick = () => { select(library.value); dialog.close(); };
     dialog.onclose = () => {
-        if (current === original) return;
         const remaining = available(current);
         if (remaining.length < 3) {
             document.querySelector('main').hidden = true;
@@ -367,9 +372,9 @@ function quizRound(set, misses = null) {
             ' duplicate, unknown or unreadable files including ' + skipped[0] + '.' : ''));
     };
     function restore() {
-        const [name,set] = saved('quiz-selection', []);
-        if (name === original || (characterReferences[name] && available(name).length >= 3)) select(name,set);
-        else openLibrary(characterReferences[name] ? name : 'Transformers',true);
+        const {name,index,play} = quizSelection(saved('quiz-selection', []), pictures);
+        if (play) select(name,index);
+        else openLibrary(name,true);
     }
     function loadPictures() {
         const request = indexedDB.open('quiz-pictures-' + players.id,1);

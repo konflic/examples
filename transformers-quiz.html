@@ -5,25 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Character Quiz</title>
     <link rel="stylesheet" href="ui.css">
-    <link rel="stylesheet" href="character-quiz.css">
+    <link rel="stylesheet" href="character-quiz.css?v=2">
     <script src="ui.js"></script>
     <script defer src="character-references.js"></script>
-    <script defer src="robot-portraits.js"></script>
-    <script defer src="character-quiz.js"></script>
+    <script defer src="character-quiz.js?v=2"></script>
 </head>
 <body class="game-page">
     <main hidden>
         <header class="quiz-bar">
             <h1><svg viewBox="0 0 42 42" aria-hidden="true"><path fill="currentColor" d="M1 7L13 11 21 3 29 11 41 7 37 25 21 39 5 25Z"/><path fill="#10223a" d="M8 16L20 21 18 26 11 23ZM34 16L22 21 24 26 31 23ZM18 30L21 27 24 30 21 34Z"/></svg>Character Quiz</h1>
             <div class="tools-row">
-                <select id="universe" aria-label="Universe"><option>Original robots</option></select>
+                <select id="universe" aria-label="Universe"></select>
                 <select id="set" aria-label="Question set" hidden></select>
                 <button id="pictures"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 4-5 5 6"/></svg>Pictures</button>
             </div>
         </header>
         <section id="game" aria-label="Quiz">
             <div id="frame">
-                <div class="halo"></div>
                 <img id="portrait" alt="">
                 <button id="retry" hidden>Picture unavailable · Retry</button>
             </div>
@@ -63,7 +61,7 @@
             <button id="import">Add pictures</button>
             <input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden>
         </div>
-        <p>Add at least three <b>full-body pictures</b>. Name files like <b id="example"></b> to match them automatically, or use <b>Add</b> beside a name. Pictures stay in this browser.</p>
+        <p>To play, add at least <b>three full-body pictures</b> from one universe. Name files like <b id="example"></b> or use <b>Add</b> beside a name. Pictures stay in this browser. <a href="character-list.csv" download>Download names and reference links (CSV)</a></p>
         <div id="filter">
             <label for="reference">References</label>
             <select id="reference">
@@ -75,7 +73,6 @@
         <div id="message" role="status"></div>
         <div id="characters"></div>
         <footer><b id="count"></b><button id="play">Play</button></footer>
-        <button id="demo">Play with 10 original robots</button>
     </dialog>
     <dialog id="preview" aria-label="Full picture">
         <img alt="">
