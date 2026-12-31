@@ -25,6 +25,7 @@ export function goldenGate(roads,surface) {
         return surface(x,z);
     };
     const mesh=new Batch();
+    roads.rails=[];
     const point=(d,w,h)=>[center(d)+w,h,-d];
     function beam(d,w,y,end,W,Y,size,color){
         const a=point(d,w-size/2,y),b=point(end,W-size/2,Y);
@@ -44,6 +45,7 @@ export function goldenGate(roads,surface) {
         slab(-.22,.22,.036,'#efaa39');
         for(const side of [-1,1]){
             const w=12*side;
+            roads.rails.push(center(d)+w,-d,center(v)+w,-v,.14);
             slab(side*9.5,side*13.5,.04,'#b7a294');
             slab(side*9.2,side*9.39,.06,'#fff5db');
             for(const line of [3.1,6.2]){

@@ -1,7 +1,7 @@
 import {SIZE,cell,key,surface,network,parking,index,random} from './roads.js';
 import {Batch,building} from './architecture.js';
 
-const blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
+const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
 let roads,height,asphalt,props;
 
 async function decode(file) {
@@ -31,6 +31,10 @@ async function init(){
         }
         if(list===parks) index(green,p,x,z,X,Z);
         else {
+            for(let i=1,j=p.length-2;i<p.length;j=i,i+=2){
+                const edge=[p[j],p[j+1],p[i],p[i+1],0];
+                index(edges,edge,...edge.slice(0,4),4);
+            }
             index(blocks,p,(x+X)/2,(z+Z)/2);
             const d=Math.min(48,p[0]);
             index(shadows,p,x,z,X+.55*d,Z+.84*d,2);
@@ -172,6 +176,7 @@ function details(mesh,c,i,j,streets,lod){
     function prop(idx,x,z){
         const [verts,indices]=props[idx],scale=idx ? .00018 : .00036;
         const y=height(x,z);
+        if(idx)mesh.obstacles.push(x,z,x,z,.36);
         for(let k=0;k<indices.length;k+=3){
             const n=mesh.p.length/3, h=verts[indices[k]*3+1]*scale;
             const color=idx?'#335558':h<.1?'#262933':(h>.3 && h<.4 || h>.53 && h<.63)?'#fffbe9':'#ff6227';
@@ -189,6 +194,7 @@ function details(mesh,c,i,j,streets,lod){
         shadow(x+.45,z+.68,1.2,.14,.96,.32);
         if(!owns(x,z))return;
         mesh.finish();
+        mesh.obstacles.push(x,z,x,z,.17);
         mesh.box(x,y-.2,z,.33,size*.72,.33,'#6d5641');
         if(!lod)mesh.box(x,y-.07,z,1.14,.11,1.14,'#635852');
         const color=['#80a643','#5e9348','#a6b950','#569269','#658948'][Math.floor(rand()*5)];
@@ -239,6 +245,7 @@ function details(mesh,c,i,j,streets,lod){
                     mesh.finish();
                     const y=height(X,Z);
                     if(choice<.87){
+                        mesh.obstacles.push(X,Z,X,Z,.16);
                         mesh.box(X,y,Z,.16,7.85,.16,'#566068');
                         mesh.box(X+dz*side,y+7.7,Z-dx*side,.17,.14,2.24,'#54616b',dx,dz);
                         mesh.box(X+dz*side*2,y+7.59,Z-dx*side*2,.53,.2,.96,'#dddccb',dx,dz);
@@ -254,6 +261,7 @@ function details(mesh,c,i,j,streets,lod){
                 if(!owns(px,pz))continue;
                 mesh.finish();
                 const y=height(px,pz);
+                mesh.obstacles.push(px,pz,px,pz,u===13?.17:.05);
                 if(u===13){
                     mesh.box(px,y-.08,pz,.32,.71,.32,'#c23c28');
                     mesh.box(px,y+.6,pz,.37,.09,.37,'#e34726');
@@ -273,6 +281,7 @@ function details(mesh,c,i,j,streets,lod){
             mesh.finish();
             const y=height(X,Z);
             shadow(X,Z,.61,.5,0,.4);
+            mesh.obstacles.push(X,Z,X,Z,.11);
             mesh.box(X,y,Z,.18,signal===2 || type>=5?5.8:3.2,.18,'#536268');
             mesh.box(X,y+2.67,Z,1.58,.36,.15,'#187e60',dx,dz);
             if(signal===2 || type>=5){
@@ -285,6 +294,7 @@ function details(mesh,c,i,j,streets,lod){
     }
 }
 class TileBatch extends Batch {
+    obstacles=[];
     ranges=[];
     walls=[];
     first=0;
@@ -336,7 +346,9 @@ function tile({i,j,lod}){
         bitmap=canvas.transferToImageBitmap();
     }
     const geo=mesh.pack();
-    postMessage({i,j,lod,geo,bitmap},[...Object.values(geo).map(a=>a.buffer),...(bitmap?[bitmap]:[])]);
+    const obstacles=new Float32Array(mesh.obstacles);
+    const walls=new Float32Array(lod===0?(edges.get(id)||[]).flat():[]);
+    postMessage({i,j,lod,geo,bitmap,obstacles,walls},[walls.buffer,obstacles.buffer,...Object.values(geo).map(a=>a.buffer),...(bitmap?[bitmap]:[])]);
 }
 self.onmessage=({data})=>tile(data);
 init().catch(error=>postMessage({error:String(error)}));

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {cell,key,spawn,drive} from './roads.js';
+import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
 
 const el=id=>document.getElementById(id);
@@ -41,7 +41,7 @@ function sound(){
     el('audio').setAttribute('aria-label',muted?'Turn sound on':'Mute sound');
 }
 function reset(){
-    car=spawn(world.roads,car.x,car.z,car.angle);
+    car=spawn(world.roads,car.safeX,car.safeZ,car.angle);
     heading=car.angle;
     notify('Back on the road');
 }
@@ -150,9 +150,9 @@ function minimap(){
     c.fillStyle='white';c.font='bold 13px Arial';c.textAlign='center';c.fillText('N',x,y+5);
 }
 function hud(){
-    const mph=Math.abs(car.v)*2.23694,gear=Math.min(5,1+Math.floor(mph/20));
+    const mph=Math.hypot(car.v,car.slip)*2.23694,gear=Math.min(5,1+Math.floor(mph/20));
     const rpm=Math.min(1,.11+(mph-20*(gear-1))*.038+(gear-1)*.025);
-    el('street').textContent=car.road.name||'San Francisco';
+    el('street').textContent=car.offroad?'Off road':car.road.name||'San Francisco';
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
     el('trip').textContent=(trip/1609.344).toFixed(1)+' MI';
@@ -183,14 +183,16 @@ function position(dt){
     const dx=Math.sin(angle),dz=-Math.cos(angle),y=h(x,z);
     const grade=Math.atan((h(x+dx*2,z+dz*2)-h(x-dx*2,z-dz*2))/4);
     const roll=Math.atan((h(x-dz,z+dx)-h(x+dz,z-dx))/2);
-    model.position.set(x,y+.028,z);model.rotation.set(grade,-angle,roll,'YXZ');
+    model.position.set(x,y+.028,z);model.rotation.set(grade+car.pitch,-angle,roll+car.roll,'YXZ');
     model.lamps.emissive.setHex(car.braking?0xff9273:0x9a1f0a);
     heading=Math.abs(angle-heading)<.00001 ? angle : heading+(angle-heading)*(1-Math.exp(-dt*8));
-    const distance=[7.55,-.56,12][mode],lift=[3.04,1.51,5.3][mode];
     const a=mode===1?angle:heading;
+    const distance=chaseDistance(world.roads,x,z,a,[7.55,-.56,12][mode]);
+    const lift=[3.04,1.51,5.3][mode];
     const X=x-Math.sin(a)*distance,Z=z+Math.cos(a)*distance;
     view.position.set(X,Math.max(h(X,Z)+1.2,y+lift-Math.tan(grade)*distance),Z);
-    view.rotation.set(grade-[.175,.105,.27][mode],-a,0,'YXZ');
+    const pitch=mode!==1 && distance<[7.55,0,12][mode] ? Math.atan2(lift-1,distance+2) : [.175,.105,.27][mode];
+    view.rotation.set(grade-pitch,-a,0,'YXZ');
     view.fov=Math.max(57,Math.min(96,80/view.aspect**.6))+Math.abs(v)*.16;
     view.updateProjectionMatrix();
 }
@@ -221,8 +223,15 @@ function frame(time){
     if(dialog.open){if(gain)gain.gain.value=0;sample=frames=0;return;}
     elapsed+=dt;
     while(elapsed>=1/90){
-        if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Blocked · Reverse or press R');
-        taps.clear();trip+=Math.abs(car.v)/90;
+        if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
+        const edge=Math.max(Math.abs(car.x),Math.abs(car.z));
+        if(edge>8120 || (car.offroad && world.drivingHeight(car.x,car.z)<-.38)){
+            if(edge>8120)relocate(2587,-3537,1.41);
+            else reset();
+            notify(edge>8120?'Map boundary · Returning to Nob Hill':'In the water · Back on the road');
+            elapsed=0;taps.clear();return;
+        }
+        taps.clear();trip+=Math.hypot(car.v,car.slip)/90;
         elapsed-=1/90;
     }
     if(trip>14)el('hint').style.opacity=0;
@@ -233,7 +242,7 @@ function frame(time){
     if(inFlight>=2)return;
     if(Math.abs(car.v)>1)adaptResolution(time);
     else sample=frames=0;
-    const signature=[car.x,car.z,heading,car.v,car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
+    const signature=[car.x,car.z,heading,car.v,car.pitch.toFixed(4),car.roll.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
     if(previousFrame===signature)return;
     previousFrame=signature;
     world.visibility.update(view,world.tiles);

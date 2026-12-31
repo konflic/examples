@@ -103,11 +103,13 @@ export class World {
         }
         this.scene.remove(group);
         this.tiles.delete(id);
+        this.roads.solids.delete(id);
     }
-    receive({i,j,lod,geo,bitmap}){
+    receive({i,j,lod,geo,bitmap,obstacles,walls}){
         const id=key(i,j),group=new T.Group();
         this.release(id);
         group.userData={i,j,lod};
+        if(lod===0)this.roads.solids.set(id,{obstacles,walls});
         if(geo.index.length){
             const mesh=new T.Mesh(geometry(geo),this.walls);
             group.visibility=new TileVisibility(mesh,geo);

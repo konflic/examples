@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {network,surface,parking,spawn,drive} from '../drive/roads.js';
+import {network,surface,parking,spawn,drive,chaseDistance,key} from '../drive/roads.js';
 import {goldenGate} from '../drive/bridge.js';
 
 const file=name=>readFileSync(new URL('../'+name,import.meta.url));
@@ -44,10 +44,27 @@ const lane=network([['Straight',4,12,0,0,0,0,0,0,-2000]]);
 const flat=()=>0;
 const test=spawn(lane,0,-10,0);
 for(let i=0;i<360;i++)drive(test,k=>k==='gas'||k==='left',lane,flat,1/90);
-assert(test.angle<0 && Math.abs(test.x)<=5.35);
+assert(test.angle<0 && Math.abs(test.x)>6 && test.offroad);
+const field=network([['Path',2,6,0,0,0,0,0,0,-2000]]);
+const free=spawn(field,0,-10,0);
+free.angle=Math.PI/2;
+for(let i=0;i<420;i++)drive(free,k=>k==='gas',field,flat,1/90);
+assert(free.x>15 && free.offroad);
+const walls=new Float32Array([20,-30,20,0,0]);
+field.solids.set(key(0,-1),{walls,obstacles:[]});
+assert(chaseDistance(field,16,-10,-Math.PI/2,8)<4);
+Object.assign(free,{x:16,v:12});
+let impact=false;
+for(let i=0;i<24;i++)if(drive(free,()=>false,field,flat,1/90))impact=true;
+assert(impact && free.v<0 && free.x<18);
+const corner=spawn(field,0,-80,0);
+corner.v=19;
+for(let i=0;i<24;i++)drive(corner,k=>k==='right',field,flat,1/90);
+assert(corner.yaw>0 && corner.slip<0 && corner.roll>0);
+
 const s=lane.all[0],slot=parking(s)[0];
 assert.deepEqual(parking(s),parking(s));
-const blocked={...test,angle:0,v:12,x:slot.x,z:slot.z+3.9};
+const blocked={...test,angle:0,v:12,steer:0,yaw:0,slip:0,x:slot.x,z:slot.z+4.5};
 assert(drive(blocked,()=>false,lane,flat,1/90));
 assert(blocked.v<0);
 console.log('Bay Drive map, starts, hill, bridge, controls and collision checks passed');
