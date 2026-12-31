@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {Batch} from '../drive/architecture.js';
+import {blocksAccess,loadLayout,shopAt,snapFixture,streetLayout} from '../drive/layout.js';
 import {network,index} from '../drive/roads.js';
 import {circuits,addCircuits} from '../drive/circuits.js';
 import {trackside} from '../drive/trackside.js';
@@ -9,12 +10,17 @@ import {harbor} from '../drive/harbor.js';
 import {loadPlaces,busStops,sidewalk} from '../drive/places.js';
 
 const file=name=>JSON.parse(gunzipSync(readFileSync(new URL('../drive/'+name+'.bin',import.meta.url))));
-const [ways,buses]=file('places');
+const [ways,buses,fixtures,shops]=file('places');
 assert(ways.filter(p=>p[0]==='lot').length>1000);
 assert(ways.filter(p=>p[0]==='path').length>10000);
 assert(buses.length>3000);
 assert(ways.every(p=>p.length%2===1 && p.slice(1).every(Number.isFinite)));
-loadPlaces([ways,buses]);
+assert(fixtures.length>10000 && shops.length>7000);
+loadPlaces([ways,buses,fixtures,shops]);
+const [sign,sx,sz]=shops[0];
+assert.equal(shopAt(sx,sz,1),sign);
+const [,ax,az]=ways.find(p=>p[0]==='drive');
+assert(blocksAccess(ax,az,.4));
 const roads=network(file('city')[0]);
 addCircuits(roads,index);
 class TestBatch extends Batch {
@@ -70,3 +76,29 @@ assert.equal(canopyScale(footprints,169,21,2.4),1,'concave footprint leaves the 
 assert.equal(canopyScale(footprints,157,6,3),1,'diagonal corner clearance');
 assert.equal(canopyScale(footprints,2304,-128,3),0,'garage');
 console.log('Tree placement, cross-tile canopies and courtyard clearance passed');
+
+// Use an isolated block outside the map, with a service lane and a
+// cross street wide enough to cover the default traffic light position.
+const blockRoads=network([
+    ['Shops',4,12,0,1,2,96000,96000,97400,96000],
+    ['Avenue',6,22,0,2,2,97400,95400,97400,96600]
+]);
+loadLayout([['drive',9650,9600,9650,9625]],[],[]);
+const layout=streetLayout(60,60,blockRoads,new Map(),()=>false);
+const street=blockRoads.all[0];
+const [poleX,poleZ]=layout.controls.get(street.endControl);
+assert(poleX<9740-11 && poleZ>9606);
+assert(!layout.sidewalk(9731,9607,.36),'wide cross street');
+assert(!layout.sidewalk(9650,9607,.36),'service access');
+const lamp=snapFixture({kind:'lamp',x:9624,z:9603},blockRoads);
+assert.equal(lamp.z,9606.72);
+assert(layout.sidewalk(lamp.x,lamp.z,.32));
+assert(!layout.sidewalk(lamp.x,lamp.z,.32),'duplicate fixture');
+const bay=x=>layout.bay({x,z:9604.78},street);
+assert(bay(9624),'parking beside sidewalk lamp');
+assert(!bay(9625),'overlapping cars');
+assert(!bay(9646),'front of parked car would block access');
+layout.reserve(9670,9608,3.8,5.25);
+assert(!bay(9673),'shelter loading zone');
+assert(bay(9683));
+console.log('Mapped fixtures, curb placement, traffic poles and service access passed');

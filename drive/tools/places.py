@@ -14,14 +14,39 @@ def project(p):
 
 features = []
 points = []
+street_items = []
+shops = []
+furniture = {
+    'bench': 'bench', 'bicycle_parking': 'bike', 'bicycle_rental': 'bike',
+    'waste_basket': 'bin', 'post_box': 'post', 'parking_entrance': 'access'
+}
+# Sign indices correspond to the same eight generic designs as the atlas.
+signs = {'cafe': 2, 'restaurant': 3, 'fast_food': 4, 'bar': 5, 'pub': 5,
+         'hotel': 6, 'bakery': 7, 'supermarket': 1, 'convenience': 1}
 
 
 class Places(osmium.SimpleHandler):
     def node(self, n):
-        if n.tags.get('highway') == 'bus_stop':
-            x,z = project(n)
-            if max(abs(x),abs(z)) < 8100:
-                points.append([x,z])
+        t = n.tags
+        x,z = project(n)
+        if max(abs(x),abs(z)) >= 8100 or t.get('location')=='underground':
+            return
+        if t.get('highway') == 'bus_stop':
+            points.append([x,z])
+        item = furniture.get(t.get('amenity'))
+        if t.get('emergency')=='fire_hydrant':
+            item = 'hydrant'
+        elif t.get('highway')=='street_lamp':
+            item = 'lamp'
+        elif t.get('man_made')=='street_cabinet':
+            item = 'utility'
+        elif t.get('leisure')=='picnic_table':
+            item = 'picnic'
+        if item:
+            street_items.append([item,x,z])
+        use = t.get('shop') or t.get('amenity') or t.get('tourism')
+        if use in signs or (t.get('shop') and use!='vacant'):
+            shops.append([signs.get(use,0),x,z])
 
     def way(self, w):
         t = w.tags
@@ -69,6 +94,6 @@ class Places(osmium.SimpleHandler):
 
 
 Places().apply_file('sf.pbf',locations=True)
-print(Counter(p[0] for p in features),len(points),'bus stops')
+print(len(features),len(points),Counter(p[0] for p in street_items),len(shops),'shop points')
 with gzip.GzipFile(sys.argv[1]+'/places.bin','wb',mtime=0) as f:
-    f.write(json.dumps([features,points],separators=(',',':')).encode())
+    f.write(json.dumps([features,points,street_items,shops],separators=(',',':')).encode())

@@ -1,7 +1,8 @@
+import {streetLayout,shopAt,snapFixture} from './layout.js';
 import {canopyScale,treeMargin} from './trees.js';
 import {harbor,cranes} from './harbor.js';
 import {trackside} from './trackside.js';
-import {embeddedRails,loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk,overhead} from './places.js';
+import {patio,embeddedRails,loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk,overhead} from './places.js';
 import {apron,paintGarage,reserved} from './garages.js';
 import {prepare,profiles,cutPortals} from './levels.js';
 import {addCircuits,driveway as courseEntry} from './circuits.js';
@@ -92,7 +93,7 @@ function pavement(c,streets,x,z,lod){
         if(end>start && type>=3) {
             for(const sign of [-1,1]){
                 if(!one)stripe(sign*.156,.133,'#ffcb52');
-                if(w>=13 || one) stripe(sign*(one?0:w*.236),.14,'#efe8d8',[3,5]);
+                if(w>=17 || one && w>=11) stripe(sign*(one?0:w*.236),.14,'#efe8d8',[3,5]);
                 if(w>9 && type<8) stripe(sign*(w/2-2.25),.094,'#eee7d8');
                 if(name==='California Street'){
                     for(const k of [-.57,0,.57]){
@@ -103,12 +104,13 @@ function pavement(c,streets,x,z,lod){
             }
         }
         if(lod===0 && type>=3 && type<8){
-            if(len>21)paving(c,w,len,seed);
+            if(len>21)paving(c,w,len,seed,a,b);
             for(const side of [-1,1]){
                 c.fillStyle='#beb8ad';
                 c.fillRect(7,side*(w/2+2.7),len-14,.05);
                 c.fillStyle='#c3493e';
-                if(len>22)c.fillRect(8,side*(w/2+.24),3.7,.19*side);
+                if(a && len>22)c.fillRect(8,side*(w/2+.24),3.7,.19*side);
+                if(b && len>22)c.fillRect(len-11.7,side*(w/2+.24),3.7,.19*side);
             }
         }
         if(type>=3 && type<8 && len>21){
@@ -158,7 +160,7 @@ function details(mesh,c,i,j,streets,lod,courses){
     };
     function prop(idx,x,z){
         const [verts,indices]=props[idx],scale=idx ? .00018 : .00036;
-        const y=height(x,z);
+        const y=streetHeight(x,z);
         const start=mesh.p.length;
         mesh.obstacles.push(x,z,x,z,idx ? .36 : .22);
         for(let k=0;k<indices.length;k+=3){
@@ -174,11 +176,9 @@ function details(mesh,c,i,j,streets,lod,courses){
     }
     const id=key(i,j);
     const buildings=shadows.get(id)||[];
-    const clearFront=(x,z)=>!buildings.some(p=>contains(p,x,z));
-    const shelters=lod?[]:busStops(mesh,i,j,roads,height,shadow);
-    const atStop=(x,z)=>shelters.some(p=>Math.hypot(x-p[0],z-p[1])<3);
+    const layout=streetLayout(i,j,roads,shadows,driveway);
+    busStops(mesh,i,j,roads,streetHeight,shadow,layout,lod);
     const parks=green.get(id)||[];
-    fillLand({mesh,c,i,j,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height:streetHeight,lod,shadow});
     for(const course of courses){
         trackside(mesh,course,owns,height,shadow,lod,roads);
         if(!lod)courseObjects(mesh,course,owns,height,prop);
@@ -186,9 +186,9 @@ function details(mesh,c,i,j,streets,lod,courses){
     function tree(x,z,size,seed,isPalm=false){
         if(driveway(x,z,1))return;
         const scale=canopyScale(shadows,x,z,isPalm?3.2:size*.39);
-        if(!scale)return;
+        if(!scale || !layout.sidewalk(x,z,.62,Math.max(1.35,size*scale*.29)))return;
         const spread=size*scale;
-        const y=height(x,z), rand=random(seed);
+        const y=streetHeight(x,z), rand=random(seed);
         shadow(x+size*.25,z+size*.42,spread*.39,spread*.31,.91,.34);
         shadow(x,z,1.05,.86,0,.37);
         shadow(x+.45,z+.68,1.2,.14,.96,.32);
@@ -208,111 +208,141 @@ function details(mesh,c,i,j,streets,lod,courses){
             mesh.crown(x+Math.sin(k*1.05)*spread*.21,y+size*(.6+rand()*.28),z+Math.cos(k*1.05)*spread*.21,spread*.18,size*.23,k%3===0?'#84a54f':color,rand);
         }
     }
-    if(parks.length){
-        const rng=random(key(i,j)*47);
-        for(let k=0;k<52;k++){
-            const x=i*SIZE+rng()*SIZE,z=j*SIZE+rng()*SIZE;
-            if(!parks.some(p=>!p[0] && contains(p,x,z)) || parks.some(p=>p[0] && contains(p,x,z)))continue;
-            const near=roads.nearest(x,z);
-            if(!near || near.d>near.s.w/2+3.4)tree(x,z,6+rng()*6,k*1123);
-        }
-    }
     for(const [x,z] of forest.get(key(i,j))||[]){
         const near=roads.nearest(x,z);
         if(!near || near.d>near.s.w*.5+.5)tree(x,z,7,x+z*13);
     }
+    function lamp(x,z,dx,dz,banner){
+        if(!owns(x,z))return;
+        mesh.finish();
+        const y=streetHeight(x,z);
+        shadow(x+1.9,z+2.9,3.55,.09,.99,.31);
+        if(banner){
+            mesh.box(x+dx*.53,y+4.12,z+dz*.53,.92,1.95,.065,'#d95130',dx,dz);
+            for(let band=0;band<3;band++)
+                mesh.box(x+dx*.53,y+4.29+band*.16,z+dz*.53,.92,.062,.074,'#ffcb59',dx,dz);
+        }
+        mesh.obstacles.push(x,z,x,z,.16);
+        mesh.box(x,y,z,.16,7.85,.16,'#566068');
+        mesh.box(x+dz,y+7.7,z-dx,.17,.14,2.24,'#54616b',dx,dz);
+        mesh.box(x+dz*2,y+7.59,z-dx*2,.53,.2,.96,'#dddccb',dx,dz);
+        mesh.box(x,y,z,.34,.95,.34,'#3a4850');
+    }
+    function curbItem(x,z,dx,dz,kind){
+        if(!owns(x,z)||lod)return;
+        mesh.finish();
+        const y=streetHeight(x,z),start=mesh.p.length;
+        const seed=Math.abs(Math.round(x*391+z*131));
+        if(kind==='bin'){prop(1,x,z);return;}
+        if(kind==='picnic'){patio(mesh,x,y,z,random(seed));return;}
+        if(kind==='hydrant'||kind==='meter'){
+            mesh.obstacles.push(x,z,x,z,kind==='hydrant'?.17:.05);
+            if(kind==='hydrant'){
+                mesh.box(x,y-.08,z,.32,.71,.32,'#c23c28');
+                mesh.box(x,y+.6,z,.37,.09,.37,'#e34726');
+                mesh.box(x,y+.37,z,.5,.15,.15,'#cb3e2d');
+                mesh.box(x,y+.69,z,.23,.09,.23,'#f8ab56');
+            }else{
+                mesh.box(x,y-.06,z,.073,1.21,.073,'#485259');
+                mesh.box(x,y+1.12,z,.23,.34,.19,'#35424a',dx,dz);
+                mesh.box(x,y+1.46,z,.24,.086,.2,'#90a4ae',dx,dz);
+            }
+            mesh.movable(start,x,y,z,kind);
+        }else{
+            const style=['bench','planter','post','utility','flowers','market','bike','kiosk'].indexOf(kind);
+            if(style>=4)sidewalk(mesh,x,y,z,dx,dz,1,style,seed);
+            else{
+                furniture(mesh,x,y,z,dx,dz,1,style,seed);
+                mesh.movable(start,x,y,z,['bench','planter','papers','cabinet'][style]);
+            }
+        }
+        shadow(x+.25,z+.38,kind==='meter'?.5:1.18,.5,Math.atan2(dz,dx),.34);
+    }
+    const sizes={picnic:1.85,hydrant:.34,bench:1.11,post:.87,bike:1.17,utility:.84,lamp:.32,bin:.46};
+    for(const item of layout.fixtures){
+        const p=snapFixture(item,roads);
+        if(!p)continue;
+        const {x,z,dx,dz,kind}=p;
+        if(!layout.sidewalk(x,z,sizes[kind],sizes[kind],kind==='hydrant'?3:0))continue;
+        if(kind==='lamp')lamp(x,z,dx,dz,false);
+        else curbItem(x,z,dx,dz,kind);
+    }
+    fillLand({mesh,c,i,j,layout,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height:streetHeight,lod,shadow});
     for(const s of streets){
-        const {x,z,len,dx,dz,w,a,b,type}=s;
+        const {x,z,len,dx,dz,w,type}=s;
         if(type<3 || type>=8 || len<19)continue;
-        const rand=random(s.seed*531);
         const angle=Math.atan2(dz,dx);
-        if(!lod && !courses.size)overhead(mesh,s,owns,height,roads);
-        if(!lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,height,owns);
+        if(!lod && !courses.size)overhead(mesh,s,owns,streetHeight,roads,layout);
+        if(!lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,streetHeight,owns);
+        let previous;
         for(const p of parking(s)){
-            if(driveway(p.x,p.z,3))continue;
+            if(!layout.bay(p,s))continue;
             shadow(p.x+.19,p.z+.28,2.72,1.36,angle,.6);
+            const lot=[0,1,2,3,4,5,6,7,9,10,11,19,31];
+            const pick=Math.floor(p.color*lot.length);
+            const id=previous===lot[pick]?lot[(pick+5)%lot.length]:lot[pick];
+            previous=id;
             if(!owns(p.x,p.z))continue;
             mesh.finish();
             const start=mesh.p.length;
-            const y=parkedCar(mesh,Math.floor(p.color*12),p.x,p.z,dx*p.side,dz*p.side,streetHeight,lod?2:1);
+            const y=parkedCar(mesh,id,p.x,p.z,dx*p.side,dz*p.side,streetHeight,lod?2:1);
             if(!lod){
                 mesh.obstacles.push(p.x-1.3*dx,p.z-1.3*dz,p.x+1.3*dx,p.z+1.3*dz,.92);
                 mesh.movable(start,p.x,y,p.z,'parked');
             }
         }
         for(const side of [-1,1]){
-            const offset=(w*.5+1.23)*side;
-            for(let t=16+rand()*5;t<len-11;t+=14+rand()*7){
-                const X=x+dx*t-dz*offset,Z=z+dz*t+dx*offset;
-                if(driveway(X,Z,1) || atStop(X,Z))continue;
-                const near=roads.nearest(X,Z);
-                if(near && near.d<near.s.w/2+.4)continue;
-                const choice=rand();
-                if(choice<.59) tree(X,Z,5.3+rand()*3.6,Math.round(t*55+X),s.name==='The Embarcadero'||s.name==='Market Street');
-                else if(owns(X,Z)){
-                    mesh.finish();
-                    const y=height(X,Z);
-                    if(choice<.87){
-                        shadow(X+1.9,Z+2.9,3.55,.09,.99,.31);
-                        if((s.seed+Math.floor(t))%3===0){
-                            mesh.box(X+dx*.53,y+4.12,Z+dz*.53,.92,1.95,.065,'#d95130',dx,dz);
-                            for(let band=0;band<3;band++)
-                                mesh.box(X+dx*.53,y+4.29+band*.16,Z+dz*.53,.92,.062,.074,'#ffcb59',dx,dz);
-                        }
-                        mesh.obstacles.push(X,Z,X,Z,.16);
-                        mesh.box(X,y,Z,.16,7.85,.16,'#566068');
-                        mesh.box(X+dz*side,y+7.7,Z-dx*side,.17,.14,2.24,'#54616b',dx,dz);
-                        mesh.box(X+dz*side*2,y+7.59,Z-dx*side*2,.53,.2,.96,'#dddccb',dx,dz);
-                        mesh.box(X,y,Z,.34,.95,.34,'#3a4850');
-                    }else if(!lod)prop(choice<.96?1:0,X,Z);
-                }
+            // Keep a continuous clear path along the shop side. Set lamps
+            // and trees in the curb strip with smaller items between trunks.
+            const spot=(t,d)=>[x+dx*t-dz*side*(w*.5+d),z+dz*t+dx*side*(w*.5+d)];
+            const boulevard=s.name==='The Embarcadero'||s.name==='Market Street';
+            const count=Math.floor((len-21)/12);
+            for(let n=0;n<count;n++){
+                const t=10.5+(n+.5)*(len-21)/count;
+                const [u,v]=spot(t,1.07);
+                const shop=shopAt(u,v,19);
+                if(n%3===0 && layout.sidewalk(u,v,.34,1.46))
+                    lamp(u,v,dx*side,dz*side,boulevard||shop!==undefined);
+                else tree(u,v,boulevard?8.2:shop===undefined?6.6:5.6,s.seed+n, boulevard);
+                if(lod || n===count-1)continue;
+                const [a,b]=spot(t+(len-21)/count*.5,1.12);
+                const [u1,v1]=spot(t+(len-21)/count*.5,5);
+                const park=parks.some(p=>!p[0] && contains(p,u1,v1));
+                const sign=shopAt(a,b,17);
+                let kind;
+                if(park||boulevard)kind=n%2?'bin':'bench';
+                else if(sign!==undefined){
+                    if(sign===2||sign===3||sign===4)kind=n%2?'bike':'flowers';
+                    else if(sign===1||sign===7)kind=n%3?'planter':'market';
+                    else kind=['bike','planter','kiosk','bin'][n%4];
+                }else if(n%3===1)kind='planter';
+                if(kind && layout.sidewalk(a,b,kind==='bin'?.49:1.12))
+                    curbItem(a,b,dx*side,dz*side,kind);
             }
             if(lod)continue;
-            for(let u=14.8,n=0;u<len-12;u+=9.5,n++){
-                const d=side*(w/2+2.18);
-                const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
-                if(!owns(px,pz) || driveway(px,pz,1) || atStop(px,pz))continue;
-                const near=roads.nearest(px,pz);
-                if(near && near.d<near.s.w/2+1.9)continue;
-                if(!clearFront(px,pz) || !clearFront(px-dz*side*.62,pz+dx*side*.62))continue;
-                mesh.finish();
-                const start=mesh.p.length,kind=(n*3+s.seed+(side>0?1:0))%8;
-                if(kind>=4){
-                    sidewalk(mesh,px,height(px,pz),pz,dx,dz,side,kind,s.seed+n);
-                    shadow(px+.25,pz+.42,1.28,.6,angle,.35);
-                    continue;
-                }
-                furniture(mesh,px,height(px,pz),pz,dx,dz,side,kind,s.seed+n);
-                mesh.movable(start,px,height(px,pz),pz,['bench','planter','papers','cabinet'][kind]);
-                shadow(px+.25,pz+.42,1.22,.55,angle,.28);
-            }
-            // Parking meters and hydrants stand between trees and the curb.
-            for(let u=13;u<len-12;u+=10.5){
-                const d=side*(w*.5+.52);
-                const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
-                if(!owns(px,pz) || driveway(px,pz,1) || atStop(px,pz))continue;
-                mesh.finish();
-                const start=mesh.p.length,y=height(px,pz);
-                mesh.obstacles.push(px,pz,px,pz,u===13?.17:.05);
-                if(u===13){
-                    mesh.box(px,y-.08,pz,.32,.71,.32,'#c23c28');
-                    mesh.box(px,y+.6,pz,.37,.09,.37,'#e34726');
-                    mesh.box(px,y+.37,pz,.5,.15,.15,'#cb3e2d');
-                    mesh.box(px,y+.69,pz,.23,.09,.23,'#f8ab56');
-                } else {
-                    mesh.box(px,y-.06,pz,.073,1.21,.073,'#485259');
-                    mesh.box(px,y+1.12,pz,.23,.34,.19,'#35424a',dx,dz);
-                    mesh.box(px,y+1.46,pz,.24,.086,.2,'#90a4ae',dx,dz);
-                }
-                mesh.movable(start,px,y,pz,u===13?'hydrant':'meter');
-                shadow(px+.25,pz+.31,.6,.11,.93,.35);
+            for(let u=12;u<len-12;u+=7.8){
+                const [a,b]=spot(u,.61);
+                const hydrant=u===12 && (side>0?s.a:s.b);
+                if(!hydrant && (w<10 || shopAt(a,b,22)===undefined))continue;
+                if(layout.sidewalk(a,b,hydrant?.38:.19))curbItem(a,b,dx*side,dz*side,hydrant?'hydrant':'meter');
             }
             const control=side>0?s.endControl:s.startControl;
-            const t=side>0?len-8:8;
-            const X=x+dx*t-dz*offset,Z=z+dz*t+dx*offset;
-            if(!control || !owns(X,Z) || driveway(X,Z,.5))continue;
+            if(!control)continue;
+            if(!layout.controls.has(control)){
+                // Where the approach has no safe curb, suspend the light
+                // above the lane so the signal remains visible to drivers.
+                const t=side>0?len-8:8,u=x+dx*t,v=z+dz*t;
+                if(!owns(u,v) || !control.signal)continue;
+                mesh.finish();
+                const y=streetHeight(u,v),d=side*Math.max(0,w*.5-3.1);
+                mesh.box(u,y+5.58,v,.076,.076,w+5,'#394249',dx,dz);
+                lampHead(mesh,u-dz*d,y+4.05,v+dx*d,dx*side,dz*side,control.offset);
+                continue;
+            }
+            const [X,Z]=layout.controls.get(control);
+            if(!owns(X,Z))continue;
             mesh.finish();
-            const y=height(X,Z);
+            const y=streetHeight(X,Z);
             shadow(X,Z,.61,.5,0,.4);
             mesh.obstacles.push(X,Z,X,Z,.11);
             mesh.box(X,y,Z,.18,control.signal?5.8:3.2,.18,'#536268');

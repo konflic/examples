@@ -92,7 +92,7 @@ export function parking(s) {
     if(s.type<3 || s.type>7 || s.w<10 || s.len<32) return [];
     const slots=[], rand=random(s.seed*713);
     for(const side of [-1,1]){
-        for(let t=16+rand()*6;t<s.len-14;t+=7.8){
+        for(let t=15.9;t<s.len-14;t+=7.8){
             if(rand()>.51) continue;
             const d=side*(s.w/2-1.22);
             slots.push({x:s.x+s.dx*t-s.dz*d,z:s.z+s.dz*t+s.dx*d,side:s.one?1:side,t,color:rand()});
@@ -107,7 +107,7 @@ export function spawn(roads,x=2587,z=-3537,heading=1.414) {
     const {s,px,pz}=match;
     const dir=Math.sin(heading)*s.dx-Math.cos(heading)*s.dz>0?1:-1;
     const angle=Math.atan2(dir*s.dx,-dir*s.dz);
-    const d=s.course?0:clamp(s.w/2-3.6,0,2.45);
+    const d=s.course||s.one?0:clamp(s.w/2-3.6,0,2.45);
     return {x:px+Math.cos(angle)*d,z:pz+Math.sin(angle)*d,angle,v:0,road:s,...dynamics(),
         safeX:px,safeZ:pz,offroad:false};
 }

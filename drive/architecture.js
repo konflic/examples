@@ -1,3 +1,4 @@
+import {shopAt} from './layout.js';
 import {titles} from './course-art.js';
 import {ShapeUtils,Vector2,Color,IcosahedronGeometry} from '../vendor/three-0.187.0/three.core.js';
 import {paintLabels} from './streetscape.js';
@@ -135,8 +136,7 @@ export function building(mesh,poly,height,lod,roads) {
     const clockwise=ShapeUtils.isClockWise(points);
     const taper=h===260 && Math.abs(x0-3248)<100 ? .02 : h===326?.66:1;
     const summit=([x,z])=>[cx+(x-cx)*taper,roof,cz+(z-cz)*taper];
-    const shop=rand()<.48;
-    const sign=Math.floor(rand()*8);
+    let storefront=false;
     for(let i=0;i<points.length;i++){
         const {x,y:z}=points[i],{x:X,y:Z}=points[(i+1)%points.length];
         const len=Math.hypot(X-x,Z-z);
@@ -168,9 +168,11 @@ export function building(mesh,poly,height,lod,roads) {
         if(!near || near.d>near.s.w*.5+16 || nx*(near.px-mx)+nz*(near.pz-mz)<0)continue;
         if(taper===1)mesh.box(mx,roof-.32,mz,len,.46,.54,'#eee4d6',dx,dz);
         const ground=height(mx,mz);
-        mesh.box(mx,ground+3.26,mz,len,.23,.42,'#e6d7c7',dx,dz);
+        if(kind!==2)mesh.box(mx,ground+3.26,mz,len,.23,.42,'#e6d7c7',dx,dz);
         if(len<5) continue;
-        if(shop){
+        const sign=shopAt(mx,mz,Math.min(19,len*.5+8));
+        if(!storefront && sign!==undefined && near.s.type<8 && near.d>near.s.w/2+2){
+            storefront=true;
             const w=Math.min(len-1,9);
             mesh.box(mx+nx*.08,ground-.3,mz+nz*.08,w,3.54,.22,'#345168',dx,dz);
             for(let j=-2;j<=2;j++)mesh.box(mx+nx*.22+dx*j*w/4,ground,mz+nz*.22+dz*j*w/4,.11,3.2,.12,'#dad8cd',dx,dz);
@@ -202,6 +204,17 @@ export function building(mesh,poly,height,lod,roads) {
             const d=Math.min(w/2,1.9)*(clockwise?1:-1);
             mesh.quad(pt(-d,2.77),pt(d,2.77),pt(d,3.57),pt(-d,3.57),'white',1,
                 [(sign*240+1)/2048,185/2048,(sign*240+239)/2048,247/2048]);
+        }else if(kind===2){
+            if(!storefront && len>7 && h>5 && taper===1){
+                storefront=true;
+                const box=(t,d,y,w,b,l,color)=>mesh.box(mx+nx*d+dx*t,ground+y,mz+nz*d+dz*t,w,b,l,color,dx,dz);
+                box(0,.14,-.27,5.3,3.63,.32,'#223947');
+                box(0,.33,.06,2.76,2.68,.1,'#47677d');
+                for(const t of [-2.7,2.7])box(t,.27,-.32,.37,3.72,.63,'#adb8b9');
+                for(const t of [-1.4,0,1.4])box(t,.4,0,.075,2.83,.07,'#b7c8ce');
+                box(0,.76,3.22,5.93,.23,1.57,'#53636f');
+                box(0,1.49,3.13,5.72,.09,.1,'#fff0c8');
+            }
         } else {
             // Angled bay windows on lower residential floors.
             if(kind===0 && len>6){
@@ -218,7 +231,7 @@ export function building(mesh,poly,height,lod,roads) {
             }
             mesh.box(mx+nx*.11,ground-.18,mz+nz*.11,1.9,2.99,.26,'#59443b',dx,dz);
             mesh.box(mx+nx*.25,ground+1,mz+nz*.25,1.55,1.56,.05,'#293948',dx,dz);
-            if(kind!==0)for(let y=ground+3.65;y<Math.min(roof-1,ground+24);y+=3.45){
+            if(kind!==0 && h<30)for(let y=ground+3.65;y<Math.min(roof-1,ground+24);y+=3.45){
                 mesh.box(mx+nx*.35,y,mz+nz*.35,3.5,.18,.91,'#ded4c2',dx,dz);
                 const rail=(s,h)=>[mx+nx*.78+dx*s,y+h,mz+nz*.78+dz*s];
                 mesh.quad(rail(-1.77,.8),rail(1.77,.8),rail(1.77,.89),rail(-1.77,.89),'#353a42');

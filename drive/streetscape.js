@@ -28,7 +28,7 @@ export function streetSign(mesh,name,x,y,z,dx,dz){
     for(const s of [-1,1])label(mesh,id,x-dz*s*.084,y,z+dx*s*.084,dx*s,dz*s,1.8,.4);
 }
 
-export function paving(c,w,len,seed){
+export function paving(c,w,len,seed,a,b){
     const rand=random(seed*331);
     c.setLineDash([]);
     for(const side of [-1,1]){
@@ -51,8 +51,9 @@ export function paving(c,w,len,seed){
             c.fillStyle='#413c38';
         }
         c.fillStyle='#eeaf4d';
-        for(const t of [7,len-9])c.fillRect(t,curb+.4,2,.81);
-        if(len>39){
+        if(a)c.fillRect(7,curb+.4,2,.81);
+        if(b)c.fillRect(len-9,curb+.4,2,.81);
+        if(len>=32 && w>=10){
             // Short parking bay end markings and worn wheel paths.
             c.fillStyle='#faf3dcbd';
             for(let t=12;t<len-10;t+=7.8)c.fillRect(t,curb-2.21,.1,.76);
@@ -99,14 +100,11 @@ export function furniture(mesh,x,y,z,dx,dz,side,kind,seed){
         }
     }else if(kind===2){
         solid(.36,.28);
-        for(let k=-1;k<=1;k++){
-            const col=['#c34236','#e9ae43','#276d8c'][k+1];
-            box(k*.54,0,-.12,.24,.67,.27,steel);
-            box(k*.54,0,.49,.5,.75,.49,col);
-            box(k*.54,-.25,.66,.395,.445,.035,'#263944');
-            box(k*.54,-.278,.69,.305,.315,.015,'#d7cdb5');
-            box(k*.54,-.287,.93,.27,.055,.01,steel);
-        }
+        for(const u of [-.24,.24])box(u,0,-.08,.085,.54,.42,steel);
+        box(0,0,.4,.66,.82,.59,'#214776');
+        box(0,0,1.22,.55,.09,.54,'#316098');
+        box(0,-.307,1.02,.52,.085,.05,'#14283d');
+        box(0,-.307,.63,.36,.25,.04,'#e3e7e8');
     }else{
         solid(.42,.34);
         box(0,0,-.13,1.32,1.31,.68,'#6f867e');

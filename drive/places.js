@@ -1,3 +1,4 @@
+import {loadLayout,shopAt} from './layout.js';
 import {parkedCar} from './vehicles.js';
 import {canopyScale} from './trees.js';
 import {reserved} from './garages.js';
@@ -8,7 +9,8 @@ const pavement={lawn:'#91aa60',yard:'#a29d95',sand:'#e2c995',field:'#71a370',lot
 const lines={drive:[4.6,'#888687'],path:[2.1,'#d7c6a9'],rail:[2.3,'#696461']};
 const codes={lawn:2,field:3,lot:4,yard:5,sand:6,marina:7};
 const queue=['yard','sand','lawn','lot','field','marina','drive','path','rail'];
-export function loadPlaces([ways,buses]){
+export function loadPlaces([ways,buses,fixtures=[],shops=[]]){
+    loadLayout(ways,fixtures,shops);
     ways.sort((a,b)=>queue.indexOf(a[0])-queue.indexOf(b[0]));
     for(const p of ways){
         let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity;
@@ -135,7 +137,7 @@ function parkingBay(m,c,x,height,z,rng,lod){
     m.movable(start,x,y,z,'parked');
 }
 
-function patio(m,x,y,z,rng){
+export function patio(m,x,y,z,rng){
     const start=m.p.length;
     const shade=paint[Math.floor(rng()*paint.length)];
     m.box(x,y-.1,z,.1,2.96,.1,'#503e34');
@@ -152,7 +154,7 @@ function patio(m,x,y,z,rng){
     m.movable(start,x,y,z,'bench');
 }
 
-export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,height,lod,shadow,cranes}){
+export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,height,lod,shadow,cranes,layout}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE;
     const sample=mask(x,z,id,parks,blocks,streets);
     const clear=(X,Z)=>!cranes.some(([a,b])=>Math.abs(X-a)<12 && Math.abs(Z-b)<12);
@@ -191,12 +193,13 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
         const pick=rand(),y=height(X,Z);
         if(y<.48 || !clear(X,Z) || (X< -3100 && Z< -5340 && roads.nearest(X,Z)?.s.name==='Golden Gate Bridge'))continue;
         m.finish();
-        if(type===1 && pick<.078 && !lod){
-            patio(m,X,y,Z,rand);shadow(X+.74,Z+1.2,1.87,1.36,0,.39);
-        }else if(type!==6 && type!==5 && pick<.41){
+        if(type===1 && pick<.22 && !lod && shopAt(X,Z,14)===2 && layout.clear(X,Z,1.94)){
+            layout.reserve(X,Z,1.94);patio(m,X,y,Z,rand);shadow(X+.74,Z+1.2,1.87,1.36,0,.39);
+        }else if((type===2 || type===1 && pick<.15) && pick<.41){
             const h=4.2+rand()*8;
             const spread=h*canopyScale(footprints,X,Z,h*.33);
-            if(!spread)continue;
+            if(!spread || !layout.clear(X,Z,1.5))continue;
+            layout.reserve(X,Z,1.5);
             const green=rand()<.4?'#397158':rand()<.5?'#779744':'#567f45';
             m.obstacles.push(X,Z,X,Z,.16);
             m.box(X,y-.35,Z,.32,h*.8,.32,'#735541');
@@ -206,7 +209,8 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
                 m.crown(X+Math.cos(angle)*spread*.16,y+h*.55,Z+Math.sin(angle)*spread*.16,spread*.17,h*.21,green,rand);
             }
             shadow(X+h*.21,Z+h*.35,spread*.32,spread*.22,.98,.38);
-        }else if(!lod && pick<(type===5 ? .13 : .88)){
+        }else if(!lod && type!==5 && pick<(type===2 ? .88 : .36) && layout.clear(X,Z,1.36)){
+            layout.reserve(X,Z,1.36);
             shrubs(m,X,y,Z,rand,lod,type===6 || type===5);
             shadow(X+.2,Z+.27,1.67,.87,.21,.37);
         }
@@ -215,7 +219,7 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
 
 // Snap the mapped stops to the edge of the rendered street, allowing for
 // the difference between inferred lane widths and mapped platform positions.
-export function busStops(mesh,i,j,roads,height,shadow){
+export function busStops(mesh,i,j,roads,height,shadow,layout,lod){
     const centers=[];
     for(const [x,z] of stops.get(key(i,j))||[]){
         const near=roads.nearest(x,z);
@@ -225,10 +229,13 @@ export function busStops(mesh,i,j,roads,height,shadow){
         const side=(z-s.z)*s.dx-(x-s.x)*s.dz>0?1:-1;
         const dx=side*s.dx,dz=side*s.dz;
         const X=near.px-dz*(s.w/2+2.05),Z=near.pz+dx*(s.w/2+2.05);
-        if(Math.floor(X/SIZE)!==i || Math.floor(Z/SIZE)!==j)continue;
+
         if(reserved(X,Z,4) || roads.onTrack?.(X,Z,4))continue;
         const match=roads.nearest(X,Z);
         if(!match || match.d<match.s.w/2+1.5 || centers.some(p=>Math.hypot(X-p[0],Z-p[1])<6))continue;
+        if(layout && ![-1.93,0,1.93].every(t=>layout.clear(X+t*dx,Z+t*dz,1.05)))continue;
+        layout?.reserve(X,Z,3.8,5.25);
+        if(lod || Math.floor(X/SIZE)!==i || Math.floor(Z/SIZE)!==j)continue;
         const Y=height(X,Z);
         centers.push([X,Z]);mesh.finish();
         const box=(u,h,v,l,b,w,col)=>mesh.box(X+u*dx-v*dz,Y+h,Z+u*dz+v*dx,l,b,w,col,dx,dz);
@@ -324,7 +331,7 @@ function meadow(m,c,x,z,id,sample,height){
 
 const electric=new Set(['Market Street','Van Ness Avenue','Stockton Street','Sacramento Street',
     'Mission Street','California Street','Folsom Street','Geary Boulevard','The Embarcadero','Sutter Street']);
-export function overhead(mesh,s,owns,height,roads){
+export function overhead(mesh,s,owns,height,roads,layout){
     if(!electric.has(s.name) || s.len<27)return;
     const {x,z,dx,dz,w,len}=s;
     const count=Math.ceil(len/32);
@@ -347,7 +354,7 @@ export function overhead(mesh,s,owns,height,roads){
         for(const sign of [-1,1]){
             const [X,,Z]=point(t,sign*across,0);
             const ground=height(X,Z),near=roads.nearest(X,Z);
-            if(near && near.s===s){
+            if(near && near.s===s && (!layout || layout.sidewalk(X,Z,.23))){
                 mesh.box(X,ground,Z,.14,y-ground+.4,.14,'#555d5c');
                 mesh.obstacles.push(X,Z,X,Z,.083);
             }
