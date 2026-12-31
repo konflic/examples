@@ -68,3 +68,23 @@ const blocked={...test,angle:0,v:12,steer:0,yaw:0,slip:0,x:slot.x,z:slot.z+4.5};
 assert(drive(blocked,()=>false,lane,flat,1/90));
 assert(blocked.v<0);
 console.log('Bay Drive map, starts, hill, bridge, controls and collision checks passed');
+
+// Regression for the station shell that used to span several blocks of
+// Stockton. Probe the full lane width, including the intersection exit.
+const stockton=roads.all.filter(s=>s.name==='Stockton Street' && s.z> -3200 && s.z< -2840);
+assert(stockton.length>=6);
+for(const s of stockton){
+    const nearby=buildings.filter(p=>p[1]>9600 && p[1]<13800 && p[2]< -10000 && p[2]> -14700);
+    for(let i=0;i<20;i++)for(const offset of [-.49,0,.49]){
+        const x=4*(s.x+s.dx*s.len*i/20-s.dz*s.w*offset);
+        const z=4*(s.z+s.dz*s.len*i/20+s.dx*s.w*offset);
+        for(const p of nearby){
+            let inside=false;
+            for(let u=1,v=p.length-2;u<p.length;v=u,u+=2){
+                if((p[u+1]>z)!==(p[v+1]>z) && x<p[u]+(p[v]-p[u])*(z-p[u+1])/(p[v+1]-p[u+1]))inside=!inside;
+            }
+            assert(!inside,'Stockton blocked at '+x/4+', '+z/4);
+        }
+    }
+}
+console.log('Stockton station and approach lanes clear');

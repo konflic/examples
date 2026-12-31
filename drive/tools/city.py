@@ -1,6 +1,7 @@
 """Pack the BBBike SanFrancisco extract and Terrarium z12 tiles. Run in source data directory."""
 import gzip, json, math, re, sys
 from collections import Counter
+from clearance import clear_streets
 import osmium
 import numpy as np
 from PIL import Image, ImageDraw
@@ -47,6 +48,9 @@ class Extract(osmium.SimpleHandler):
         if w.id in bores:
             tunnels.append([t.get('name'),8,bores[w.id],int(w.id!=417099350),0,0,
                             *[round(v*10) for p in coords for v in p]])
+            return
+        if house and (t.get('location')=='underground' or t.get('layer','').startswith('-')
+                      or t.get('max_level','').startswith('-')):
             return
         if house or green:
             if len(coords)<4 or coords[0]!=coords[-1]:
@@ -124,6 +128,7 @@ height = np.maximum(-2,height)
 # Delta coding makes the terrain cheap to transfer.
 with gzip.GzipFile(sys.argv[1]+'/height.bin','wb',mtime=0) as f:
     f.write(np.diff(np.rint(height*10).astype('<i2').ravel(),prepend=np.int16(0)).tobytes())
+buildings = clear_streets(streets, buildings)
 with gzip.GzipFile(sys.argv[1]+'/city.bin','wb',mtime=0) as f:
     f.write(json.dumps([streets,buildings,parks,trees],separators=(',',':')).encode())
 print(len(streets),len(buildings),len(parks),len(trees),sum(LineString(list(zip(s[6::2],s[7::2]))).length for s in streets)/10000,'km')
