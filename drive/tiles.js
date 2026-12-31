@@ -188,6 +188,7 @@ function details(mesh,c,i,j,streets,lod){
         shadow(x,z,1.05,.86,0,.37);
         shadow(x+.45,z+.68,1.2,.14,.96,.32);
         if(!owns(x,z))return;
+        mesh.finish();
         mesh.box(x,y-.2,z,.33,size*.72,.33,'#6d5641');
         if(!lod)mesh.box(x,y-.07,z,1.14,.11,1.14,'#635852');
         const color=['#80a643','#5e9348','#a6b950','#569269','#658948'][Math.floor(rand()*5)];
@@ -218,6 +219,7 @@ function details(mesh,c,i,j,streets,lod){
         for(const p of parking(s)){
             shadow(p.x+.19,p.z+.28,2.72,1.36,angle,.6);
             if(!owns(p.x,p.z))continue;
+            mesh.finish();
             const color=['#acc2ce','#3a556c','#f0eadc','#bf4830','#6c8899','#374350','#e5b752','#529390'][Math.floor(p.color*8)];
             if(!lod){parkedCar(mesh,p,s,color);continue;}
             const box=(t,h,l,r,d,col)=>mesh.box(p.x+dx*t*p.side,height(p.x,p.z)+h,p.z+dz*t*p.side,l,r,d,col,dx,dz);
@@ -234,6 +236,7 @@ function details(mesh,c,i,j,streets,lod){
                 const choice=rand();
                 if(choice<.59) tree(X,Z,5.3+rand()*3.6,Math.round(t*55+X));
                 else if(owns(X,Z)){
+                    mesh.finish();
                     const y=height(X,Z);
                     if(choice<.87){
                         mesh.box(X,y,Z,.16,7.85,.16,'#566068');
@@ -249,6 +252,7 @@ function details(mesh,c,i,j,streets,lod){
                 const d=side*(w*.5+.52);
                 const px=x+dx*u-dz*d,pz=z+dz*u+dx*d;
                 if(!owns(px,pz))continue;
+                mesh.finish();
                 const y=height(px,pz);
                 if(u===13){
                     mesh.box(px,y-.08,pz,.32,.71,.32,'#c23c28');
@@ -266,6 +270,7 @@ function details(mesh,c,i,j,streets,lod){
             const t=side>0?len-8:8;
             const X=x+dx*t-dz*offset,Z=z+dz*t+dx*offset;
             if(!signal || !owns(X,Z))continue;
+            mesh.finish();
             const y=height(X,Z);
             shadow(X,Z,.61,.5,0,.4);
             mesh.box(X,y,Z,.18,signal===2 || type>=5?5.8:3.2,.18,'#536268');
@@ -279,10 +284,33 @@ function details(mesh,c,i,j,streets,lod){
         }
     }
 }
+class TileBatch extends Batch {
+    ranges=[];
+    walls=[];
+    first=0;
+    finish(){
+        if(this.p.length===this.first)return;
+        let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+        for(let i=this.first;i<this.p.length;i+=3){
+            x=Math.min(x,this.p[i]);X=Math.max(X,this.p[i]);
+            y=Math.min(y,this.p[i+1]);Y=Math.max(Y,this.p[i+1]);
+            z=Math.min(z,this.p[i+2]);Z=Math.max(Z,this.p[i+2]);
+        }
+        this.ranges.push(x,y,z,X,Y,Z,this.idx.length);
+        this.first=this.p.length;
+    }
+    pack(){
+        this.finish();
+        return {...super.pack(),ranges:new Float32Array(this.ranges),walls:new Float32Array(this.walls)};
+    }
+}
 function tile({i,j,lod}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE, streets=roads.grid.get(id)||[];
-    const mesh=new Batch();
-    for(const poly of blocks.get(id)||[]) if(lod<2 || poly[0]>=21)building(mesh,poly,height,lod,roads);
+    const mesh=new TileBatch();
+    for(const poly of blocks.get(id)||[]) if(lod<2 || poly[0]>=21){
+        building(mesh,poly,height,lod,roads);
+        mesh.finish();
+    }
     let bitmap;
     if(lod===2){
         // Coarse terrain joins the skyline to the mid-distance streets.

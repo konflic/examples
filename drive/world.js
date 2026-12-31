@@ -1,6 +1,8 @@
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {SIZE,key,cell,network,terrain,surface} from './roads.js';
 import {goldenGate} from './bridge.js';
+import {Visibility,TileVisibility} from './visibility.js';
+import {aheadTiles} from './routes.js';
 import {atlas} from './architecture.js';
 
 function texture(image) {
@@ -20,8 +22,11 @@ function geometry({position,color,index,uv}){
 export class World {
     scene=new T.Scene();
     tiles=new Map();
+    visibility=new Visibility();
     queue=[];
     busy=false;
+    requested=new Map();
+    readiness={seconds:0,ready:0};
     revision=0;
     async init(){
         const worker=this.worker=new Worker(new URL('./tiles.js',import.meta.url),{type:'module'});
@@ -35,7 +40,9 @@ export class World {
                     this.height=surface(data.data,this.roads);
                     resolve();
                 } else {
-                    this.receive(data);
+                    const target=this.requested.get(key(data.i,data.j));
+                    if(target===data.lod)this.receive(data);
+                    else data.bitmap?.close();
                     this.busy=false;
                     this.request();
                 }
@@ -75,9 +82,14 @@ export class World {
         }
     }
     request(){
-        if(this.busy||!this.queue.length)return;
-        this.busy=true;
-        this.worker.postMessage(this.queue.shift());
+        if(this.busy)return;
+        while(this.queue.length){
+            const job=this.queue.shift();
+            if(this.tiles.get(key(job.i,job.j))?.userData.lod===job.lod)continue;
+            this.busy=true;
+            this.worker.postMessage(job);
+            return;
+        }
     }
     release(id){
         const group=this.tiles.get(id);
@@ -96,7 +108,11 @@ export class World {
         const id=key(i,j),group=new T.Group();
         this.release(id);
         group.userData={i,j,lod};
-        if(geo.index.length)group.add(new T.Mesh(geometry(geo),this.walls));
+        if(geo.index.length){
+            const mesh=new T.Mesh(geometry(geo),this.walls);
+            group.visibility=new TileVisibility(mesh,geo);
+            group.add(mesh);
+        }
         if(bitmap){
             const n=20;
             const ground=new T.PlaneGeometry(SIZE,SIZE,n,n);
@@ -116,10 +132,21 @@ export class World {
         if(this.reduced)this.updateVisibility(this.last?.x??0,this.last?.z??0);
         this.scene.add(group);
     }
-    stream({x,z,angle}){
+    stream(car,dt=0){
+        const {x,z,angle,v,steer}=car;
+        if(Math.abs(v)>1){
+            this.readiness.seconds+=dt;
+            const lead=v*1.25;
+            const next=key(cell(x+lead*Math.sin(angle)),cell(z-lead*Math.cos(angle)));
+            if(this.tiles.get(key(cell(x),cell(z)))?.userData.lod===0 && this.tiles.get(next)?.userData.lod===0)
+                this.readiness.ready+=dt;
+        }
         this.sky.position.set(x,0,z);
-        if(this.last && Math.hypot(x-this.last.x,z-this.last.z)<17 && Math.abs(angle-this.last.angle)<.44)return;
-        this.last={x,z,angle};
+        if(this.last && Math.hypot(x-this.last.x,z-this.last.z)<14 && Math.abs(angle-this.last.angle)<.26
+            && Math.abs(v-this.last.v)<5 && Math.abs(steer-this.last.steer)<.65)return;
+        this.last={x,z,angle,v,steer};
+        const ahead=aheadTiles(this.roads,car);
+        this.requested.clear();
         if(this.reduced)this.updateVisibility(x,z);
         const jobs=[];
         for(const [id,g] of this.tiles){
@@ -132,10 +159,12 @@ export class World {
             const u=(i+.5)*SIZE-x,v=(j+.5)*SIZE-z,d=Math.hypot(u,v);
             const forward=u*Math.sin(angle)-v*Math.cos(angle);
             if(d>(this.reduced?1000:1600) || (d>490 && forward<d*.36))continue;
-            const old=this.tiles.get(key(i,j))?.userData.lod;
-            const lod=d<(old===0?216:169)?0:d<(old===1?480:393)?1:2;
+            const id=key(i,j),lead=ahead.get(id);
+            const old=this.tiles.get(id)?.userData.lod;
+            const lod=lead!==undefined || d<(old===0?216:169)?0:d<(old===1?480:393)?1:2;
+            this.requested.set(id,lod);
             if(old===lod)continue;
-            jobs.push({i,j,lod,score:lod===2 ? 68+(d-forward)*.48+d*.025 : d-forward*.51+(lod===0?-85:0)});
+            jobs.push({i,j,lod,score:lead!==undefined ? lead-220 : lod===2 ? 68+(d-forward)*.48+d*.025 : d-forward*.51+(lod===0?-85:0)});
         }
         this.queue=jobs.sort((a,b)=>a.score-b.score);
         this.request();

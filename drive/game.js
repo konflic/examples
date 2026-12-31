@@ -226,7 +226,7 @@ function frame(time){
         elapsed-=1/90;
     }
     if(trip>14)el('hint').style.opacity=0;
-    world.stream(car);
+    world.stream(car,dt);
     position(dt);
     if(time>=nextHud){hud();nextHud=time+50;}
     // Bound queue latency when the GPU cannot keep up with the display.
@@ -236,6 +236,7 @@ function frame(time){
     const signature=[car.x,car.z,heading,car.v,car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
     if(previousFrame===signature)return;
     previousFrame=signature;
+    world.visibility.update(view,world.tiles);
     renderer.render(world.scene,view);
     if(renderer.backend.isWebGPUBackend){
         inFlight++;

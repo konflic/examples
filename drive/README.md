@@ -41,3 +41,9 @@ The live extract changes over time. The city file is gzip-compressed JSON with a
 From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
 
 Run `node tests/bay-drive.mjs` to check the packaged geography, starts, grade response, bridge, steering and collisions.
+
+### Streaming and visibility
+
+The loader follows the current street for up to four seconds of travel plus 32 m, prioritizes exits using steering input, and includes the other nearby turns. Off road it extrapolates the travel direction. The worker discards superseded requests. The running readiness counters in `World.readiness` measure driving time with both the current tile and the projected position 1.25 seconds ahead at full detail.
+
+The worker records the exact bounds and index span of each building and street object. The renderer compacts visible indices without splitting the tile into per-object draws. It tests the current camera against up to 40 opaque wall silhouettes, keeping objects that cross any edge of the occluded region. Tapered towers cannot serve as rectangular occluders. Run `node tests/bay-streaming.mjs` for the boundary and route checks.

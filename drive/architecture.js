@@ -116,6 +116,8 @@ export function building(mesh,poly,height,lod,roads) {
         const {x,y:z}=points[i],{x:X,y:Z}=points[(i+1)%points.length];
         const len=Math.hypot(X-x,Z-z);
         if(!len) continue;
+        // The landmark towers taper, so their bases cannot occlude a full rectangle.
+        if(lod===0 && taper===1 && len>=2)mesh.walls.push(x,z,X,Z,base,roof);
         const dx=(X-x)/len,dz=(Z-z)/len;
         const nx=clockwise?-dz:dz,nz=clockwise?dx:-dx;
         const light=.55+.65*Math.max(0,-nx*.55-nz*.84);
