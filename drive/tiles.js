@@ -1,5 +1,5 @@
 import {streetLayout,shopAt,snapFixture} from './layout.js';
-import {canopyScale,treeMargin} from './trees.js';
+import {canopyScale,treeMargin,treeForm,growTree} from './trees.js';
 import {harbor,cranes} from './harbor.js';
 import {trackside} from './trackside.js';
 import {patio,railLines,embeddedRails,loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk} from './places.js';
@@ -166,28 +166,20 @@ function details(mesh,c,i,j,streets,lod,courses){
     }
     function tree(x,z,size,seed,isPalm=false){
         if(driveway(x,z,1))return;
-        const scale=canopyScale(shadows,x,z,isPalm?3.2:size*.39);
-        if(!scale || !layout.sidewalk(x,z,.62,Math.max(1.35,size*scale*.29)))return;
-        const spread=size*scale;
-        const y=streetHeight(x,z), rand=random(seed);
-        shadow(x+size*.25,z+size*.42,spread*.39,spread*.31,.91,.34);
+        const form=treeForm(seed,size),radius=isPalm?3.2:form.r;
+        const scale=canopyScale(shadows,x,z,radius);
+        if(!scale || !layout.sidewalk(x,z,.62,Math.max(1.35,radius*scale*.75)))return;
+        const spread=radius*scale,h=isPalm?10:form.h;
+        const y=streetHeight(x,z);
+        shadow(x+h*.25,z+h*.42,spread,spread*.83,.91,.34);
         shadow(x,z,1.05,.86,0,.37);
         shadow(x+.45,z+.68,1.2,.14,.96,.32);
         if(!owns(x,z))return;
         mesh.finish();
         mesh.obstacles.push(x,z,x,z,.17);
         if(isPalm)return palm(mesh,x,y,z,seed,scale);
-        mesh.box(x,y-.2,z,.33,size*.72,.33,'#6d5641');
         if(!lod)mesh.box(x,y-.07,z,1.14,.11,1.14,'#635852');
-        if(!lod)for(const side of [-1,1]){
-            const p=(u,v)=>[x+side*spread*u,y+size*v,z+spread*u*.53];
-            mesh.quad(p(-.017,.28),p(.02,.28),p(.18,.62),p(.157,.62),'#5f4834');
-        }
-        const color=['#80a643','#5e9348','#a6b950','#569269','#658948'][Math.floor(rand()*5)];
-        mesh.crown(x,y+size*.79,z,spread*.315,size*.39,color,rand);
-        if(!lod)for(let k=0;k<6;k++){
-            mesh.crown(x+Math.sin(k*1.05)*spread*.21,y+size*(.6+rand()*.28),z+Math.cos(k*1.05)*spread*.21,spread*.18,size*.23,k%3===0?'#84a54f':color,rand);
-        }
+        growTree(mesh,x,y,z,form,scale,lod);
     }
     for(const [x,z] of forest.get(key(i,j))||[]){
         const near=roads.nearest(x,z);
@@ -283,7 +275,7 @@ function details(mesh,c,i,j,streets,lod,courses){
                 const shop=shopAt(u,v,19);
                 if(n%3===0 && layout.sidewalk(u,v,.34,1.46))
                     lamp(u,v,dx*side,dz*side,boulevard||shop!==undefined);
-                else tree(u,v,boulevard?8.2:shop===undefined?6.6:5.6,s.seed+n, boulevard);
+                else tree(u,v,boulevard?8.2:shop===undefined?6.6:5.6,s.seed*19+n*2+side, boulevard && (s.seed+n)%4!==0);
                 if(lod || n===count-1)continue;
                 const [a,b]=spot(t+(len-21)/count*.5,1.12);
                 const [u1,v1]=spot(t+(len-21)/count*.5,5);
@@ -295,7 +287,7 @@ function details(mesh,c,i,j,streets,lod,courses){
                     if(sign===2||sign===3||sign===4)kind=n%2?'bike':'flowers';
                     else if(sign===1||sign===7)kind=n%3?'planter':'market';
                     else kind=['bike','planter','kiosk','bin'][n%4];
-                }else if(n%3===1)kind='planter';
+                }else kind=['planter','bench','post','bike','flowers','bin'][(s.seed+n+(side+1)*2)%6];
                 if(kind && layout.sidewalk(a,b,kind==='bin'?.49:1.12))
                     curbItem(a,b,dx*side,dz*side,kind);
             }

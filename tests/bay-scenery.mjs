@@ -121,3 +121,21 @@ layout.reserve(9670,9608,3.8,5.25);
 assert(!bay(9673),'shelter loading zone');
 assert(bay(9683));
 console.log('Mapped fixtures, curb placement, traffic poles and service access passed');
+
+// Both tree populations use the same clearance envelope at either LOD.
+const {treeForm,growTree}=await import('../drive/trees.js');
+const kinds=new Set();
+for(let seed=0;seed<256;seed++){
+    const form=treeForm(seed,7,seed%2===1);
+    kinds.add(form.kind);
+    for(const lod of [0,1]){
+        const mesh=new TestBatch();
+        const scale=.48+seed%10*.05;
+        growTree(mesh,0,0,0,treeForm(seed,7,seed%2===1),scale,lod);
+        check(mesh);
+        for(let i=0;i<mesh.p.length;i+=3)
+            assert(Math.hypot(mesh.p[i],mesh.p[i+2])<=form.r*scale+.001,form.kind+' exceeds crown clearance');
+    }
+}
+assert.equal(kinds.size,7);
+console.log('Street and park canopy envelopes checked for',kinds.size,'tree forms');

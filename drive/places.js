@@ -1,6 +1,7 @@
 import {loadLayout,shopAt} from './layout.js';
 import {parkedCar} from './vehicles.js';
-import {canopyScale} from './trees.js';
+import {canopyScale,treeForm,growTree} from './trees.js';
+import {furniture} from './streetscape.js';
 import {reserved} from './garages.js';
 import {SIZE,key,index,random} from './roads.js';
 
@@ -160,6 +161,59 @@ export function patio(m,x,y,z,rng){
     m.movable(start,x,y,z,'bench');
 }
 
+// Use a level, unobstructed footprint for each small public space. The
+// frontage determines its orientation, and the land use determines its kit.
+function pocket(m,c,x,z,near,park,layout,height,sample,seed,shadow){
+    if(!near || near.s.layer || near.s.course || near.s.type>=8 || near.d>near.s.w/2+24)return false;
+    const r=4.4;
+    if(!layout.clear(x,z,r))return false;
+    const side=(z-near.pz)*near.s.dx-(x-near.px)*near.s.dz>0?1:-1;
+    const dx=near.s.dx*side,dz=near.s.dz*side,y=height(x,z);
+    const pos=(u,v)=>[x+dx*u-dz*v,z+dz*u+dx*v];
+    for(const u of [-3.6,0,3.6])for(const v of [-2.4,0,2.4]){
+        const [X,Z]=pos(u,v);
+        if(sample(X,Z)!==(park?2:1) || Math.abs(height(X,Z)-y)>.37)return false;
+    }
+    layout.reserve(x,z,r);
+    const rand=random(seed),market=!park && shopAt(x,z,24)!==undefined;
+    const style=market?0:rand()<.38?1:rand()<.48?2:3;
+    c.save();c.translate(x,z);c.rotate(Math.atan2(dz,dx));
+    c.fillStyle=park?'#cfbd94':'#b2a497';c.fillRect(-3.6,-2.4,7.2,4.8);
+    c.fillStyle='#ffedd652';
+    for(let i=-3;i<=3;i++)c.fillRect(i,-2.4,.05,4.8);
+    for(let i=-2;i<=2;i++)c.fillRect(-3.6,i,7.2,.05);
+    c.restore();
+    for(const u of [-1.83,1.83]){
+        const [X,Z]=pos(u,style===1?.93:0),Y=height(X,Z);
+        m.finish();
+        if(style===0 && u<0)sidewalk(m,X,Y,Z,dx,dz,1,5,seed);
+        else if(style===1 || style===3 && u<0){
+            furniture(m,X,Y,Z,dx,dz,1,0,seed);
+        }else if(style===3)sidewalk(m,X,Y,Z,dx,dz,1,6,seed);
+        else patio(m,X,Y,Z,rand);
+        shadow(X+.44,Z+.69,1.72,1.18,.74,.36);
+    }
+    if(style===1){
+        m.finish();
+        const wood=rand()<.5?'#946643':'#525e63';
+        for(const u of [-3.16,3.16])for(const v of [-1.7,1.7]){
+            const [X,Z]=pos(u,v);
+            m.box(X,y-.4,Z,.17,3.28,.17,wood,dx,dz);
+            m.obstacles.push(X,Z,X,Z,.1);
+        }
+        for(const v of [-1.7,1.7]){
+            const [X,Z]=pos(0,v);
+            m.box(X,y+2.76,Z,6.83,.21,.17,wood,dx,dz);
+        }
+        for(let i=-7;i<=7;i++){
+            const [X,Z]=pos(i*.46,0);
+            m.box(X,y+2.97,Z,.24,.14,4.3,'#c8945d',dx,dz);
+        }
+        shadow(x+1.1,z+1.7,3.86,2.35,Math.atan2(dz,dx),.34);
+    }
+    return true;
+}
+
 export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,height,lod,shadow,cranes,layout}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE;
     const grass=lod?null:new Uint8Array(SIZE*SIZE/8);
@@ -200,24 +254,24 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
         const pick=rand(),y=height(X,Z);
         if(y<.48 || !clear(X,Z) || (X< -3100 && Z< -5340 && roads.nearest(X,Z)?.s.name==='Golden Gate Bridge'))continue;
         m.finish();
-        if(type===1 && pick<.22 && !lod && shopAt(X,Z,14)===2 && layout.clear(X,Z,1.94)){
-            layout.reserve(X,Z,1.94);patio(m,X,y,Z,rand);shadow(X+.74,Z+1.2,1.87,1.36,0,.39);
-        }else if((type===2 || type===1 && pick<.15) && pick<.41){
-            const h=4.2+rand()*8;
-            const spread=h*canopyScale(footprints,X,Z,h*.33);
-            if(!spread || !layout.clear(X,Z,1.5))continue;
-            layout.reserve(X,Z,1.5);
-            const green=rand()<.4?'#397158':rand()<.5?'#779744':'#567f45';
+        const seed=Math.abs(Math.round(X*13733+Z*1223));
+        if((type===1 || type===2) && pick<.16 && pocket(m,c,X,Z,roads.nearest(X,Z,null),
+            type===2,layout,height,(u,v)=>sample(u-x,v-z),seed,shadow))continue;
+        if((type===2 && pick<.48) || (type===1 && pick<.29)){
+            const form=treeForm(seed,5+rand()*4.6,type===2);
+            const scale=canopyScale(footprints,X,Z,form.r);
+            const r=form.r*scale;
+            if(!scale || !layout.clear(X,Z,Math.max(1.45,r*.8)))continue;
+            layout.reserve(X,Z,Math.max(1.45,r*.8));
             m.obstacles.push(X,Z,X,Z,.16);
-            m.box(X,y-.35,Z,.32,h*.8,.32,'#735541');
-            m.crown(X,y+h*.68,Z,spread*.23,h*.31,green,rand);
-            if(!lod)for(let k=0;k<3;k++){
-                const angle=k*2.09;
-                m.crown(X+Math.cos(angle)*spread*.16,y+h*.55,Z+Math.sin(angle)*spread*.16,spread*.17,h*.21,green,rand);
+            growTree(m,X,y,Z,form,scale,lod);
+            shadow(X+form.h*.21,Z+form.h*.35,r,r*.79,.98,.38);
+        }else if(!lod && type!==5 && pick<(type===2 ? .91 : type===1 ? .65 : .36) && layout.clear(X,Z,1.8)){
+            layout.reserve(X,Z,1.8);
+            if(type===1 || type===2){
+                c.fillStyle=type===1?'#87965580':'#617d398c';
+                c.beginPath();c.ellipse(X,Z,2.4,1.83,seed%6,0,Math.PI*2);c.fill();
             }
-            shadow(X+h*.21,Z+h*.35,spread*.32,spread*.22,.98,.38);
-        }else if(!lod && type!==5 && pick<(type===2 ? .88 : .36) && layout.clear(X,Z,1.36)){
-            layout.reserve(X,Z,1.36);
             shrubs(m,X,y,Z,rand,lod,type===6 || type===5);
             shadow(X+.2,Z+.27,1.67,.87,.21,.37);
         }
