@@ -3,7 +3,11 @@
 Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html).
 For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
 
-Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space operates the foot brake. Shift or H pulls the handbrake. R returns the car to the last safe street, C cycles camera views, M toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, neighborhoods, roads, garages, rail crossings, three drift courses and a clickable citywide road map. The orange arrow shows the car’s heading. Selecting a location resets the trip.
+Press **P** and choose **City** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
+
+The four additional maps include surface roads, elevated roads and selected tram routes. They use regional signs and building styles. Landmark shapes are approximate. Tuning garages, drift courses, modeled tunnel interiors and custom suspension bridges are specific to San Francisco.
+
+Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space operates the foot brake. Shift or H pulls the handbrake. R returns the car to the last safe street, C cycles camera views, M toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, starting points and a clickable citywide road map. The orange arrow shows the car’s heading. Selecting a location resets the trip.
 
 ## Sliding and recovery
 
@@ -49,7 +53,7 @@ The original garage models share a driving surface and a generated texture atlas
 
 ## City and rendering
 
-The map uses local meters east and south of 37.76° N, 122.44° W. The terrain is 16.384 km square. The street extract includes 2,145 km of centerlines, counting separate carriageways, and 171,257 simplified building footprints. It covers San Francisco and parts of its surroundings. Heights use mapped dimensions or floor counts where present and estimates elsewhere. Street furniture, shop names, parked vehicles and façades are illustrative. Parks mix mapped and generated trees. Near the player, the tiles include bay windows, striped awnings, street signs, benches, planters and storm drains. Look for red lanterns over Grant Avenue in Chinatown and palms along The Embarcadero.
+The San Francisco map uses local meters east and south of 37.76° N, 122.44° W. The terrain is 16.384 km square. The street extract includes 2,145 km of centerlines, counting separate carriageways, and 171,257 simplified building footprints. It covers San Francisco and parts of its surroundings. Heights use mapped dimensions or floor counts where present and estimates elsewhere. Street furniture, shop names, parked vehicles and façades are illustrative. Parks mix mapped and generated trees. Near the player, the tiles include bay windows, striped awnings, street signs, benches, planters and storm drains. Look for red lanterns over Grant Avenue in Chinatown and palms along The Embarcadero.
 
 The local traffic simulation maintains up to 64 moving vehicles from 32 original body designs, replenishing them on nearby streets. It follows mapped lanes, slows for turns and yields to nearer vehicles at crossings. Drivers use simplified right-of-way rules. Drivers follow the visible signal cycle, stop at stop signs and use brake lights and turn indicators. The simulated timing uses 14 seconds of green, 3 seconds of amber and 1 second of all red for each direction. There are no pedestrians. The car can leave the pavement. Steering response, lateral tire slip, acceleration, body roll and pitch run at a fixed timestep. Grip decreases away from mapped streets. Building edges, tree trunks, poles, parked cars, street furniture and bridge rails are solid. Impacts can push or spin traffic, shift parked cars, knock down street furniture or break a hydrant. Disturbed props reset when their tile unloads. Small decorative features are passable. Water and the outer map edge trigger recovery. This simulation is unsuitable for navigation.
 
@@ -65,7 +69,11 @@ Building façades use 16 styles with different floor heights, glazing, materials
 
 Seven tree families combine with eight branching patterns to give 56 forms. Tree profiles vary by planting site and use a shared clearance check. Flat open plots near streets can hold shaded benches, outdoor tables or bike parking. Run `node tests/bay-scenery.mjs` to validate the secondary data, curb reservations, tree clearance, mesh attributes and trackside clearance.
 
+Run `node tests/bay-sites.mjs` to check candidate curb groups for clearance. Run `node tests/bay-maps.mjs` for the other four cities or `node tests/bay-maps.mjs paris` for a single city. Each test drives nine starts, spawns traffic and runs the same junction, rail, façade and placement checks on that map. The worker and the player use [the same water outlines](water.js) for shoreline clearance and recovery. Run `node tests/bay-water.mjs` to check overlapping rings and shoreline margins.
+
 ## Data and assets
+
+- [Additional map databases](maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from BBBike extracts of [Dublin](https://download.bbbike.org/osm/bbbike/Dublin/), [Moscow](https://download.bbbike.org/osm/bbbike/Moscow/), [Paris](https://download.bbbike.org/osm/bbbike/Paris/) and the [Geofabrik Hong Kong extract](https://download.geofabrik.de/asia/china/hong-kong/). These databases are distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 - [City database](city.bin), [secondary map features](places.bin), [bridge, tunnel and rail data](levels.bin) and [road-adjusted terrain](height.bin) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from [BBBike SanFrancisco](https://download.bbbike.org/osm/bbbike/SanFrancisco/) on 2026-12-31. The derivative databases are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The transformation is in [city.py](tools/city.py).
 - Relief uses [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/). United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. See [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
@@ -90,6 +98,20 @@ for x in 653 654 655 656; do
 done
 python3 "$ROOT/drive/tools/city.py" "$ROOT/drive"
 python3 "$ROOT/drive/tools/places.py" "$ROOT/drive"
+```
+
+For the additional cities, run the following in a separate data directory. [regions.py](tools/regions.py) defines each projection, fetches elevation tiles and assembles river outlines including islands. The staged build releases the map reader before trimming footprints.
+
+```sh
+for place in Dublin Moscow Paris; do
+    curl -fL "https://download.bbbike.org/osm/bbbike/$place/$place.osm.pbf" -o "$place.pbf"
+done
+curl -fL https://download.geofabrik.de/asia/china/hong-kong/hong-kong-latest.osm.pbf -o HongKong.pbf
+python3 "$ROOT/drive/tools/regions.py"
+for place in Dublin HongKong Moscow Paris; do
+    python3 "$ROOT/drive/tools/city.py" "$ROOT/drive/maps/$place" "$place" --stage
+    python3 "$ROOT/drive/tools/clearance.py" "$ROOT/drive/maps/$place" "$place-footprints.json"
+done
 ```
 
 The live extract changes over time. [places.py](tools/places.py) writes gzip-compressed JSON with tagged ways and bus stops in whole metres, except for rail paths at decimetre precision. The levels file contains bridge layers keyed by street index, tunnel polylines and rail routes. Rebuild it alongside the city file. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.

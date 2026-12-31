@@ -1,3 +1,4 @@
+import {sanFrancisco,hand} from './cities.js';
 import {suspend} from './suspension.js';
 import {shove} from './impacts.js';
 import {junctions} from './signals.js';
@@ -27,7 +28,7 @@ export function surface(data,roads) {
     return (x,z)=>{
         // The elevation raster contains the outline of the eastern span
         // just above sea level. The bridge has its own elevated mesh.
-        if(x>7300 && z< -5800)return -2;
+        if(sanFrancisco && x>7300 && z< -5800)return -2;
         const y=raw(x,z), n=roads.nearest(x,z,null);
         if(!n)return y;
         const along=clamp(Math.min(n.t,n.s.len-n.t)/12,0,1);
@@ -99,7 +100,7 @@ export function parking(s) {
         for(let t=15.9;t<s.len-14;t+=7.8){
             if(rand()>.51) continue;
             const d=side*(s.w/2-1.22);
-            slots.push({x:s.x+s.dx*t-s.dz*d,z:s.z+s.dz*t+s.dx*d,side:s.one?1:side,t,color:rand()});
+            slots.push({x:s.x+s.dx*t-s.dz*d,z:s.z+s.dz*t+s.dx*d,side:s.one?1:side*hand,t,color:rand()});
         }
     }
     return slots;
@@ -111,7 +112,7 @@ export function spawn(roads,x=2587,z=-3537,heading=1.414) {
     const {s,px,pz}=match;
     const dir=Math.sin(heading)*s.dx-Math.cos(heading)*s.dz>0?1:-1;
     const angle=Math.atan2(dir*s.dx,-dir*s.dz);
-    const d=s.course||s.one?0:clamp(s.w/2-3.6,0,2.45);
+    const d=s.course||s.one?0:hand*clamp(s.w/2-3.6,0,2.45);
     return {x:px+Math.cos(angle)*d,z:pz+Math.sin(angle)*d,angle,v:0,road:s,...dynamics(),
         safeX:px,safeZ:pz,offroad:false};
 }

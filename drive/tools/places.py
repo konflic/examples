@@ -8,7 +8,16 @@ import osmium
 from shapely.geometry import LineString, Polygon
 
 
+region = None
+
+def exact(p):
+    if region:
+        return region.project(p)
+    return (round((p.lon + 122.44)*88100, 1), round((37.76-p.lat)*111000, 1))
+
 def project(p):
+    if region:
+        return tuple(round(v) for v in exact(p))
     return round((p.lon + 122.44)*88100), round((37.76-p.lat)*111000)
 
 
@@ -50,7 +59,7 @@ class Places(osmium.SimpleHandler):
 
     def way(self, w):
         t = w.tags
-        if t.get('tunnel') == 'yes' or t.get('location') == 'underground':
+        if t.get('tunnel') == 'yes' or t.get('location') == 'underground' or (region and t.get('bridge') == 'yes'):
             return
         kind = None
         if t.get('highway') in ('path','footway','pedestrian','cycleway','steps'):
@@ -84,7 +93,7 @@ class Places(osmium.SimpleHandler):
             coords = []
             for n in w.nodes:
                 if n.location.valid():
-                    point = (round((n.lon + 122.44)*88100, 1), round((37.76-n.lat)*111000, 1))
+                    point = exact(n)
                     if not coords or coords[-1] != point:
                         coords.append(point)
             if len(coords) >= 2:
@@ -105,7 +114,11 @@ class Places(osmium.SimpleHandler):
         features.append([kind,*[int(n) for p in pts for n in p]])
 
 
-Places().apply_file('sf.pbf',locations=True)
-print(len(features),len(points),Counter(p[0] for p in street_items),len(shops),'shop points')
-with gzip.GzipFile(sys.argv[1]+'/places.bin','wb',mtime=0) as f:
-    f.write(json.dumps([features,points,street_items,shops],separators=(',',':')).encode())
+def write(folder):
+    print(len(features),len(points),Counter(p[0] for p in street_items),len(shops),'shop points')
+    with gzip.GzipFile(folder+'/places.bin','wb',mtime=0) as f:
+        f.write(json.dumps([features,points,street_items,shops],separators=(',',':')).encode())
+
+if __name__ == '__main__':
+    Places().apply_file('sf.pbf',locations=True)
+    write(sys.argv[1])

@@ -1,3 +1,4 @@
+import {region} from './cities.js';
 import {random} from './roads.js';
 
 // Each material occupies an 8 by 8 block in the existing 2048 px atlas.
@@ -28,7 +29,7 @@ const tint=['#ffffff','#efe6d8','#e3edf6','#d3e2e0','#f8daca','#dad7dd'];
 
 export function facade(h,x,z){
     const seed=Math.imul(x*4,73856093)^Math.imul(z*4,19349663);
-    const rand=random(seed),options=h>=47?towers:h>=16?mid:low;
+    const rand=random(seed),options=h>=47?towers:(region.facades || (h>=16?mid:low));
     const id=options[Math.floor(rand()*options.length)];
     const kind=towers.includes(id)?2:id===0?0:1;
     const colors=id===0 || id===1 || id===7?pale:tint;

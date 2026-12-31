@@ -92,7 +92,22 @@ def clear_streets(streets, buildings):
     return output
 
 
+def pack(folder, streets, buildings, parks, trees, height):
+    buildings = dry_land(clear_streets(streets, buildings), parks, height)
+    with gzip.GzipFile(Path(folder)/'city.bin','wb',mtime=0) as f:
+        f.write(json.dumps([streets,buildings,parks,trees],separators=(',',':')).encode())
+    print(len(streets),len(buildings),len(parks),len(trees),float(geo.length(road_lines(streets)[0]).sum())/1000,'km')
+
+
 if __name__ == '__main__':
+    import sys
+    if len(sys.argv)==3:
+        folder=Path(sys.argv[1])
+        with gzip.open(folder / 'height.bin') as f:
+            grid = np.frombuffer(f.read(), dtype='<i2').cumsum().reshape(2049, 2049) * .1
+        with open(sys.argv[2]) as f:
+            pack(folder, *json.load(f), grid)
+        sys.exit()
     with gzip.open(Path(__file__).resolve().parents[1] / 'city.bin') as f:
         streets, buildings, parks, _ = json.load(f)
     with gzip.open(Path(__file__).resolve().parents[1] / 'height.bin') as f:

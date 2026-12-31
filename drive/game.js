@@ -1,3 +1,4 @@
+import {cities,cityId,region,sanFrancisco,destinations} from './cities.js';
 import {supercar,poseWheel,finishCars} from './supercar.js';
 import {Tuning} from './tuning.js';
 import {circuits,timeLap,stopwatch} from './circuits.js';
@@ -17,6 +18,23 @@ import {TireSmoke} from './smoke.js';
 const tracks=new Tracks(), smoke=new TireSmoke();
 
 const el=id=>document.getElementById(id);
+let home=region.start;
+const params=new URLSearchParams(location.search);
+document.title='Bay Drive · '+region.name;
+el('loading').lastElementChild.textContent='Loading '+region.name+'…';
+el('view').setAttribute('aria-label',region.name+' driving simulator');
+el('city').setAttribute('aria-label',region.name+' roads');
+for(const [id,place] of Object.entries(cities))el('region').add(new Option(place.name,id,false,id===cityId));
+el('region').onchange=e=>{
+    params.set('city',e.target.value);
+    // Replace this session so Back does not retain a stack of loaded worlds.
+    location.replace('?'+params);
+};
+if(!sanFrancisco){
+    el('customize').hidden=true;
+    el('workshopHint').textContent=(region.left?'Drive on the left. ':'Drive on the right. ')+
+        'Visit San Francisco for tuning garages and drift courses. Your saved car travels with you.';
+}
 const world=new World(), dialog=document.querySelector('dialog');
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
 const view=new T.PerspectiveCamera(57,1,.13,4500);
@@ -33,6 +51,7 @@ function notify(msg){
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
 }
 function openShop(){
+    if(!sanFrancisco){if(!dialog.open)pause();el('region').focus();return;}
     if(!loaded || tuning.active)return;
     if(!atWorkshop(car)){
         if(!dialog.open)pause();
@@ -97,12 +116,31 @@ function carArrow(c,x,y,angle,size){
     c.restore();
 }
 function cityMap(){
-    document.querySelector('.atlas p').textContent='Pick a road, drift course or P for parking';
+    document.querySelector('.atlas p').textContent=sanFrancisco?'Pick a road, drift course or P for parking':'Pick a road to start a new drive';
     const c=city.getContext('2d');
     c.setTransform(1,0,0,1,0,0);
-    c.fillStyle='#15394b';c.fillRect(0,0,950,950);
+    c.fillStyle='#246282';c.fillRect(0,0,city.width,city.height);
     c.translate(city.width/2,city.height/2);c.scale(city.width/mapSpan,city.height/mapSpan);
     c.lineCap='round';
+    // The DEM supplies the coast. Inland rivers and islands come from
+    // the same outlines that the placement system uses.
+    c.fillStyle='#153448';
+    for(let z=-8192;z<8192;z+=32){
+        let start;
+        for(let x=-8192;x<=8192;x+=32){
+            if(x<8192 && world.rawHeight(x+16,z+16)>-.31)start??=x;
+            else if(start!==undefined){
+                c.fillRect(start,z,x-start,33);
+                start=undefined;
+            }
+        }
+    }
+    c.fillStyle='#246282';
+    for(const p of world.waterRings){
+        c.beginPath();
+        for(let i=1;i<p.length;i+=2)c.lineTo(p[i]/4,p[i+1]/4);
+        c.fill();
+    }
     for(const major of [false,true]){
         c.strokeStyle=major?'#d2dbe3':'#718994';
         c.lineWidth=major?32:15;
@@ -251,9 +289,9 @@ function hud(){
     el('enterShop').hidden=!atWorkshop(car);
     const mph=Math.hypot(car.v,car.slip)*2.23694,gear=Math.min(5,1+Math.floor(mph/20));
     const rpm=Math.min(1,.11+(mph-20*(gear-1))*.038+(gear-1)*.025);
-    el('street').textContent=car.offroad?'Off road':car.road.name||'San Francisco';
+    el('street').textContent=car.offroad?'Off road':car.road.name||region.name;
     const course=car.road.course;
-    el('cityLabel').textContent=course && !car.offroad ? Math.round(course.length)+' M · DRIFT COURSE' : 'SAN FRANCISCO, CA';
+    el('cityLabel').textContent=course && !car.offroad ? Math.round(course.length)+' M · DRIFT COURSE' : region.label||region.name.toUpperCase();
     if(car.garage){
         el('cityLabel').textContent='PARKING  ·  '+(Number.isInteger(car.level)?floorName(car.level):
             floorName(Math.floor(car.level))+' ↔ '+floorName(Math.ceil(car.level)));
@@ -384,10 +422,10 @@ function frame(time){
         smoke.step(car,world.drivingHeight,1/90);
         world.debris.step(1/90);
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));
-        if(edge>8120 || (car.offroad && world.drivingHeight(car.x,car.z)<-.38)){
-            if(edge>8120)relocate(2587,-3537,1.41);
+        if(edge>8120 || (car.offroad && (world.drivingHeight(car.x,car.z)<-.38 || world.wet(car.x,car.z)))){
+            if(edge>8120)relocate(...home);
             else reset();
-            notify(edge>8120?'Map boundary · Returning to Nob Hill':'In the water · Back on the road');
+            notify(edge>8120?'Map boundary · Returning to the start':'In the water · Back on the road');
             elapsed=0;taps.clear();return;
         }
         taps.clear();trip+=Math.hypot(car.v,car.slip)/90;
@@ -428,16 +466,22 @@ function trackFrame(){
     }
 }
 async function start(){
-    renderer=new T.WebGPURenderer({canvas:el('view'),forceWebGL:location.search==='?webgl'});
+    renderer=new T.WebGPURenderer({canvas:el('view'),forceWebGL:params.has('webgl')});
     renderer.onDeviceLost=()=>{
-        if(renderer.backend.isWebGPUBackend)location.replace('?webgl');
+        if(renderer.backend.isWebGPUBackend){params.set('webgl','');location.replace('?'+params);}
         else {el('loading').style.display='grid';el('loading').lastElementChild.textContent='Graphics device lost. Reload to restart.';}
     };
     const [,gt,sport]=await Promise.all([world.init(),supercar(world.scene),coupe(world.scene),renderer.init()]);
     finishCars([gt,sport]);
     el('backend').textContent=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';
     world.scene.add(tracks,smoke);
-    car=spawn(world.roads);heading=car.angle;
+    if(!sanFrancisco){
+        const presets=destinations(world.roads);
+        home=presets[0].spawn;
+        el('district').replaceChildren(new Option('Choose a starting point',''));
+        for(const item of presets)el('district').add(new Option(item.name,item.spawn.join(',')));
+    }
+    car=spawn(world.roads,...home);heading=car.angle;
     tuning=new Tuning([gt,sport],world,message=>{
         model=tuning.car;
         if(mode===4 && !model.steering)mode=0;

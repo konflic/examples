@@ -1,6 +1,7 @@
+import {sanFrancisco,region} from './cities.js';
 import {random} from './roads.js';
 
-const labels=['STOP','California','Powell','Hyde','Taylor','Mason','Jones','Stockton','Grant','Pine',
+const labels=!sanFrancisco?['STOP',...region.starts]:['STOP','California','Powell','Hyde','Taylor','Mason','Jones','Stockton','Grant','Pine',
     'Bush','Clay','Jackson','Washington','Sacramento','Montgomery','Van Ness','Columbus','Broadway','Market',
     'Mission','Valencia','Geary','Lombard','Franklin','Polk','Larkin','Leavenworth','Kearny','Battery',
     'Embarcadero','Bay','Sutter','Union','Fremont','Howard','Folsom','Pacific','Green','Haight'];
@@ -23,7 +24,7 @@ export function label(mesh,id,x,y,z,dx,dz,width,h){
 }
 
 export function streetSign(mesh,name,x,y,z,dx,dz){
-    const id=labels.indexOf(name.replace(/^The /,'').replace(/ (Street|Avenue|Boulevard|Drive|Road)$/,''));
+    const id=labels.indexOf(!sanFrancisco?name:name.replace(/^The /,'').replace(/ (Street|Avenue|Boulevard|Drive|Road)$/,''));
     if(id<1)return;
     // The square post is 18 cm across. Clear even the diagonal of a
     // rotated post with a collar and a separate blade on either side.

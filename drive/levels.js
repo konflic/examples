@@ -1,3 +1,4 @@
+import {sanFrancisco} from './cities.js';
 import {bayCrossing} from './bay-crossing.js';
 import {clamp,key,cell,index,network} from './roads.js';
 import {locateGarage,garageHeight,garages} from './garages.js';
@@ -105,7 +106,7 @@ export function prepare(streets,[bridges,tunnels,rail],ground){
     streets=streets.slice();
     const tags={...bridges};
     tunnels=tunnels.slice();
-    bayCrossing(streets,tags,tunnels);
+    if(sanFrancisco)bayCrossing(streets,tags,tunnels);
     for(const line of tunnels)tags[streets.push(line)-1]=-1;
     const roads=network(streets,tags);
     roads.rail=rail;

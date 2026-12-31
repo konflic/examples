@@ -1,3 +1,4 @@
+import {hand} from './cities.js';
 import {phase,controlFor,stopLine} from './signals.js';
 import {displace,collide} from './impacts.js';
 import {cell,clamp,key,random} from './roads.js';
@@ -6,7 +7,7 @@ import {vehicles} from './vehicles.js';
 
 function offset(s){
     if(s.one)return 0;
-    return clamp(s.w/2-3.34,1.52,2.38);
+    return hand*clamp(s.w/2-3.34,1.52,2.38);
 }
 // A single legal exit can still lead to a dead end several blocks away.
 // Peel directed lanes with no way in or out until every remaining turn

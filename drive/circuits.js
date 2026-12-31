@@ -1,3 +1,4 @@
+import {sanFrancisco} from './cities.js';
 // Fictional practice courses in open areas of the city. Centerlines are in
 // the same east/south metres as the street extract, including the pit roads.
 const tau=Math.PI*2;
@@ -54,7 +55,7 @@ function course(name,tint,width,points,start,entry){
     const spawn=[grid.x,grid.z,Math.atan2(grid.dx,-grid.dz)];
     return {name,tint,width,path,entry,sections,length,spawn};
 }
-export const circuits=[
+export const circuits=!sanFrancisco?[]:[
     course('Mission Rock Oval','#ee6538',16,oval(),6,[[4540,-1444],[4540,-1496]]),
     course('Pier 80 Figure Eight','#00a6a8',19,eight(),80,[[5045,1046],[5090,1054],[5186,1100]]),
     course('Candlestick Circuit','#4476dc',18,spline([

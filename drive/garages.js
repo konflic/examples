@@ -1,6 +1,7 @@
+import {sanFrancisco} from './cities.js';
 import {clamp} from './roads.js';
 
-export const garages=[
+export const garages=!sanFrancisco?[]:[
     {name:'Mission Garage',x:2304,z:-128,side:1,depth:63},
     {name:'Mission Bay Garage',x:4016,z:-1000,side:-1,depth:47}
 ];

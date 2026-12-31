@@ -1,3 +1,4 @@
+import {mapFolder,sanFrancisco} from '../drive/cities.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -6,7 +7,7 @@ import {prepare} from '../drive/levels.js';
 import {streetLines,overhead,markings} from '../drive/lines.js';
 import {railLines,embeddedRails} from '../drive/places.js';
 
-const read=f=>gunzipSync(readFileSync(new URL('../drive/'+f+'.bin',import.meta.url)));
+const read=f=>gunzipSync(readFileSync(new URL('../drive/'+mapFolder+f+'.bin',import.meta.url)));
 const bytes=read('height');
 const data=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2);
 for(let i=1;i<data.length;i++)data[i]+=data[i-1];
@@ -34,7 +35,8 @@ for(const s of roads.all){
     if(!s.one && s.len>Math.max(0,10-s.start.distance)+Math.max(0,10-s.end.distance))
         assert(strokes>=before+2,'missing centerline on '+s.name);
 }
-assert(junctions.size>10000 && zebras>200000);
+assert(junctions.size>1000 && zebras>10000);
+if(sanFrancisco)assert(junctions.size>10000 && zebras>200000);
 // A zebra centered on a reversed segment boundary must be drawn once.
 const split=network([['Folsom Street',6,13,0,2,0,0,0,80,0],['Folsom Street',6,13,0,0,0,400,0,80,0]]);
 streetLines(split.all);
@@ -60,7 +62,7 @@ for(const [id,streets] of roads.grid)for(const s of streets)if(s.wired){
     if(ends.size>before)wired.add(s);
 }
 assert.equal(wired.size,roads.all.filter(s=>s.wired).length);
-assert([...wired].some(s=>s.name==='Folsom Street' && s.x===4384.7 && s.len<10));
+if(sanFrancisco)assert([...wired].some(s=>s.name==='Folsom Street' && s.x===4384.7 && s.len<10));
 for(const [id,n] of ends)assert(n>=2,'loose wire at '+id);
 
 const [ways]=JSON.parse(read('places'));

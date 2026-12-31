@@ -1,3 +1,4 @@
+import {sanFrancisco,hand} from './cities.js';
 // Plan both ends before streaming tiles. A vertex in the extract can be a
 // bend, a change in width, a junction or a split between two one-way roads.
 const electric=new Set(['Market Street','Van Ness Avenue','Stockton Street','Sacramento Street',
@@ -15,7 +16,7 @@ export function streetLines(segments){
     for(const s of segments)if(!s.layer && s.type>=3){
         s.start=arm(s,1,s.x,s.z);
         s.end=arm(s,-1,s.X,s.Z);
-        s.wired=s.type<8 && electric.has(s.name);
+        s.wired=sanFrancisco && s.type<8 && electric.has(s.name);
     }
     for(const arms of nodes.values()){
         const crossing=arms.some(({s,dir})=>dir>0?s.a:s.b);
@@ -190,7 +191,7 @@ export function markings(c,s){
     const a=start.distance,b=end.distance;
     const block=a+len+b;
     const left=Math.max(0,10-a),right=Math.min(len,len-10+b);
-    const white='#f8f2de',yellow='#ffcb52';
+    const white='#f8f2de',yellow=sanFrancisco?'#ffcb52':white;
     function point(e,d,edge){
         const t=e===start?0:len;
         if(!e.next || e.crossing)return [t,d];
@@ -246,6 +247,6 @@ export function markings(c,s){
         const lo=e.dir>0?e.walk.lo:-e.walk.hi,hi=e.dir>0?e.walk.hi:-e.walk.lo;
         c.fillStyle=white;
         for(let d=lo+.4;d<hi-.6;d+=.88)c.fillRect(t-1,d,2.1,.48);
-        if(!one || e===end)c.fillRect(t+e.dir*2-.145,one || e===start?-w/2:0,.29,one?w:w/2);
+        if(!one || e===end)c.fillRect(t+e.dir*2-.145,one || e.dir===hand?-w/2:0,.29,one?w:w/2);
     }
 }

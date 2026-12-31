@@ -1,3 +1,4 @@
+import {sanFrancisco,region,cityId} from './cities.js';
 import {shopAt} from './layout.js';
 import {titles} from './course-art.js';
 import {ShapeUtils,Vector2,Color,IcosahedronGeometry} from '../vendor/three-0.187.0/three.core.js';
@@ -6,7 +7,7 @@ import {clamp,key,cell,SIZE,random} from './roads.js';
 import {groundDivisions} from './road-contact.js';
 import {facade,panel,paintFacades} from './facades.js';
 
-const signs=['PACIFIC','MARKET','LA LUNA','COFFEE','BURGER','BAY CITY','HOTEL','BAKERY'];
+const signs=region.signs||['PACIFIC','MARKET','LA LUNA','COFFEE','BURGER','BAY CITY','HOTEL','BAKERY'];
 const accents=['#226565','#c2462c','#174875','#914232','#e08c32','#255149','#273849','#b65e44'];
 // Tiled facades share an atlas with storefronts and a white sample for solid geometry.
 export function atlas(){
@@ -127,10 +128,14 @@ export function building(mesh,poly,height,lod,roads) {
     const datum=Math.max(top+.28,base+.1),roof=datum+Math.max(3,h);
     const stories=Math.max(1,Math.round((roof-datum)/floor)),rise=(roof-datum)/stories;
     const clockwise=ShapeUtils.isClockWise(points);
-    const taper=h===260 && Math.abs(x0-3248)<100 ? .02 : h===326?.66:1;
+    const taper=!sanFrancisco?1:h===260 && Math.abs(x0-3248)<100 ? .02 : h===326?.66:1;
     const summit=([x,z])=>[cx+(x-cx)*taper,roof,cz+(z-cz)*taper];
     const bayPanel=panel(id,1,1,random(Math.round(x0*1361+z0*331)));
     const plinth=kind===2?'#627182':id===3 || id===5 || id===13?'#967569':'#cabdaf';
+    // A clipped slate attic on medium-rise Paris blocks. The inset follows
+    // the footprint and has no collision overhang on the sidewalk.
+    const attic=cityId==='paris' && h>=9 && h<38 && [1,4,7,11,15].includes(id);
+    const cap=([x,z])=>attic?[cx+(x-cx)*.9,roof+2.25,cz+(z-cz)*.9]:summit([x,z]);
     let storefront=false;
     for(let i=0;i<points.length;i++){
         const {x,y:z}=points[i],{x:X,y:Z}=points[(i+1)%points.length];
@@ -142,6 +147,7 @@ export function building(mesh,poly,height,lod,roads) {
         const nx=clockwise?-dz:dz,nz=clockwise?dx:-dx;
         const light=.55+.65*Math.max(0,-nx*.55-nz*.84);
         const a=summit([x,z]),b=summit([X,Z]);
+        if(attic)mesh.quad(a,b,cap([X,Z]),cap([x,z]),'#566474',light);
         const cols=Math.max(1,Math.round(len/pitch));
         const count=Math.max(Math.ceil(cols/7),Math.min(cols,Math.ceil((grades[i].high-grades[i].low)/rise)));
         const pt=(f,y)=>{
@@ -318,9 +324,9 @@ export function building(mesh,poly,height,lod,roads) {
     }
     const n=mesh.p.length/3;
     const faces=ShapeUtils.triangulateShape(points,[]);
-    for(const p of points)mesh.vertex(summit([p.x,p.y]),'#b4afa7');
+    for(const p of points)mesh.vertex(cap([p.x,p.y]),attic?'#6c7580':'#b4afa7');
     for(const [a,b,c] of faces)mesh.idx.push(n+a,n+b,n+c);
-    if(lod===0 && h>6 && taper>.2){
+    if(lod===0 && h>6 && taper>.2 && !attic){
         mesh.box(cx,roof,cz,2,1.15,2,'#9b9b97');
         mesh.box(cx,roof+1.15,cz,2.08,.12,2.08,'#d1cebd');
         if(h>20){

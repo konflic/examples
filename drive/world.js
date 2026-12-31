@@ -1,3 +1,5 @@
+import {waterways} from './water.js';
+import {cityId,sanFrancisco} from './cities.js';
 import {groundDivisions,roadMeshHeight} from './road-contact.js';
 import {cabin} from './cabin.js';
 import {garageAtlas} from './garage-art.js';
@@ -55,7 +57,9 @@ export class World {
     readiness={seconds:0,ready:0};
     revision=0;
     async init(){
-        const worker=this.worker=new Worker(new URL('./tiles.js',import.meta.url),{type:'module'});
+        const url=new URL('./tiles.js',import.meta.url);
+        if(!sanFrancisco)url.searchParams.set('city',cityId);
+        const worker=this.worker=new Worker(url,{type:'module'});
         const ready=new Promise((resolve,reject)=>{
             worker.onerror=e=>reject(Error(e.message));
             worker.onmessage=({data})=>{
@@ -63,6 +67,8 @@ export class World {
                 else if(data.streets){
                     this.roads=prepare(data.streets,data.levels,terrain(data.data));
                     addCircuits(this.roads,index);
+                    this.waterRings=data.water;
+                    this.wet=waterways(data.water);
                     this.rawHeight=terrain(data.data);
                     this.height=apron(surface(data.data,this.roads));
                     resolve();
@@ -92,8 +98,8 @@ export class World {
         // The adjusted DEM is only sampled at mesh vertices. Use the same
         // triangles for driving, tire effects and traffic between vertices.
         const street=roadMeshHeight(this.height);
-        const bridge=goldenGate(this.roads,street);
-        this.drivingHeight=this.roads.height=profiles(this.roads,bridge.height);
+        const bridge=sanFrancisco?goldenGate(this.roads,street):null;
+        this.drivingHeight=this.roads.height=profiles(this.roads,bridge?.height||street);
         this.trafficHeight=this.drivingHeight;
         const garageMap=texture(garageAtlas());
         garageMap.anisotropy=4;
@@ -126,8 +132,8 @@ export class World {
         this.roads.knock=(tile,item,dx,dz,speed)=>knock(tile,item,dx,dz,speed,street);
         this.fleet=new Fleet(this.walls);
         this.scene.add(this.fleet);
-        this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
-        this.scene.add(new T.Mesh(geometry(bridge.pavement),pavement));
+        if(bridge)this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
+        if(bridge)this.scene.add(new T.Mesh(geometry(bridge.pavement),pavement));
         const land=new T.PlaneGeometry(16384,16384,48,48);
         land.rotateX(-Math.PI/2);
         const p=land.attributes.position;

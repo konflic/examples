@@ -1,3 +1,4 @@
+import {mapFolder,sanFrancisco} from '../drive/cities.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -8,7 +9,7 @@ import {roadMeshHeight} from '../drive/road-contact.js';
 import {prepare,profiles} from '../drive/levels.js';
 import {apron} from '../drive/garages.js';
 
-const read=f=>gunzipSync(readFileSync(new URL('../drive/'+f+'.bin',import.meta.url)));
+const read=f=>gunzipSync(readFileSync(new URL('../drive/'+mapFolder+f+'.bin',import.meta.url)));
 const bytes=read('height');
 const data=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2);
 for(let i=1;i<data.length;i++)data[i]+=data[i-1];
@@ -41,7 +42,8 @@ for(const poly of polys){
     mesh.idx.length=0;
     building(mesh,poly,height,1,roads);
 }
-assert.equal(materials.size,16);
-assert.equal(towers.size,8);
+if(sanFrancisco)assert.equal(materials.size,16);
+else assert(materials.size>=8);
+if(sanFrancisco)assert.equal(towers.size,8);
 assert(windows>polys.length*3);
 console.log(polys.length,'buildings,',windows,'window panels, minimum terrain clearance',clearance.toFixed(3),'m');

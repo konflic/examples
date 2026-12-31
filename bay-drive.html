@@ -53,7 +53,11 @@
     <p>WASD or arrows to drive. Hold S or ↓ to reverse.</p>
     <p>Space to brake · R to recover · C for camera · M for sound</p>
     <p>To drift, turn at speed and briefly hold Shift or tap DRIFT. Release the handbrake and steer into the slide to straighten out.</p>
-    <p>For styling, park on the orange pad at Mission or Mission Bay and press T. Choose a tuning garage below to travel there.</p>
+    <p id="workshopHint">For styling, park on the orange pad at Mission or Mission Bay and press T. Choose a tuning garage below to travel there.</p>
+    <section class="destinations">
+    <label>City
+        <select id="region" aria-label="City"></select>
+    </label>
     <label>Start a new drive
         <select id="district">
             <option value="">Choose a starting point</option>
@@ -90,6 +94,7 @@
             </optgroup>
         </select>
     </label>
+    </section>
     <button id="resume">Resume</button>
     <footer><span id="backend"></span> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="index.html">Game library</a></footer></div>
 </dialog>

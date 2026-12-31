@@ -1,3 +1,4 @@
+import {hand} from './cities.js';
 import {cell,key,index,SIZE} from './roads.js';
 import {facadeDistance} from './trees.js';
 
@@ -87,7 +88,7 @@ export function streetLayout(i,j,roads,footprints,driveway){
             if(!control)continue;
             // Slide the pole back along the approach on wide or oblique crossings.
             for(let back=8;back<=Math.min(18,s.len-7);back++){
-                const t=side>0?s.len-back:back,d=(s.w*.5+1.23)*side;
+                const t=side>0?s.len-back:back,d=(s.w*.5+1.23)*side*hand;
                 const x=s.x+s.dx*t-s.dz*d,z=s.z+s.dz*t+s.dx*d;
                 if(onRoad(x,z,.35) || driveway(x,z,.5) || facadeDistance(footprints,x,z)<1.02)continue;
                 controls.set(control,[x,z]);

@@ -1,3 +1,5 @@
+import {waterways} from '../drive/water.js';
+import {mapFolder} from '../drive/cities.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -11,11 +13,12 @@ import {facadeDistance,treeMargin} from '../drive/trees.js';
 import {curbGroup} from '../drive/streetscape.js';
 import {Batch} from '../drive/architecture.js';
 
-const read=f=>gunzipSync(readFileSync(new URL('../drive/'+f+'.bin',import.meta.url)));
+const read=f=>gunzipSync(readFileSync(new URL('../drive/'+mapFolder+f+'.bin',import.meta.url)));
 const bytes=read('height');
 const data=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2);
 for(let i=1;i<data.length;i++)data[i]+=data[i-1];
-const [streets,polys]=JSON.parse(read('city'));
+const [streets,polys,parks]=JSON.parse(read('city'));
+const wet=waterways(parks.filter(p=>p[0]));
 const [ways,,fixtures,shops]=JSON.parse(read('places'));
 const roads=prepare(streets,JSON.parse(read('levels')),terrain(data));
 const height=roadMeshHeight(apron(surface(data,roads)));
@@ -35,10 +38,11 @@ const kinds=new Set();
 let count=0;
 for(const [id,segments] of roads.grid){
     const i=Math.round(id/1000),j=id-i*1000;
-    const layout=streetLayout(i,j,roads,footprints,(x,z,r)=>reserved(x,z,r)||roads.onTrack(x,z,1.7+r));
+    const layout=streetLayout(i,j,roads,footprints,(x,z,r)=>reserved(x,z,r)||roads.onTrack(x,z,1.7+r)||wet(x,z,r)||height(x,z)<0);
     curbSites(segments,layout,height,(x,y,z,dx,dz,kind,seed)=>{
         if(key(cell(x),cell(z))!==id)return;
         count++;
+        assert(!wet(x,z));
         for(const t of [-1,0,1]){
             const d=kind==='board'?.45:kind==='bed'?1.2:.95;
             const u=x+t*dx*d,v=z+t*dz*d,n=roads.nearest(u,v,null);

@@ -1,3 +1,5 @@
+import {waterways} from './water.js';
+import {mapFolder,sanFrancisco,hand,region} from './cities.js';
 import {streetLayout,curbSites,shopAt,snapFixture} from './layout.js';
 import {canopyScale,treeMargin,treeForm,growTree} from './trees.js';
 import {harbor,cranes} from './harbor.js';
@@ -16,11 +18,11 @@ import {furniture,curbGroup,paving,streetSign,stopSign,lanterns,palm} from './st
 import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
-const driveway=(x,z,m)=>reserved(x,z,m)||courseEntry(x,z,m)||roads.onTrack(x,z,1.7+m);
+const driveway=(x,z,m)=>reserved(x,z,m)||courseEntry(x,z,m)||roads.onTrack(x,z,1.7+m)||roads.wet(x,z,m)||streetHeight(x,z)<0;
 let roads,rails,height,streetHeight,asphalt,props;
 
 async function decode(file) {
-    const response=await fetch(file);
+    const response=await fetch(mapFolder+file);
     if(!response.ok) throw Error(file+' '+response.status);
     return new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
 }
@@ -39,7 +41,9 @@ async function init(){
     height=apron(surface(data,roads));
     streetHeight=roadMeshHeight(height);
     profiles(roads,streetHeight);
-    postMessage({streets,data,levels});
+    const water=parks.filter(p=>p[0]);
+    roads.wet=waterways(water);
+    postMessage({streets,data,levels,water});
     streetLines(roads.all);
     rails=railLines(places[0]);
     for(const [x,z] of trees) index(forest,[x,z],x,z,x,z,12);
@@ -52,7 +56,7 @@ async function init(){
         // The five pier footprints in the extract are tagged as buildings.
         // Leave the through spans to the open steel frames.
         const cx=(x+X)/2,cz=(z+Z)/2;
-        if(list===buildings && cx>4680 && cx<6210 && Math.abs(cz+1.18*(cx-4340)+2910)<40 &&
+        if(sanFrancisco && list===buildings && cx>4680 && cx<6210 && Math.abs(cz+1.18*(cx-4340)+2910)<40 &&
             (p[0]===160 || p[0]===67))continue;
         if(list===parks) index(green,p,x,z,X,Z);
         else {
@@ -191,7 +195,7 @@ function details(mesh,c,i,j,streets,lod,courses){
         const y=streetHeight(x,z);
         shadow(x+1.9,z+2.9,3.55,.09,.99,.31);
         if(banner){
-            mesh.box(x+dx*.53,y+4.12,z+dz*.53,.92,1.95,.065,'#d95130',dx,dz);
+            mesh.box(x+dx*.53,y+4.12,z+dz*.53,.92,1.95,.065,region.banner||'#d95130',dx,dz);
             for(let band=0;band<3;band++)
                 mesh.box(x+dx*.53,y+4.29+band*.16,z+dz*.53,.92,.062,.074,'#ffcb59',dx,dz);
         }
@@ -240,12 +244,12 @@ function details(mesh,c,i,j,streets,lod,courses){
         if(kind==='lamp')lamp(x,z,dx,dz,false);
         else curbItem(x,z,dx,dz,kind);
     }
-    const grass=fillLand({mesh,c,i,j,layout,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height:streetHeight,lod,shadow});
+    const grass=fillLand({mesh,c,i,j,layout,roads,parks,cranes:sanFrancisco?cranes:[],blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height:streetHeight,lod,shadow});
     for(const s of streets){
         const {x,z,len,dx,dz,w,type}=s;
         if(type<3 || type>=8 || len<19)continue;
         const angle=Math.atan2(dz,dx);
-        if(!lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,streetHeight,owns);
+        if(sanFrancisco && !lod && s.name==='Grant Avenue' && z< -3450 && z> -4350)lanterns(mesh,s,streetHeight,owns);
         let previous;
         for(const p of parking(s)){
             if(!layout.bay(p,s))continue;
@@ -267,7 +271,7 @@ function details(mesh,c,i,j,streets,lod,courses){
             // Keep a continuous clear path along the shop side. Set lamps
             // and trees in the curb strip with smaller items between trunks.
             const spot=(t,d)=>[x+dx*t-dz*side*(w*.5+d),z+dz*t+dx*side*(w*.5+d)];
-            const boulevard=s.name==='The Embarcadero'||s.name==='Market Street';
+            const boulevard=sanFrancisco?(s.name==='The Embarcadero'||s.name==='Market Street'):s.w>=16;
             const count=Math.floor((len-21)/12);
             for(let n=0;n<count;n++){
                 const t=10.5+(n+.5)*(len-21)/count;
@@ -275,7 +279,7 @@ function details(mesh,c,i,j,streets,lod,courses){
                 const shop=shopAt(u,v,19);
                 if(n%3===0 && layout.sidewalk(u,v,.34,1.46))
                     lamp(u,v,dx*side,dz*side,boulevard||shop!==undefined);
-                else tree(u,v,boulevard?8.2:shop===undefined?6.6:5.6,s.seed*19+n*2+side, boulevard && (s.seed+n)%4!==0);
+                else tree(u,v,boulevard?8.2:shop===undefined?6.6:5.6,s.seed*19+n*2+side, region.palms && boulevard && (s.seed+n)%4!==0);
                 if(lod || n===count-1)continue;
                 const [a,b]=spot(t+(len-21)/count*.5,1.12);
                 const [u1,v1]=spot(t+(len-21)/count*.5,5);
@@ -306,7 +310,7 @@ function details(mesh,c,i,j,streets,lod,courses){
                 const t=side>0?len-8:8,u=x+dx*t,v=z+dz*t;
                 if(!owns(u,v) || !control.signal)continue;
                 mesh.finish();
-                const y=streetHeight(u,v),d=side*Math.max(0,w*.5-3.1);
+                const y=streetHeight(u,v),d=hand*side*Math.max(0,w*.5-3.1);
                 mesh.box(u,y+5.58,v,.076,.076,w+5,'#394249',dx,dz);
                 lampHead(mesh,u-dz*d,y+4.05,v+dx*d,dx*side,dz*side,control.offset);
                 continue;
@@ -324,8 +328,8 @@ function details(mesh,c,i,j,streets,lod,courses){
                 (o.x===s.X && o.z===s.Z || o.X===s.X && o.Z===s.Z) && side>0));
             if(cross)streetSign(mesh,cross.name,X,y+3.3,Z,-dz,dx);
             if(control.signal){
-                mesh.box(X+dz*side*2.35,y+5.52,Z-dx*side*2.35,.17,.2,4.8,'#46525c',dx,dz);
-                const x1=X+dz*side*4.33,z1=Z-dx*side*4.33;
+                mesh.box(X+dz*side*hand*2.35,y+5.52,Z-dx*side*hand*2.35,.17,.2,4.8,'#46525c',dx,dz);
+                const x1=X+dz*side*hand*4.33,z1=Z-dx*side*hand*4.33;
                 lampHead(mesh,x1,y+4.05,z1,dx*side,dz*side,control.offset);
             }else stopSign(mesh,X,y+2.05,Z,dx*side,dz*side);
         }
@@ -368,7 +372,7 @@ class TileBatch extends Batch {
 function tile({i,j,lod}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE, streets=roads.grid.get(id)||[];
     const mesh=new TileBatch();
-    harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,streetHeight,lod,roads);
+    if(sanFrancisco)harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,streetHeight,lod,roads);
     for(const poly of blocks.get(id)||[]) if(lod<2 || poly[0]>=21){
         building(mesh,poly,streetHeight,lod,roads);
         mesh.finish();
