@@ -147,13 +147,13 @@ export function lanterns(mesh,s,height,owns){
     }
 }
 
-export function palm(mesh,x,y,z,seed){
+export function palm(mesh,x,y,z,seed,scale=1){
     const rand=random(seed),height=8+rand()*3;
     mesh.box(x,y-.05,z,.39,height,.39,'#967254');
     for(let k=0;k<12;k++){
         const a=k*2.4,s=Math.sin(a),c=Math.cos(a);
         const lift=.75+rand()*1.34,droop=rand()*2.2;
-        const pt=(d,w,h)=>[x+d*c-s*w,y+height+h,z+d*s+w*c];
+        const pt=(d,w,h)=>[x+(d*c-s*w)*scale,y+height+h,z+(d*s+w*c)*scale];
         const shade=k%2?'#558337':'#7da347';
         const start=pt(0,0,-.2),tip=pt(3.2,0,lift-droop-.6);
         for(const side of [-1,1]){

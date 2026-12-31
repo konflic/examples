@@ -56,3 +56,17 @@ for(let i=14;i<24;i++)for(let j=-27;j<-17;j++)
 assert(shelters>30);
 check(m);
 console.log(ways.length,'map features,',shelters,'downtown shelters,',count,'trackside contacts checked');
+
+// A crown can reach a façade in the adjacent tile even with a clear trunk.
+const {canopyScale,treeMargin}=await import('../drive/trees.js');
+const footprints=new Map();
+const block=[12,161,10,170,10,170,15,165,15,165,23,161,23,161,10];
+index(footprints,block,161,10,170,23,treeMargin);
+assert.equal(canopyScale(footprints,163,12,2),0);
+assert.equal(canopyScale(footprints,159.6,12,3),0);
+const narrowed=canopyScale(footprints,158,12,3.2);
+assert(narrowed>=.48 && narrowed*3.2<2);
+assert.equal(canopyScale(footprints,169,21,2.4),1,'concave footprint leaves the courtyard clear');
+assert.equal(canopyScale(footprints,157,6,3),1,'diagonal corner clearance');
+assert.equal(canopyScale(footprints,2304,-128,3),0,'garage');
+console.log('Tree placement, cross-tile canopies and courtyard clearance passed');

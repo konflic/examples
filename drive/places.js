@@ -1,3 +1,4 @@
+import {canopyScale} from './trees.js';
 import {reserved} from './garages.js';
 import {SIZE,key,index,random} from './roads.js';
 
@@ -156,7 +157,7 @@ function patio(m,x,y,z,rng){
     m.movable(start,x,y,z,'bench');
 }
 
-export function fillLand({mesh:m,c,i,j,roads,parks,blocks,streets,height,lod,shadow,cranes}){
+export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,height,lod,shadow,cranes}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE;
     const sample=mask(x,z,id,parks,blocks,streets);
     const clear=(X,Z)=>!cranes.some(([a,b])=>Math.abs(X-a)<12 && Math.abs(Z-b)<12);
@@ -199,15 +200,17 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,streets,height,lod,sha
             patio(m,X,y,Z,rand);shadow(X+.74,Z+1.2,1.87,1.36,0,.39);
         }else if(type!==6 && type!==5 && pick<.41){
             const h=4.2+rand()*8;
+            const spread=h*canopyScale(footprints,X,Z,h*.33);
+            if(!spread)continue;
             const green=rand()<.4?'#397158':rand()<.5?'#779744':'#567f45';
             m.obstacles.push(X,Z,X,Z,.16);
             m.box(X,y-.35,Z,.32,h*.8,.32,'#735541');
-            m.crown(X,y+h*.68,Z,h*.23,h*.31,green,rand);
+            m.crown(X,y+h*.68,Z,spread*.23,h*.31,green,rand);
             if(!lod)for(let k=0;k<3;k++){
                 const angle=k*2.09;
-                m.crown(X+Math.cos(angle)*h*.16,y+h*.55,Z+Math.sin(angle)*h*.16,h*.17,h*.21,green,rand);
+                m.crown(X+Math.cos(angle)*spread*.16,y+h*.55,Z+Math.sin(angle)*spread*.16,spread*.17,h*.21,green,rand);
             }
-            shadow(X+h*.21,Z+h*.35,h*.32,h*.22,.98,.38);
+            shadow(X+h*.21,Z+h*.35,spread*.32,spread*.22,.98,.38);
         }else if(!lod && pick<(type===5 ? .13 : .88)){
             shrubs(m,X,y,Z,rand,lod,type===6 || type===5);
             shadow(X+.2,Z+.27,1.67,.87,.21,.37);

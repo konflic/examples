@@ -1,3 +1,4 @@
+import {canopyScale,treeMargin} from './trees.js';
 import {harbor,cranes} from './harbor.js';
 import {trackside} from './trackside.js';
 import {embeddedRails,loadPlaces,paintPlaces,paintFeatures,fillLand,busStops,sidewalk,overhead} from './places.js';
@@ -55,7 +56,7 @@ async function init(){
             }
             index(blocks,p,(x+X)/2,(z+Z)/2);
             const d=Math.min(48,p[0]);
-            index(shadows,p,x,z,X+.55*d,Z+.84*d,2);
+            index(shadows,p,x,z,X+.55*d,Z+.84*d,treeMargin);
         }
     }
 }
@@ -188,31 +189,34 @@ function details(mesh,c,i,j,streets,lod,courses){
     const shelters=lod?[]:busStops(mesh,i,j,roads,height,shadow);
     const atStop=(x,z)=>shelters.some(p=>Math.hypot(x-p[0],z-p[1])<3);
     const parks=green.get(id)||[];
-    fillLand({mesh,c,i,j,roads,parks,cranes,blocks:buildings,streets:roads.grid.get(id)||[],height,lod,shadow});
+    fillLand({mesh,c,i,j,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height,lod,shadow});
     for(const course of courses){
         trackside(mesh,course,owns,height,shadow,lod,roads);
         if(!lod)courseObjects(mesh,course,owns,height,prop);
     }
     function tree(x,z,size,seed,isPalm=false){
         if(driveway(x,z,1))return;
+        const scale=canopyScale(shadows,x,z,isPalm?3.2:size*.39);
+        if(!scale)return;
+        const spread=size*scale;
         const y=height(x,z), rand=random(seed);
-        shadow(x+size*.25,z+size*.42,size*.39,size*.31,.91,.34);
+        shadow(x+size*.25,z+size*.42,spread*.39,spread*.31,.91,.34);
         shadow(x,z,1.05,.86,0,.37);
         shadow(x+.45,z+.68,1.2,.14,.96,.32);
         if(!owns(x,z))return;
         mesh.finish();
         mesh.obstacles.push(x,z,x,z,.17);
-        if(isPalm)return palm(mesh,x,y,z,seed);
+        if(isPalm)return palm(mesh,x,y,z,seed,scale);
         mesh.box(x,y-.2,z,.33,size*.72,.33,'#6d5641');
         if(!lod)mesh.box(x,y-.07,z,1.14,.11,1.14,'#635852');
         if(!lod)for(const side of [-1,1]){
-            const p=(u,v)=>[x+side*size*u,y+size*v,z+size*u*.53];
+            const p=(u,v)=>[x+side*spread*u,y+size*v,z+spread*u*.53];
             mesh.quad(p(-.017,.28),p(.02,.28),p(.18,.62),p(.157,.62),'#5f4834');
         }
         const color=['#80a643','#5e9348','#a6b950','#569269','#658948'][Math.floor(rand()*5)];
-        mesh.crown(x,y+size*.79,z,size*.315,size*.39,color,rand);
+        mesh.crown(x,y+size*.79,z,spread*.315,size*.39,color,rand);
         if(!lod)for(let k=0;k<6;k++){
-            mesh.crown(x+Math.sin(k*1.05)*size*.21,y+size*(.6+rand()*.28),z+Math.cos(k*1.05)*size*.21,size*.18,size*.23,k%3===0?'#84a54f':color,rand);
+            mesh.crown(x+Math.sin(k*1.05)*spread*.21,y+size*(.6+rand()*.28),z+Math.cos(k*1.05)*spread*.21,spread*.18,size*.23,k%3===0?'#84a54f':color,rand);
         }
     }
     if(parks.length){
