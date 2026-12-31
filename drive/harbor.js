@@ -44,7 +44,7 @@ function freighter(m,x,z){
         cargo(m,x-35+k*7,9,z+j*3,1,0,1+Math.floor(rng()*4),rng,true);
     }
 }
-export function harbor(mesh,x,z,owns,height,lod){
+export function harbor(mesh,x,z,owns,height,lod,roads){
     if(x>4570 && x<5700 && z>780 && z<1550){
         for(const [u,v] of cranes)if(owns(u,v))crane(mesh,u,height(u,v),v,v<1100?-1:1,lod);
         if(owns(5420,1315))freighter(mesh,5420,1315);
@@ -52,8 +52,11 @@ export function harbor(mesh,x,z,owns,height,lod){
     if(lod===2 || (x<3150 && z> -4900 && x> -6200))return;
     const rng=random(x*7343+z*167);
     for(let n=0;n<3;n++){
+        if(x>7000 && z< -5700 && rng()<.89)continue;
         const u=x+rng()*160,v=z+rng()*160;
         if(height(u,v)>-1.1 || Math.abs(v-1315)<45 && Math.abs(u-5420)<130)continue;
+        const nearest=roads?.nearest(u,v);
+        if(nearest?.s.layer && nearest.d<nearest.s.w/2+15)continue;
         const a=rng()*6.28,dx=Math.sin(a),dz=Math.cos(a);
         // Keep the entire hull in the bay, including the bow and stern.
         if([-5,5].some(t=>[-1.5,1.5].some(d=>height(u+t*dx-d*dz,v+t*dz+d*dx)>-.7)))continue;

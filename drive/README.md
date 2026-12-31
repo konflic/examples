@@ -35,13 +35,13 @@ Follow the arrows across the checkered line to start the clock. Drive through th
 
 ## Bridges, tunnels and parking
 
-Press P and choose **Roads and parking**. The I-280 viaduct and Bay Bridge starts put you on elevated roads. The Broadway, Stockton and MacArthur starts put you inside the tunnels. Other mapped bridge sections use a height profile that blends into the surrounding streets. The western Bay Bridge has two decks. Bridge heights, ramps, pillars and tunnel profiles are approximations. The second Broadway bore, tagged as under construction in the extract, is open in the game.
+Press P and choose **Roads and parking**. The I-280 viaduct and Bay Bridge starts put you on elevated roads. The Broadway, Stockton and MacArthur starts put you inside the tunnels. Other mapped bridge sections use a height profile that blends into the surrounding streets. The game uses a single four-lane Bay Bridge deck, a two-way Yerba Buena Tunnel and a fictional turnaround over the bay before the eastern edge of the playable map. Bridge heights, ramps, pillars and tunnel profiles are approximations. The second Broadway bore, tagged as under construction in the extract, is open in the game.
 
 Blue P markers on the city map take you to the Mission or Mission Bay garage. You can also enter from 19th Street or Nelson Rising Lane. Each fictional garage has two basement floors, a street floor and two upper floors including the open roof. Green signs lead up and orange signs lead down. Take the other ramp at the end of the aisle to keep climbing or descending. Both ramps work in either direction. The display shows your current floor. Use R to return to the street.
 
 Under **Rail crossings**, try 16th Street for Caltrain or Market Street for streetcars. Yellow marks on the minimap show nearby rail vehicles. Cable cars, streetcars, light rail and commuter trains shuttle along selected mapped tracks. Their appearance, stops and timing are illustrative. They have right of way. Traffic tries to yield and the player can collide with them.
 
-Run `node tests/bay-levels.mjs` for garage entrances, ramp traversal, tunnel passages, vertical separation, bridge decks and rail motion.
+Run `node tests/bay-levels.mjs` for garage entrances, ramp traversal, tunnel passages, vertical separation, both directions across the bridge, the island connection and rail motion.
 
 ### Garage architecture
 

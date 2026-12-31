@@ -25,6 +25,9 @@ export function terrain(data) {
 export function surface(data,roads) {
     const raw=terrain(data);
     return (x,z)=>{
+        // The elevation raster contains the outline of the eastern span
+        // just above sea level. The bridge has its own elevated mesh.
+        if(x>7300 && z< -5800)return -2;
         const y=raw(x,z), n=roads.nearest(x,z,null);
         if(!n)return y;
         const along=clamp(Math.min(n.t,n.s.len-n.t)/12,0,1);

@@ -389,7 +389,7 @@ class TileBatch extends Batch {
 function tile({i,j,lod}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE, streets=roads.grid.get(id)||[];
     const mesh=new TileBatch();
-    harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,streetHeight,lod);
+    harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,streetHeight,lod,roads);
     for(const poly of blocks.get(id)||[]) if(lod<2 || poly[0]>=21){
         building(mesh,poly,height,lod,roads);
         mesh.finish();
@@ -454,7 +454,7 @@ function tile({i,j,lod}){
         shade(c,shadows.get(id)||[]);
         grass=details(mesh,c,i,j,city,lod,courses);
         paintGarage(c);
-        cutPortals(c,streets);
+        cutPortals(c,streets,streetHeight);
         bitmap=canvas.transferToImageBitmap();
     }
     const geo=mesh.pack();

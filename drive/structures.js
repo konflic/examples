@@ -11,7 +11,7 @@ function sign(m,id,x,y,z,dx,dz,w){
 }
 function connected(roads,s,x,y,z){
     for(const o of roads.grid.get(key(cell(x),cell(z)))||[]){
-        if(o===s||!o.layer||o.tunnel)continue;
+        if(o.street===s.street||!o.layer||o.tunnel)continue;
         const t=clamp((x-o.x)*o.dx+(z-o.z)*o.dz,0,o.len);
         if((x-o.x-o.dx*t)**2+(z-o.z-o.dz*t)**2<(o.w/2+.6)**2 && Math.abs(y-o.elevation(t))<2)return true;
     }
@@ -21,7 +21,19 @@ function span(m,asphalt,roads,s,i,ground){
     const {dx,dz,w,step,tunnel}=s,r=w/2;
     const p=s.nodes[i],q=s.nodes[i+1];
     const landing=!tunnel && Math.min(p.y-p.base,q.y-q.base)<3;
-    const dot=(t,b,h)=>[p.x+dx*t-dz*b,s.elevation(i*step+t,b)+h,p.z+dz*t+dx*b];
+    // Miter the two ends of a bend so no triangular gaps open at the rail.
+    function join(a,other,sign){
+        if(a.links.length!==2 || a.fixed)return 0;
+        const v=a.links.find(node=>node!==other);
+        if(!v)return 0;
+        const x=(v.x-a.x)*sign,z=(v.z-a.z)*sign;
+        return clamp((x*dz-z*dx)/(Math.hypot(x,z)+dx*x+dz*z || 1),-.38,.38);
+    }
+    const start=join(p,q,-1),end=join(q,p,1);
+    const dot=(t,b,h)=>{
+        const u=t+b*(start+(end-start)*t/step);
+        return [p.x+dx*u-dz*b,s.elevation(i*step+t,b)+h,p.z+dz*u+dx*b];
+    };
     // Subdivide only near the ground, where the deck follows uneven terrain.
     // Lane paint and edge faces sample the same profile as the asphalt.
     const n=landing?Math.ceil(step/1.5):1;
@@ -48,7 +60,7 @@ function span(m,asphalt,roads,s,i,ground){
     }
     strip(-r,r,0,tunnel?'#cdced6':'white');
     strip(-r,r,-.72,'#696765');
-    const lanes=s.one?Math.max(1,Math.round((w-1)/3.45)):2;
+    const lanes=s.one?Math.max(1,Math.round((w-1)/3.45)):w>=17?4:2;
     for(let j=1;j<lanes;j++){
         const b=w*j/lanes-r;
         if(!s.one && j===Math.floor(lanes/2))strip(-.1,.1,.036,gold);
@@ -61,6 +73,11 @@ function span(m,asphalt,roads,s,i,ground){
         if(t===0 || t+step>s.total-.01){
             const start=t===0,a=start?0:step,k=start?1:-1;
             m.quad(dot(a,-r,5.6),dot(a,r,5.6),dot(a,r,7.3),dot(a,-r,7.3),concrete);
+            for(const side of [-1,1]){
+                const [u,v,w]=dot(a,side*(r+.49),-.6);
+                m.box(u,v,w,1.65,7.94,1.08,concrete,dx,dz);
+                m.box(u,v+1,w,1.71,.42,1.11,gold,dx,dz);
+            }
             const [X,Y,Z]=dot(a-k*.05,0,5.85);
             sign(m,4,X,Y,Z,-dz*k,dx*k,6);
         }
@@ -88,7 +105,15 @@ function span(m,asphalt,roads,s,i,ground){
             m.box(x,y,z,.34,.18,.2,gold,dx,dz);
         }
     }
-    if(tunnel || s.bay || (s.seed+i)%4 || step<6)return;
+    const turnaround=s.x>7900 && s.z< -6400 && s.len<6;
+    if(turnaround && s.seed%3===0){
+        const [x,y,z]=dot(step/2,r,0);
+        m.box(x,y+.9,z,.12,1.54,.12,'#58616a');
+        m.box(x,y+1.57,z,.1,1.08,1.28,gold,dx,dz);
+        const point=(b,h)=>dot(step/2-.06,r+b,h);
+        for(const k of [-1,1])m.quad(point(-.5,2.1),point(.03,2.1),point(.5,2.1+k*.48),point(-.03,2.1+k*.48),'#272d36');
+    }
+    if(tunnel || s.bay || (s.seed+i)%4 || (step<6 && !turnaround))return;
     const [x,H,z]=dot(step/2,0,-.72),base=ground(x,z);
     if(H-base<4 || roads.onTrack(x,z,4))return;
     const street=roads.nearest(x,z,null);
@@ -106,7 +131,7 @@ export function structures(roads,ground){
         if(!batches.has(id))batches.set(id,new Batch());
         return batches.get(id);
     }
-    for(const s of roads.all)if(s.bay && s.layer===2)suspension(batch,s);
+    for(const s of roads.all)if(s.bay)suspension(batch,s);
     for(const s of roads.all)if(s.layer)for(let i=0;i<s.nodes.length-1;i++){
         const p=s.nodes[i];
         const id=key(cell(p.x/6),cell(p.z/6));
@@ -124,15 +149,21 @@ function suspension(batch,s){
     const point=(x,d,y)=>[x-dz*d,y,s.z+(x-s.x)*dz/dx+dx*d];
     const heights=[4450,4773,5229,5474,5720,6176,6380];
     const top=[51,156,156,86,156,156,52];
+    for(const x of [4450,6380]){
+        const [X,,Z]=point(x,0,0),deck=s.elevation((x-s.x)/dx),m=batch(x,Z);
+        m.box(X,-5,Z,11,deck+4,17,concrete,dx,dz);
+        m.box(X,deck-2,Z,14,1.2,19,steel,dx,dz);
+    }
     for(let i=1;i<heights.length-1;i++){
         const x=heights[i],m=batch(x,point(x,0,0)[2]);
         const [X,,Z]=point(x,0,0);
         const deck=s.elevation((x-s.x)/dx);
         m.box(X,-4,Z,16,deck-9,35,concrete,dx,dz);
+        m.box(X,deck-2.7,Z,6,1.9,27,steel,dx,dz);
         for(const d of [-13,13]){
             const [u,,v]=point(x,d,0);
             m.box(u,deck-13,v,6,top[i]+13-deck,4.2,steel,dx,dz);
-            m.box(u,top[i],v,6.3,1.1,4.5,dark,dx,dz);
+            m.box(u+dz*d*.095,top[i],v-dx*d*.095,6.3,1.1,7.3,dark,dx,dz);
             m.box(u,top[i]+1,v,.7,1.3,.7,'#ed4e29');
         }
         for(let h=deck+10;h<top[i]-2;h+=16){
@@ -150,11 +181,13 @@ function suspension(batch,s){
             const x=a+(b-a)*j/steps,end=x+(b-a)/steps,H=cable(j/steps),Y=cable((j+1)/steps);
             const m=batch(x,point(x,0,0)[2]),deck=s.elevation((x-s.x)/dx);
             for(const side of [-1,1]){
-                const d=side*10;
+                const d=side*(s.w/2+.1),Ydeck=s.elevation((end-s.x)/dx);
                 m.quad(point(x,d,H),point(end,d,Y),point(end,d,Y+1.1),point(x,d,H+1.1),dark);
                 const [u,,v]=point(x,d,0);
                 if(H>deck)m.box(u,deck,v,.24,H-deck,.24,dark,dx,dz);
-                m.box(u,deck-8,v,.52,8,.52,steel,dx,dz);
+                m.box(u,deck-1.6,v,.52,1.6,.52,steel,dx,dz);
+                m.quad(point(x,d,deck-1.6),point(end,d,Ydeck-1.6),
+                    point(end,d,Ydeck-.65),point(x,d,deck-.65),dark);
             }
         }
     }

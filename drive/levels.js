@@ -1,8 +1,9 @@
+import {bayCrossing} from './bay-crossing.js';
 import {clamp,key,cell,index,network} from './roads.js';
 import {locateGarage,garageHeight,garages} from './garages.js';
 
 // Keep an explicit profile per road. Terrain samples alone cannot distinguish
-// the two Bay Bridge carriageways, a ramp and the street underneath.
+// a bridge, a ramp and the street underneath.
 export function profiles(roads,ground){
     const nodes=new Map(),edges=[],deck=roads.all.filter(s=>s.layer);
     const id=(x,z)=>x*10*200000+z*10;
@@ -16,17 +17,20 @@ export function profiles(roads,ground){
     }
     for(const s of deck){
         const n=Math.ceil(s.len/12);
+        const landing=s.bay?ground(s.X,s.Z):0;
         s.nodes=[];s.step=s.len/n;
         for(let i=0;i<=n;i++){
             const t=i*s.step,x=i===n?s.X:s.x+s.dx*t,z=i===n?s.Z:s.z+s.dz*t;
             const p=node(x,z,s.layer);
             if(s.bay){
-                const u=clamp((x-4340)/2066,0,1);
-                p.y=29+26*Math.sin(Math.PI*u)+(s.layer===2?9:0);
+                const u=t/s.len;
+                p.y=27+(landing-27)*u+19*Math.sin(Math.PI*u);
+                p.fixed=true;
             }
             if(s.tunnel){
                 const d=s.from+t;
-                p.y=s.first+(s.last-s.first)*d/s.total-Math.min(10,d*.15,(s.total-d)*.15);
+                const dip=s.name==='Yerba Buena Tunnel'?0:Math.min(10,d*.15,(s.total-d)*.15);
+                p.y=s.first+(s.last-s.first)*d/s.total-dip;
                 p.fixed=true;
             }
             if(i){
@@ -64,7 +68,7 @@ export function profiles(roads,ground){
             const i=Math.min(s.nodes.length-2,Math.floor(u));
             const a=s.nodes[i],b=s.nodes[i+1],f=u-i;
             const y=a.y+(b.y-a.y)*f;
-            if(s.tunnel)return y;
+            if(s.tunnel || s.bay)return y;
             const clearance=(a.y-a.base)*(1-f)+(b.y-b.base)*f;
             if(clearance>=3)return y;
             const x=a.x+(b.x-a.x)*f-s.dz*side,z=a.z+(b.z-a.z)*f+s.dx*side;
@@ -100,6 +104,8 @@ export function profiles(roads,ground){
 export function prepare(streets,[bridges,tunnels,rail],ground){
     streets=streets.slice();
     const tags={...bridges};
+    tunnels=tunnels.slice();
+    bayCrossing(streets,tags,tunnels);
     for(const line of tunnels)tags[streets.push(line)-1]=-1;
     const roads=network(streets,tags);
     roads.rail=rail;
@@ -142,14 +148,31 @@ export function boundaries(roads,car,segment){
 
 // Cut the terrain only around the portals. Streets crossing the buried
 // part of a bore keep their original surface and their own traffic.
-export function cutPortals(c,streets){
+export function cutPortals(c,streets,ground){
     c.save();c.globalCompositeOperation='destination-out';
-    for(const s of streets)if(s.tunnel){
+    for(const s of streets)if(s.tunnel || s.bay){
         c.save();c.translate(s.x,s.z);c.rotate(Math.atan2(s.dz,s.dx));
-        for(let i=0;i<s.nodes.length-1;i++){
-            const p=s.nodes[i],q=s.nodes[i+1];
-            if(Math.min(p.base-p.y,q.base-q.y)>8.5)continue;
-            c.fillRect(i*s.step-.14,-s.w/2,s.step+.28,s.w);
+        if(s.bay){
+            // The final few metres of deck touch the hillside across the
+            // portal. Keep the terrain out of the approach lane.
+            c.fillRect(s.len-12,-s.w/2,12.1,s.w);
+        }else{
+            // Cut up to the roof, not a whole extra 12 m road segment.
+            // Sample across the bore too, as the hillside can be oblique.
+            const count=Math.ceil(s.w),w=s.w/count;
+            for(let i=0;i<s.nodes.length-1;i++){
+                const p=s.nodes[i],q=s.nodes[i+1];
+                if(Math.min(p.base-p.y,q.base-q.y)>12)continue;
+                const n=Math.ceil(s.step),size=s.step/n;
+                for(let j=0;j<n;j++){
+                    const d=(j+.5)*size,t=i*s.step+d,y=s.elevation(t);
+                    for(let k=0;k<count;k++){
+                        const b=(k+.5)*w-s.w/2;
+                        if(ground(p.x+s.dx*d-s.dz*b,p.z+s.dz*d+s.dx*b)>y+5.88)continue;
+                        c.fillRect(t-size/2-.14,b-w/2-.04,size+.28,w+.08);
+                    }
+                }
+            }
         }
         c.restore();
     }

@@ -7,6 +7,7 @@ import {surface,terrain,drive,spawn} from '../drive/roads.js';
 import {profiles,prepare} from '../drive/levels.js';
 import {apron,garages,entrance} from '../drive/garages.js';
 import {structures} from '../drive/structures.js';
+import {lane,exits} from '../drive/routes.js';
 import {Transit} from '../drive/transit.js';
 const read=f=>gunzipSync(readFileSync(new URL('../drive/'+f+'.bin',import.meta.url)));
 const bytes=read('height');
@@ -51,8 +52,8 @@ for(const angle of [2.29,2.29-Math.PI,.72]){
 }
 console.log('Player wheel contact and bumper clearance on Columbus Avenue passed');
 let landings=0;
-for(const s of roads.all)if(s.layer>0){
-    for(const [t,p] of [[0,s.nodes[0]],[s.len,s.nodes.at(-1)]])if(p.fixed){
+for(const s of roads.all)if(s.layer>0 && !s.bay){
+    for(const [t,p] of [[0,s.nodes[0]],[s.len,s.nodes.at(-1)]])if(p.fixed && p.y===p.base){
         for(const d of [-.5,-.25,0,.25,.5]){
             const b=d*s.w,x=p.x-s.dz*b,z=p.z+s.dx*b;
             assert(Math.abs(height(x,z,{road:s})-street(x,z))<.001,"full-width ramp contact");
@@ -133,14 +134,39 @@ run(crossing,220);
 assert.equal(crossing.road.name,'California Street');
 roads.traffic=[];
 const bay=roads.all.filter(s=>s.bay);
-assert.equal(bay.length,2);
-for(const s of bay){
-    const a=spawn(roads,s.x+s.dx*s.len/2,s.z+s.dz*s.len/2,Math.atan2(s.dx,-s.dz));
-    a.road=s;
-    run(a,1800,35);
-    assert.equal(a.road.layer,s.layer);
-    assert.ok(a.y>40);
+assert.equal(bay.length,1);
+assert(!bay[0].one);
+const span=bay[0],bore=roads.all.find(s=>s.name==='Yerba Buena Tunnel');
+assert(exits(roads,lane(span,1)).some(path=>path.s===bore));
+assert(exits(roads,lane(bore,-1)).some(path=>path.s===span));
+// Drive through the landing at speed, without snapping or changing roads by hand.
+for(const dir of [1,-1]){
+    const t=dir===1?10:span.len+bore.len-20;
+    const a=spawn(roads,span.x+t*span.dx,span.z+t*span.dz,Math.atan2(span.dx*dir,-span.dz*dir));
+    let inside=false,onDeck=false;
+    for(let i=0;i<11000;i++){
+        run(a,1,34);
+        assert(!a.offroad && a.y>20);
+        inside||=a.road===bore;
+        onDeck||=a.road===span && a.y>50;
+        const along=(a.x-span.x)*span.dx+(a.z-span.z)*span.dz;
+        if(dir>0?along>span.len+bore.len+18:along<6)break;
+        assert(i<10999,'failed to cross the bay and island');
+    }
+    assert(inside && onDeck);
 }
+// Neither the missing bore nor the map boundary should strand a driver.
+let route=lane(bore,1),turned=false;
+for(let i=0;i<100;i++){
+    const choices=exits(roads,route).filter(p=>p.s.name===span.name || p.s===bore);
+    assert(choices.length,'gap on highway at '+route.s.X+','+route.s.Z);
+    const align=p=>route.dx*p.dx+route.dz*p.dz;
+    route=choices.sort((a,b)=>align(b)-align(a))[0];
+    assert(route.s.X<8100);
+    if(route.s.x>7900)turned=true;
+    if(route.s===bore)break;
+}
+assert(turned && route.s===bore && route.dir===-1,'complete east span return route');
 const transit=new Transit(roads,shape=>{
     assert.ok(shape.position.every(Number.isFinite));
     return {position:{set(){}},rotation:{set(){}}};
@@ -156,4 +182,4 @@ for(const line of transit.lines){
     assert.ok(Number.isFinite(a.y));
     assert.notEqual(a.x,start);
 }
-console.log('Both bridge decks and',transit.lines.length,'rail lines passed');
+console.log('Shared Bay Bridge deck and',transit.lines.length,'rail lines passed');
