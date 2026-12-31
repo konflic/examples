@@ -100,3 +100,19 @@ assert(smoke.visible);
 smoke.clearSmoke();
 assert(!smoke.visible && smoke.geometry.drawRange.count===0);
 console.log('Smoke onset, decay, wheelspin and reset passed');
+
+const {tireMix}=await import('../drive/tire-audio.js');
+const sound=state=>tireMix({...carAt(18),...state});
+for(const state of [{},{v:1,handbrake:1},{offroad:true,rearSlip:.6},{frontSlip:.08,rearSlip:.07}]){
+    assert.equal(sound(state).squeal,0);
+    assert.equal(sound(state).scrub,0);
+}
+const slow=sound({v:8,rearSlip:.27}),fast=sound({v:30,rearSlip:.27});
+const light=sound({v:30,rearSlip:.15}),hard=sound({v:30,rearSlip:.46});
+assert(fast.squeal>slow.squeal && fast.rate>slow.rate);
+assert(light.squeal<fast.squeal && fast.squeal<hard.squeal && hard.rate>light.rate);
+assert(sound({frontSlip:.25}).scrub>0 && sound({wheelspin:7}).squeal>0);
+assert(sound({handbrake:1}).squeal>0 && sound({handbrake:1}).rate<hard.rate);
+assert.deepEqual(tireMix(slide()),tireMix(slide('left')));
+assert(tireMix(slide()).squeal>.1 && tireMix(catchSlide).squeal===0);
+console.log('Tire scrub, speed, grip loss, spin, lock and recovery passed');

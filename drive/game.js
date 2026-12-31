@@ -10,6 +10,7 @@ import {Tracks} from './tracks.js';
 import {radius} from './dynamics.js';
 import {playerContact} from './road-contact.js';
 
+import {TireAudio} from './tire-audio.js';
 import {TireSmoke} from './smoke.js';
 
 const tracks=new Tracks(), smoke=new TireSmoke();
@@ -46,13 +47,12 @@ function camera(){
     mode=(mode+1)%4;
     notify(['Chase camera','Hood camera','Wide camera','Quarter view'][mode]);
 }
-let audio,gain,engine,tires,squeal,muted=true;
+let audio,gain,engine,tires,muted=true;
 function silence(){
     if(!audio)return;
-    for(const node of [gain,tires]){
-        node.gain.cancelScheduledValues(audio.currentTime);
-        node.gain.setTargetAtTime(0,audio.currentTime,.015);
-    }
+    gain.gain.cancelScheduledValues(audio.currentTime);
+    gain.gain.setTargetAtTime(0,audio.currentTime,.015);
+    tires.silence();
 }
 function sound(){
     if(!audio){
@@ -62,15 +62,7 @@ function sound(){
         const filter=audio.createBiquadFilter();filter.frequency.value=255;
         engine.connect(filter).connect(gain).connect(audio.destination);
         engine.start();
-        const noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
-        const samples=noise.getChannelData(0);
-        for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
-        const source=audio.createBufferSource();
-        source.buffer=noise;source.loop=true;
-        squeal=audio.createBiquadFilter();squeal.type='bandpass';squeal.Q.value=5;
-        tires=audio.createGain();tires.gain.value=0;
-        source.connect(squeal).connect(tires).connect(audio.destination);
-        source.start();
+        tires=new TireAudio(audio);
     }
     audio.resume();muted=!muted;
     if(muted)silence();
@@ -81,7 +73,7 @@ function reset(){
     car=spawn(world.roads,car.safeX,car.safeZ,car.angle);
     car.setup=tuning.saved;
     heading=car.angle;
-    tracks.prev=null;smoke.clearSmoke();
+    tracks.prev=null;smoke.clearSmoke();tires?.silence();
     notify('Back on the road');
 }
 const city=el('city');
@@ -115,6 +107,7 @@ function cityMap(){
     c.beginPath();c.arc(car.x,car.z,185,0,Math.PI*2);c.fill();c.stroke();
 }
 function relocate(x,z,angle,exact=false){
+    silence();
     car=spawn(world.roads,x,z,angle);
     car.setup=tuning.saved;
     if(exact)Object.assign(car,{x,z,angle});
@@ -280,8 +273,6 @@ function hud(){
         engine.frequency.setTargetAtTime(30+rpm*96,audio.currentTime,.065);
         const quiet=muted||dialog.open||!document.hasFocus();
         gain.gain.setTargetAtTime(quiet ? 0 : pressed('gas') ? .082 : .035,audio.currentTime,.035);
-        squeal.frequency.setTargetAtTime(760+car.skid*490,audio.currentTime,.09);
-        tires.gain.setTargetAtTime(quiet||car.offroad ? 0 : car.skid*.36,audio.currentTime,.04);
     }
     minimap();
 }
@@ -375,6 +366,7 @@ function frame(time){
         taps.clear();trip+=Math.hypot(car.v,car.slip)/90;
         elapsed-=1/90;
     }
+    if(tires && !muted && document.hasFocus())tires.update(car);
     if(trip>14)el('hint').style.opacity=0;
     for(const tile of world.roads.solids.values())if(tile.moving.length)
         tile.moving=tile.moving.filter(move=>move(dt));
