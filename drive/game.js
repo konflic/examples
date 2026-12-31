@@ -87,13 +87,21 @@ function reset(){
     tracks.prev=null;smoke.clearSmoke();tires?.silence();
     notify('Back on the road');
 }
-const city=el('city');
+const city=el('city'),mapSpan=17400;
+function carArrow(c,x,y,angle,size){
+    c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
+    c.lineJoin='round';
+    c.beginPath();c.moveTo(0,-1);c.lineTo(.68,.75);c.lineTo(0,.42);c.lineTo(-.68,.75);c.closePath();
+    c.strokeStyle='#132133';c.lineWidth=.36;c.stroke();
+    c.fillStyle='#ff7525';c.fill();c.strokeStyle='white';c.lineWidth=.15;c.stroke();
+    c.restore();
+}
 function cityMap(){
     document.querySelector('.atlas p').textContent='Pick a road, drift course or P for parking';
     const c=city.getContext('2d');
     c.setTransform(1,0,0,1,0,0);
     c.fillStyle='#15394b';c.fillRect(0,0,950,950);
-    c.translate(475,475);c.scale(1/16,1/16);
+    c.translate(city.width/2,city.height/2);c.scale(city.width/mapSpan,city.height/mapSpan);
     c.lineCap='round';
     for(const major of [false,true]){
         c.strokeStyle=major?'#d2dbe3':'#718994';
@@ -114,8 +122,7 @@ function cityMap(){
         c.fillStyle='#1470be';c.fillRect(g.x-216,g.z-216,432,432);
         c.fillStyle='white';c.textAlign='center';c.font='bold 360px Arial';c.fillText('P',g.x,g.z+128);
     }
-    c.fillStyle='#ff7525';c.strokeStyle='white';c.lineWidth=60;
-    c.beginPath();c.arc(car.x,car.z,185,0,Math.PI*2);c.fill();c.stroke();
+    carArrow(c,car.x,car.z,car.angle,465);
 }
 function relocate(x,z,angle,exact=false){
     silence();
@@ -130,8 +137,8 @@ function relocate(x,z,angle,exact=false){
 }
 city.onclick=e=>{
     const rect=city.getBoundingClientRect();
-    const x=((e.clientX-rect.left)/rect.width-.5)*15200;
-    const z=((e.clientY-rect.top)/rect.height-.5)*15200;
+    const x=((e.clientX-rect.left)/rect.width-.5)*mapSpan;
+    const z=((e.clientY-rect.top)/rect.height-.5)*mapSpan;
     for(const course of circuits){
         if(Math.hypot(course.spawn[0]-x,course.spawn[1]-z)<345)return relocate(...course.spawn);
     }
@@ -235,8 +242,7 @@ function minimap(){
     }
     c.restore();
     c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.strokeStyle='#ffffffbb';c.lineWidth=1.6;c.stroke();
-    c.lineWidth=2;c.strokeStyle='#fff';c.fillStyle='#ff7525';
-    c.beginPath();c.moveTo(0,-15);c.lineTo(10,11);c.lineTo(0,6);c.lineTo(-10,11);c.closePath();c.fill();c.stroke();
+    carArrow(c,0,0,0,15);
     const x=-Math.sin(car.angle)*90,y=-Math.cos(car.angle)*90;
     c.fillStyle='#182331';c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.fill();
     c.fillStyle='white';c.font='bold 13px Arial';c.textAlign='center';c.fillText('N',x,y+5);
