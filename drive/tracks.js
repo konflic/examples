@@ -25,14 +25,21 @@ export class Tracks extends T.Mesh {
         this.visible=false;
         this.geometry.setDrawRange(0,0);
     }
-    step(car,height){
-        if(car.offroad || car.skid<.12){this.prev=null;return;}
+    step(car,height,grassAt){
+        const grass=car.offroad;
+        if((!grass && car.skid<.12) || (grass && !grassAt)){this.prev=null;return;}
         const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
         const x=car.x-dx*axle,z=car.z-dz*axle;
         const prev=this.prev;
         if(prev && Math.hypot(x-prev.x,z-prev.z)<.34)return;
-        this.prev={x,z,dx,dz,alpha:car.skid*.62};
-        if(!prev)return;
+        // Each tire checks its own surface at a verge or crossing.
+        const mark=side=>grassAt(x-dz*side*halfTrack,z+dx*side*halfTrack);
+        const left=!grass || mark(-1),right=!grass || mark(1);
+        if(!left && !right){this.prev=null;return;}
+        const slip=Math.min(1,Math.max(car.skid,Math.abs(car.wheelspin)/7));
+        const alpha=grass ? .39+.39*slip : car.skid*.62;
+        this.prev={x,z,dx,dz,grass,left,right,alpha};
+        if(!prev || prev.grass!==grass)return;
         const {position,color}=this.geometry.attributes;
         let i=this.cursor%capacity*8;
         for(const side of [-1,1])for(const point of [prev,this.prev]){
@@ -40,7 +47,10 @@ export class Tracks extends T.Mesh {
                 const d=side*halfTrack+edge;
                 const px=point.x-point.dz*d,pz=point.z+point.dx*d;
                 position.setXYZ(i,px,height(px,pz,car)+.035,pz);
-                color.setXYZW(i++,.012,.01,.018,point.alpha);
+                if(grass){
+                    const pressed=side<0 ? point.left : point.right;
+                    color.setXYZW(i++,.072,.054,.021,pressed ? point.alpha : 0);
+                }else color.setXYZW(i++,.012,.01,.018,point.alpha);
             }
         }
         position.needsUpdate=color.needsUpdate=true;

@@ -116,3 +116,26 @@ assert(sound({handbrake:1}).squeal>0 && sound({handbrake:1}).rate<hard.rate);
 assert.deepEqual(tireMix(slide()),tireMix(slide('left')));
 assert(tireMix(slide()).squeal>.1 && tireMix(catchSlide).squeal===0);
 console.log('Tire scrub, speed, grip loss, spin, lock and recovery passed');
+
+tracks.clearTracks();
+const grassCar={...carAt(6),x:0,offroad:true};
+function grassStep(z,grassAt){
+    grassCar.z=z;
+    tracks.step(grassCar,flat,grassAt);
+}
+grassStep(0,()=>true);grassStep(-1,()=>true);
+assert.equal(tracks.cursor,1);
+const marks=tracks.geometry.attributes.color;
+const rollingAlpha=marks.getW(0);
+assert(rollingAlpha>.2 && rollingAlpha===marks.getW(4));
+grassCar.wheelspin=7;
+grassStep(-2,()=>true);
+assert(marks.getW(10)>rollingAlpha);
+grassStep(-3,()=>false);
+grassStep(-4,x=>x<0);
+assert.equal(tracks.cursor,2,'no stripe across a paved path');
+grassStep(-5,x=>x<0);
+assert(marks.getW(16)>0 && marks.getW(20)===0);
+tracks.step({...grassCar,z:-6,offroad:false},flat,()=>true);
+assert.equal(tracks.cursor,3,'no rolling marks on asphalt');
+console.log('Grass tracks, wheelspin depth, individual tires and surface transitions passed');

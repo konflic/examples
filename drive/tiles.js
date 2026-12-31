@@ -267,7 +267,7 @@ function details(mesh,c,i,j,streets,lod,courses){
         if(kind==='lamp')lamp(x,z,dx,dz,false);
         else curbItem(x,z,dx,dz,kind);
     }
-    fillLand({mesh,c,i,j,layout,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height:streetHeight,lod,shadow});
+    const grass=fillLand({mesh,c,i,j,layout,roads,parks,cranes,blocks:buildings,footprints:shadows,streets:roads.grid.get(id)||[],height:streetHeight,lod,shadow});
     for(const s of streets){
         const {x,z,len,dx,dz,w,type}=s;
         if(type<3 || type>=8 || len<19)continue;
@@ -365,6 +365,7 @@ function details(mesh,c,i,j,streets,lod,courses){
             }
         }
     }
+    return grass;
 }
 class TileBatch extends Batch {
     props=[];
@@ -400,7 +401,7 @@ function tile({i,j,lod}){
         building(mesh,poly,height,lod,roads);
         mesh.finish();
     }
-    let bitmap;
+    let bitmap,grass;
     if(lod===2){
         // Coarse terrain joins the skyline to the mid-distance streets.
         const n=5,base=mesh.p.length/3,step=SIZE/n;
@@ -441,7 +442,7 @@ function tile({i,j,lod}){
         }
         c.restore();
         shade(c,shadows.get(id)||[]);
-        details(mesh,c,i,j,city,lod,courses);
+        grass=details(mesh,c,i,j,city,lod,courses);
         paintGarage(c);
         cutPortals(c,streets);
         bitmap=canvas.transferToImageBitmap();
@@ -449,7 +450,7 @@ function tile({i,j,lod}){
     const geo=mesh.pack();
     const obstacles=new Float32Array(mesh.obstacles);
     const walls=new Float32Array(lod===0?(edges.get(id)||[]).flat():[]);
-    postMessage({i,j,lod,geo,bitmap,obstacles,walls,lights:mesh.lights,props:mesh.props},[walls.buffer,obstacles.buffer,...Object.values(geo).map(a=>a.buffer),...(bitmap?[bitmap]:[])]);
+    postMessage({i,j,lod,geo,bitmap,grass,obstacles,walls,lights:mesh.lights,props:mesh.props},[walls.buffer,obstacles.buffer,...Object.values(geo).map(a=>a.buffer),...(bitmap?[bitmap]:[]),...(grass?[grass.buffer]:[])]);
 }
 self.onmessage=({data})=>tile(data);
 init().catch(error=>postMessage({error:String(error)}));

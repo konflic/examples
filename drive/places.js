@@ -62,7 +62,7 @@ export function paintFeatures(c,id){
 // Generate a one-metre placement mask only for the current worker tile.
 // Buildings are indexed with their complete footprint in the shadow grid.
 let raster;
-function mask(x,z,id,parks,blocks,streets){
+function mask(x,z,id,parks,blocks,streets,grass){
     raster??=new OffscreenCanvas(SIZE,SIZE).getContext('2d',{willReadFrequently:true});
     const c=raster;
     c.setTransform(1,0,0,1,-x,-z);
@@ -87,6 +87,12 @@ function mask(x,z,id,parks,blocks,streets){
         c.lineWidth=s.w+(s.course?(s.link?13:43):9);c.stroke();
     }
     const pixels=c.getImageData(0,0,SIZE,SIZE).data;
+    // Retain one bit per square metre for the tire marks. Only grass,
+    // fields and the default open ground take impressions from rolling tires.
+    if(grass)for(let i=0;i<SIZE*SIZE;i++){
+        const r=pixels[4*i];
+        if(r===28 || r===56 || r===84)grass[i>>3]|=1<<(i&7);
+    }
     return (u,v)=>{
         if(reserved(x+u,z+v,4) || u<0 || v<0 || u>=SIZE || v>=SIZE)return 0;
         const r=pixels[4*(Math.floor(u)+SIZE*Math.floor(v))];
@@ -156,7 +162,8 @@ export function patio(m,x,y,z,rng){
 
 export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,height,lod,shadow,cranes,layout}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE;
-    const sample=mask(x,z,id,parks,blocks,streets);
+    const grass=lod?null:new Uint8Array(SIZE*SIZE/8);
+    const sample=mask(x,z,id,parks,blocks,streets,grass);
     const clear=(X,Z)=>!cranes.some(([a,b])=>Math.abs(X-a)<12 && Math.abs(Z-b)<12);
     if(!lod)meadow(m,c,x,z,id,sample,height);
     if(features.get(id)?.some(p=>p[0]==='yard')){
@@ -215,6 +222,7 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
             shadow(X+.2,Z+.27,1.67,.87,.21,.37);
         }
     }
+    return grass;
 }
 
 // Snap the mapped stops to the edge of the rendered street, allowing for

@@ -354,7 +354,7 @@ function frame(time){
         world.traffic.step(car,1/90);
         if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
         timeLap(car,1/90);
-        tracks.step(car,world.drivingHeight);
+        tracks.step(car,world.drivingHeight,world.grassAt);
         smoke.step(car,world.drivingHeight,1/90);
         world.debris.step(1/90);
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));

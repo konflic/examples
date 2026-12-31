@@ -1,6 +1,6 @@
 import {groundDivisions,roadMeshHeight} from './road-contact.js';
 import {garageAtlas} from './garage-art.js';
-import {apron} from './garages.js';
+import {apron,reserved} from './garages.js';
 import {profiles,prepare} from './levels.js';
 import {structures} from './structures.js';
 import {addCircuits} from './circuits.js';
@@ -168,10 +168,17 @@ export class World {
         this.tiles.delete(id);
         this.roads.solids.delete(id);
     }
-    receive({i,j,lod,geo,bitmap,obstacles,walls,lights,props}){
+    grassAt=(x,z)=>{
+        const i=cell(x),j=cell(z);
+        const bits=this.tiles.get(key(i,j))?.userData.grass;
+        if(!bits || reserved(x,z,0))return false;
+        const k=Math.floor(x-i*SIZE)+SIZE*Math.floor(z-j*SIZE);
+        return (bits[k>>3]&(1<<(k&7)))!==0;
+    };
+    receive({i,j,lod,geo,bitmap,grass,obstacles,walls,lights,props}){
         const id=key(i,j),group=new T.Group();
         this.release(id);
-        group.userData={i,j,lod};
+        group.userData={i,j,lod,grass};
 
         if(lod===0 && !geo.index.length)this.roads.solids.set(id,{obstacles,walls,moving:[]});
         if(geo.index.length){
