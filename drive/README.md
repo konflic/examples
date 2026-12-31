@@ -59,7 +59,11 @@ The [Three.js WebGPU renderer](https://threejs.org/manual/en/webgpurenderer.html
 
 The tile worker draws paths, service lanes, rail alignments, lawns and parking areas from the secondary map layer. A temporary one-metre mask excludes roads, buildings and course approaches from procedural ground cover, parked cars and industrial yards. The worker snaps shelters to curbs near mapped bus stops. The secondary layer includes 11,440 mapped street items and access points plus 7,785 business locations that guide storefront categories. These are candidates for placement. The worker checks space along the curb, protects driveways and bus loading areas, then fills gaps with lamps, trees and furnishings appropriate to the adjacent shops or parks. Tree crowns narrow to fit neighboring building footprints or the tree is omitted. Bicycles, market stands, vegetation, overhead cables, ships, cranes, grandstands and their occupants are illustrative. They share tile geometry and use simpler shapes at distance. The ships and spectators are static.
 
-Run `node tests/bay-scenery.mjs` to validate the secondary data, curb reservations, tree clearance, mesh attributes and trackside clearance.
+The worker pairs street approaches before streaming tiles, carries the dash pattern around bends and places shared crosswalks on forks. Overhead wires follow short links and meet at shared endpoints. Tram rails are drawn over asphalt using the original track vertices. Run `node tests/bay-lines.mjs` to check surface junctions, contact wires and rail continuity.
+
+Building façades use 16 styles with different floor heights, glazing, materials and trim. Each wall samples the terrain triangles along its length. Solid foundations step down in whole stories and keep window panels above grade. Run `node tests/bay-facades.mjs` to check every footprint against the driving surface.
+
+Tree profiles vary by planting site and use a shared clearance check. Flat open plots near streets can hold shaded benches, outdoor tables or bike parking. Run `node tests/bay-scenery.mjs` to validate the secondary data, curb reservations, tree clearance, mesh attributes and trackside clearance.
 
 ## Data and assets
 
@@ -88,7 +92,7 @@ python3 "$ROOT/drive/tools/city.py" "$ROOT/drive"
 python3 "$ROOT/drive/tools/places.py" "$ROOT/drive"
 ```
 
-The live extract changes over time. [places.py](tools/places.py) writes gzip-compressed JSON with tagged ways and bus stops in whole metres. The levels file contains bridge layers keyed by street index, tunnel polylines and rail routes. Rebuild it alongside the city file. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
+The live extract changes over time. [places.py](tools/places.py) writes gzip-compressed JSON with tagged ways and bus stops in whole metres, except for rail paths at decimetre precision. The levels file contains bridge layers keyed by street index, tunnel polylines and rail routes. Rebuild it alongside the city file. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
 
 From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
 

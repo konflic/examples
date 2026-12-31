@@ -363,7 +363,7 @@ function tile({i,j,lod}){
     const mesh=new TileBatch();
     harbor(mesh,x,z,(a,b)=>cell(a)===i && cell(b)===j,streetHeight,lod,roads);
     for(const poly of blocks.get(id)||[]) if(lod<2 || poly[0]>=21){
-        building(mesh,poly,height,lod,roads);
+        building(mesh,poly,streetHeight,lod,roads);
         mesh.finish();
     }
     let bitmap,grass;

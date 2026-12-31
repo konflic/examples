@@ -37,7 +37,7 @@ export function hidden(box,eye,shadows){
 }
 
 // Keep one draw per tile. The worker emits disjoint index ranges with bounds
-// over every vertex, including protruding balconies, signs and roof details.
+// over every vertex, including projecting bay windows, signs and roof details.
 export class TileVisibility {
     constructor(mesh,{ranges,walls}){
         this.mesh=mesh;

@@ -2,55 +2,20 @@ import {shopAt} from './layout.js';
 import {titles} from './course-art.js';
 import {ShapeUtils,Vector2,Color,IcosahedronGeometry} from '../vendor/three-0.187.0/three.core.js';
 import {paintLabels} from './streetscape.js';
-import {random,clamp,key,cell} from './roads.js';
+import {clamp,key,cell,SIZE,random} from './roads.js';
+import {groundDivisions} from './road-contact.js';
+import {facade,panel,paintFacades} from './facades.js';
 
 const signs=['PACIFIC','MARKET','LA LUNA','COFFEE','BURGER','BAY CITY','HOTEL','BAKERY'];
 const accents=['#226565','#c2462c','#174875','#914232','#e08c32','#255149','#273849','#b65e44'];
-// Four blocks of tiled facades share an atlas with storefronts and a white sample for solid geometry.
+// Tiled facades share an atlas with storefronts and a white sample for solid geometry.
 export function atlas(){
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=2048;
-    const c=canvas.getContext('2d'), rand=random(83);
+    const c=canvas.getContext('2d');
     function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
     rect(0,0,2048,2048,'white');
-    for(let k=0;k<4;k++) for(let i=0;i<8;i++) for(let j=0;j<8;j++){
-        c.save();
-        c.translate((k%2)*1024+i*128,Math.floor(k/2)*896+j*112);
-        const modern=k===2, victorian=k===0, brick=k===3;
-        rect(0,0,128,112,brick?'#e1d7cf':'#f6f5f0');
-        for(let l=0;l<112;l+=brick?5:12) {
-            rect(0,l,128,1,'#0000001f');
-            if(brick) for(let m=-8+(l%2)*8;m<128;m+=16) rect(m,l,15,4,'rgba(76,34,8,'+rand()*.28+')');
-        }
-        const w=[69,86,121,58][k],x=(128-w)/2,y=modern?3:14,h=modern?100:75;
-        rect(x-6,y-5,w+12,h+16,'#00000044');
-        rect(x-4,y-4,w+8,h+8,victorian?'white':'#bbbcb9');
-        rect(x,y,w,h,'#252c37');
-        const sky=c.createLinearGradient(0,y,0,y+h);
-        sky.addColorStop(0,modern?'#95bdd6':'#597894');
-        sky.addColorStop(.52,modern?'#547997':'#354459');
-        sky.addColorStop(1,'#1b2435');
-        rect(x+3,y+4,w-6,h-7,sky);
-        if(modern){
-            const skyline=rand()*39+31;
-            for(let j=0;j<7;j++){
-                const rise=skyline+rand()*19;
-                rect(x+3+j*16.5,y+rise,17,h-rise,'#24304555');
-                for(let k=rise+4;k<h-2;k+=5)rect(x+5+j*16.5,y+k,11,2,'#90adb072');
-            }
-        }
-        if(rand()<.38) rect(x+3,y+4,w-6,h-7,rand()<.2?'#ffd18a99':'#0e162866');
-        if(!modern && rand()<.6){
-            const l=rand()*50;
-            rect(x+3,y+4,w-6,l,'#bbc1bd');
-            for(let u=0;u<l;u+=3) rect(x+3,y+4+u,w-6,1,'#666870');
-        }
-        for(let a=1;a<(modern?3:2);a++) rect(x+w*a/(modern?3:2)-1.5,y,3,h,victorian?'#fffff8':'#272c33');
-        rect(x,y+h*.47,w,4,victorian?'white':'#282e33');
-        rect(x-8,y+h,w+16,6,modern?'#718598':'#fffdf9');
-        rect(0,107,128,5,modern?'#333e50':'#b8b8b5');
-        c.restore();
-    }
+    paintFacades(c);
     for(let k=0;k<8;k++){
         rect(k*240,1800,240,64,accents[k]);
         c.font='bold 34px sans-serif';c.textAlign='center';c.fillStyle='white';
@@ -121,16 +86,33 @@ export class Batch {
             uv:new Float32Array(this.uv),index:this.p.length>196605?new Uint32Array(this.idx):new Uint16Array(this.idx)};
     }
 }
-const palette=['#ffd6ae','#d0dfdd','#ffedcf','#dea891','#e1dfd0','#bdd3df','#d3c3ba','#f3c477','#c2d4b8'];
+// The terrain is linear within each triangle. Check every grid edge
+// and diagonal that the wall crosses, including peaks between corners.
+export function wallGrade(x,z,X,Z,height){
+    const step=SIZE/groundDivisions;
+    const a=height(x,z),b=height(X,Z);
+    let low=Math.min(a,b),high=Math.max(a,b);
+    function cuts(u,v){
+        const end=Math.max(u,v);
+        for(let k=(Math.floor(Math.min(u,v)/step)+1)*step;k<end;k+=step){
+            const t=(k-u)/(v-u),y=height(x+(X-x)*t,z+(Z-z)*t);
+            low=Math.min(low,y);high=Math.max(high,y);
+        }
+    }
+    cuts(x,X);cuts(z,Z);cuts(x+z,X+Z);
+    return {low,high};
+}
+
 export function building(mesh,poly,height,lod,roads) {
-    const [h,x0,z0]=poly, rand=random(159*x0+z0);
-    const kind=h>=51?2:Math.floor(rand()*5)%4;
-    const color=kind===2?'#dcebf7':kind===3?'#da9a7d':palette[Math.floor(rand()*palette.length)];
+    const [h,x0,z0]=poly;
+    const {id,kind,color,pitch,floor,rand,trim}=facade(h,x0,z0);
     let bottom=Infinity,top=-Infinity,cx=0,cz=0;
-    const points=[];
+    const points=[],grades=[];
     for(let j=1;j<poly.length;j+=2){
-        const x=poly[j],z=poly[j+1],y=height(x,z);
-        bottom=Math.min(bottom,y);top=Math.max(top,y);
+        const x=poly[j],z=poly[j+1],k=j+2<poly.length?j+2:1;
+        const grade=wallGrade(x,z,poly[k],poly[k+1],height);
+        grades.push(grade);
+        bottom=Math.min(bottom,grade.low);top=Math.max(top,grade.high);
         points.push(new Vector2(x,z));cx+=x;cz+=z;
     }
     cx/=points.length;cz/=points.length;
@@ -142,10 +124,13 @@ export function building(mesh,poly,height,lod,roads) {
                 base=Math.max(base,s.elevation(t)+6.15);
         }
     }
-    const roof=Math.max(top+h,base+2);
+    const datum=Math.max(top+.28,base+.1),roof=datum+Math.max(3,h);
+    const stories=Math.max(1,Math.round((roof-datum)/floor)),rise=(roof-datum)/stories;
     const clockwise=ShapeUtils.isClockWise(points);
     const taper=h===260 && Math.abs(x0-3248)<100 ? .02 : h===326?.66:1;
     const summit=([x,z])=>[cx+(x-cx)*taper,roof,cz+(z-cz)*taper];
+    const bayPanel=panel(id,1,1,random(Math.round(x0*1361+z0*331)));
+    const plinth=kind===2?'#627182':id===3 || id===5 || id===13?'#967569':'#cabdaf';
     let storefront=false;
     for(let i=0;i<points.length;i++){
         const {x,y:z}=points[i],{x:X,y:Z}=points[(i+1)%points.length];
@@ -157,18 +142,61 @@ export function building(mesh,poly,height,lod,roads) {
         const nx=clockwise?-dz:dz,nz=clockwise?dx:-dx;
         const light=.55+.65*Math.max(0,-nx*.55-nz*.84);
         const a=summit([x,z]),b=summit([X,Z]);
-        const cols=Math.max(1,Math.round(len/3.15)), rows=Math.max(1,Math.round((roof-base)/3.45));
-        const count=Math.ceil(cols/8), floors=Math.ceil(rows/8);
-        for(let k=0;k<count;k++) for(let l=0;l<floors;l++){
-            const u=kind%2*.5,v=1-(Math.floor(kind/2)+1)*.4375;
-            const sample=[u+.001,v+.001,u+Math.round(cols/count)/16-.001,v+Math.round(rows/floors)*112/2048-.001];
-            const pt=(i,j)=>{
-                const f=i/count,t=j/floors;
-                return [(x+f*(X-x))*(1-t)+(a[0]+f*(b[0]-a[0]))*t,base+(roof-base)*t,
-                        (z+f*(Z-z))*(1-t)+(a[2]+f*(b[2]-a[2]))*t];
-            };
-            mesh.quad(pt(k,l),pt(k+1,l),pt(k+1,l+1),pt(k,l+1),color,light,
-                sample,l===0?.68:1);
+        const cols=Math.max(1,Math.round(len/pitch));
+        const count=Math.max(Math.ceil(cols/7),Math.min(cols,Math.ceil((grades[i].high-grades[i].low)/rise)));
+        const pt=(f,y)=>{
+            const t=(y-base)/(roof-base);
+            return [(x+f*(X-x))*(1-t)+(a[0]+f*(b[0]-a[0]))*t,y,
+                    (z+f*(Z-z))*(1-t)+(a[2]+f*(b[2]-a[2]))*t];
+        };
+        // Step downhill in complete stories. Only the solid plinth can
+        // intersect the road mesh. Keep adjacent bays on one floor grid.
+        for(let k=0;k<count;k++){
+            const l=k/count,r=(k+1)/count;
+            const grade=count===1?grades[i]:wallGrade(x+l*(X-x),z+l*(Z-z),x+r*(X-x),z+r*(Z-z),height);
+            const extra=Math.max(0,Math.floor((datum-Math.max(base,grade.high+.22))/rise));
+            const sill=datum-extra*rise;
+            mesh.quad(pt(l,base),pt(r,base),pt(r,sill),pt(l,sill),plinth,light*.87,null,.67);
+            if(!lod && taper===1 && sill-grade.low>.7){
+                const edge=(u,y)=>[x+u*(X-x)+nx*.024,y,z+u*(Z-z)+nz*.024];
+                for(let y=sill-.07;y>grade.low;y-=.62){
+                    mesh.quad(edge(l,y-.048),edge(r,y-.048),edge(r,y),edge(l,y),plinth,light*.47);
+                }
+                // Follow the slope with small basement vents in the
+                // exposed masonry. Keep the center free for the entry.
+                for(let u=l+2/len;u<r-1/len;u+=3.8/len){
+                    if(Math.abs(u-.5)*len<4)continue;
+                    const U=u+.89/len;
+                    const g=wallGrade(x+u*(X-x),z+u*(Z-z),x+U*(X-x),z+U*(Z-z),height);
+                    if(sill-g.high<1.6)continue;
+                    for(let n=0;n<3;n++){
+                        const y=sill-.3-n*.135;
+                        mesh.quad(edge(u,y-.085),edge(U,y-.085),edge(U,y),edge(u,y),'#38424b',light);
+                    }
+                }
+            }
+            const rows=stories+extra,blocks=Math.ceil(rows/7);
+            for(let j=0;j<blocks;j++){
+                const m=Math.round(j*rows/blocks),n=Math.round((j+1)*rows/blocks);
+                const y=sill+m*rise,Y=sill+n*rise;
+                const sample=panel(id,Math.round(cols/count),n-m,rand);
+                mesh.quad(pt(l,y),pt(r,y),pt(r,Y),pt(l,Y),color,light,sample,j===0?.81:1);
+            }
+        }
+        if(lod<2 && taper===1 && h>=16 && len>6){
+            // Recessed floor bands or projecting fins give broad facades
+            // relief without adding an object per window.
+            if(id===4 || id===14 || id===10){
+                const bays=Math.max(1,Math.round(len/(pitch*2)));
+                for(let j=0;j<=bays;j++){
+                    const u=j/bays;
+                    mesh.box(x+u*(X-x)+nx*.09,datum+3.1,z+u*(Z-z)+nz*.09,.34,h-3,.35,trim,dx,dz);
+                }
+            }else if(id===6 || id===9 || id===12 || id===5){
+                for(let j=3;j<stories;j+=id===5?3:5){
+                    mesh.box((x+X)/2,datum+j*rise-.18,(z+Z)/2,len,.36,.53,trim,dx,dz);
+                }
+            }
         }
         if(lod!==0 || len<2) continue;
         const mx=(x+X)/2,mz=(z+Z)/2;
@@ -177,8 +205,11 @@ export function building(mesh,poly,height,lod,roads) {
         const near=roads.nearest(mx,mz);
         if(!near || near.d>near.s.w*.5+16 || nx*(near.px-mx)+nz*(near.pz-mz)<0)continue;
         if(taper===1)mesh.box(mx,roof-.32,mz,len,.46,.54,'#eee4d6',dx,dz);
-        const ground=height(mx,mz);
-        if(kind!==2)mesh.box(mx,ground+3.26,mz,len,.23,.42,'#e6d7c7',dx,dz);
+        const half=Math.min(1.05,len*.5);
+        const ground=wallGrade(mx-dx*half,mz-dz*half,mx+dx*half,mz+dz*half,height).high;
+        if(ground+3.25>roof || ground<base)continue;
+        const belt=datum+rise*Math.ceil((ground+3.05-datum)/rise);
+        if(kind!==2 && belt<roof-.5)mesh.box(mx,belt-.12,mz,len,.22,.42,'#e6d7c7',dx,dz);
         if(len<5) continue;
         const sign=shopAt(mx,mz,Math.min(19,len*.5+8));
         if(!storefront && sign!==undefined && near.s.type<8 && near.d>near.s.w/2+2){
@@ -230,33 +261,25 @@ export function building(mesh,poly,height,lod,roads) {
             if(kind===0 && len>6){
                 const pt=(t,d,y)=>[mx+dx*t+nx*d,y,mz+dz*t+nz*d];
                 const bay=[[-1.85,.04],[-1.15,.88],[1.15,.88],[1.85,.04]];
-                for(let y=ground+3.5;y<Math.min(roof-2.95,ground+16);y+=3.45){
+                for(let y=belt;y<=Math.min(roof-rise+.001,ground+16);y+=rise){
                     for(let k=0;k<3;k++){
                         const a=bay[k],b=bay[k+1];
-                        mesh.quad(pt(...a,y),pt(...b,y),pt(...b,y+3.45),pt(...a,y+3.45),
-                            color,k===1?1.12:.9,[.001,.563,.062,.616]);
+                        mesh.quad(pt(...a,y),pt(...b,y),pt(...b,y+rise),pt(...a,y+rise),
+                            color,k===1?1.12:.9,bayPanel);
                     }
                     mesh.box(mx+nx*.45,y,mz+nz*.45,3.1,.19,.95,'#fff2dc',dx,dz);
                 }
             }
-            mesh.box(mx+nx*.11,ground-.18,mz+nz*.11,1.9,2.99,.26,'#59443b',dx,dz);
+            mesh.box(mx+nx*.065,ground-.36,mz+nz*.065,2.33,3.37,.19,'#ded4c2',dx,dz);
+            mesh.box(mx+nx*.15,ground-.18,mz+nz*.15,1.9,2.99,.19,'#59443b',dx,dz);
             mesh.box(mx+nx*.25,ground+1,mz+nz*.25,1.55,1.56,.05,'#293948',dx,dz);
-            if(kind!==0 && h<30)for(let y=ground+3.65;y<Math.min(roof-1,ground+24);y+=3.45){
-                mesh.box(mx+nx*.35,y,mz+nz*.35,3.5,.18,.91,'#ded4c2',dx,dz);
-                const rail=(s,h)=>[mx+nx*.78+dx*s,y+h,mz+nz*.78+dz*s];
-                mesh.quad(rail(-1.77,.8),rail(1.77,.8),rail(1.77,.89),rail(-1.77,.89),'#353a42');
-                for(let j=-2;j<=2;j++){
-                    const s=j*.84;
-                    mesh.quad(rail(s,0),rail(s+.055,0),rail(s+.055,.8),rail(s,.8),'#42454a');
-                }
-            }
         }
     }
     const n=mesh.p.length/3;
     const faces=ShapeUtils.triangulateShape(points,[]);
     for(const p of points)mesh.vertex(summit([p.x,p.y]),'#b4afa7');
     for(const [a,b,c] of faces)mesh.idx.push(n+a,n+b,n+c);
-    if(lod===0 && h>6){
+    if(lod===0 && h>6 && taper>.2){
         mesh.box(cx,roof,cz,2,1.15,2,'#9b9b97');
         mesh.box(cx,roof+1.15,cz,2.08,.12,2.08,'#d1cebd');
         if(h>20){
