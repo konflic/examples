@@ -88,3 +88,25 @@ for(const s of stockton){
     }
 }
 console.log('Stockton station and approach lanes clear');
+
+// Cross the shoulder onto a grade. Throttle should work from rest and
+// maintain progress at low speed even when grass limits traction.
+for(const dir of [-1,1])for(const initial of [0,4]){
+    const hill=network([['Shoulder',2,6,0,0,0,-2000,0,2000,0]]);
+    const c=Object.assign(spawn(hill,0,0,0),{angle:0,v:dir*initial,z:initial?0:-dir*5});
+    const ground=(x,z)=>-z*dir*.38;
+    let spin=0,extraRotation=0;
+    for(let i=0;i<450;i++){
+        const old=c.wheels.map(w=>w.spin);
+        drive(c,k=>k===(dir>0?'gas':'reverse'),hill,ground,1/90);
+        assert(c.v*dir>0,'stalled uphill');
+        spin=Math.max(spin,c.wheelspin*dir);
+        const delta=i=>Math.asin(Math.sin(old[i]-c.wheels[i].spin));
+        extraRotation+=(delta(2)-delta(0))*dir;
+    }
+    assert(c.offroad && -c.z*dir>12 && spin>1);
+    assert(extraRotation>2*Math.PI);
+    for(let i=0;i<180;i++)drive(c,k=>k==='stop',hill,ground,1/90);
+    assert.equal(Math.abs(c.v),0);
+}
+console.log('Forward and reverse starts, moving climbs and driven-wheel slip on a 38% grass slope passed');

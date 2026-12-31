@@ -48,17 +48,25 @@ export function integrate(car,keys,grade,dt){
     const rearCap=capacity*(.5+car.load);
     const frontCap=capacity-rearCap;
     const braking=brake ? .98 : opposing ? .86 : 0;
-    const drive=braking ? 0 : throttle*(throttle<0 ? 4.7*unit(10+v) : 6.25*(car.setup?.power??100)/100);
-    const power=limit(drive,rearCap*.94)*(1-hand);
+    // Give the low gear more torque on climbs. A loose surface has
+    // less lateral bite than straight-line traction. Keep both bounded
+    // and let excess torque spin the rear wheels, even at walking pace.
+    const climbing=unit((grade*throttle-.035)/.26)*unit((16-speed)/10);
+    const torque=throttle<0 ? 4.7*unit(10+v) : 6.25*(car.setup?.power??100)/100;
+    const drive=braking ? 0 : throttle*torque*(1+.34*climbing);
+    // Reverse unloads the driven axle more than a forward start.
+    const bite=car.offroad ? 1+(throttle<0 ? .79 : .53)*climbing : 1;
+    const traction=rearCap*bite;
+    const power=limit(drive,traction*.94)*(1-hand);
     const frontX=-Math.sign(v)*frontCap*braking;
     const rearX=power-Math.sign(v)*rearCap*Math.max(braking,hand*.98);
     const frontY=-Math.tanh(frontSlip*10)*Math.sqrt(Math.max(0,frontCap**2-frontX**2));
-    const rearY=-Math.tanh(rearSlip*12)*Math.sqrt(Math.max(0,rearCap**2-rearX**2))*(1-.82*hand);
+    const rearY=-Math.tanh(rearSlip*12)*Math.sqrt(Math.max(0,rearCap**2-(rearX/bite)**2))*(1-.82*hand);
     const side=frontY*cs+frontX*sn;
     const longitudinal=rearX+frontX*cs-frontY*sn;
     car.load=approach(car.load,limit(longitudinal*.018,.21),9,dt);
 
-    const drag=(drive ? .24 : 1.18)+speed*speed*.0037+(car.offroad?1+speed*.12:0);
+    const drag=(drive ? .24 : 1.18)+speed*speed*.0037+(car.offroad ? .22+speed*.13 : 0);
     const downhill=-9.81*grade/Math.hypot(1,grade);
     let forward=v+(longitudinal+downhill)*dt;
     forward=Math.sign(forward)*Math.max(0,Math.abs(forward)-drag*dt);
@@ -82,7 +90,8 @@ export function integrate(car,keys,grade,dt){
     const slide=unit((Math.abs(rearSlip)-.095)/.31);
     car.skid=unit((Math.hypot(v,slip)-2)/5)*Math.max(slide,hand);
     car.drifting=v>4 && Math.abs(beta)>(car.drifting ? .105 : .18);
-    car.wheelspin=speed<.1 ? 0 : approach(car.wheelspin,power*slide*1.6,12,dt);
+    const spin=(drive*(1-hand)-power)*climbing*1.8;
+    car.wheelspin=approach(car.wheelspin,limit(power*slide*1.6+spin,13),12,dt);
 }
 
 export function wheelRadius(midEngine,front){
