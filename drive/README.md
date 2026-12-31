@@ -33,6 +33,10 @@ Under **Rail crossings**, try 16th Street for Caltrain or Market Street for stre
 
 Run `node tests/bay-levels.mjs` for garage entrances, ramp traversal, tunnel passages, vertical separation, bridge decks and rail motion.
 
+### Garage architecture
+
+The original garage models share a driving surface and a generated texture atlas. Mission has a sunset mural and a warm concrete arcade. Mission Bay has a folded screen and solar canopies. Design references include the [Tevy car park](https://tevy.dev/models/parking-garage), [Miami City View Garage](https://azahner.com/projects/iwamotoscott/), [Q-Park Mahler signs](https://www.alljobs.nl/projecten/q-park-mahler-amsterdam/) and [Mission murals](https://www.sftravel.com/article/guide-to-san-franciscos-mission-district-murals). The game builds the geometry locally. No third-party model downloads are required.
+
 ## City and rendering
 
 The map uses local meters east and south of 37.76° N, 122.44° W. The terrain is 16.384 km square. The street extract includes 2,145 km of centerlines, counting separate carriageways, and 176,089 simplified building footprints. It covers San Francisco and parts of its surroundings. Heights use mapped dimensions or floor counts where present and estimates elsewhere. Street furniture, shop names, parked vehicles and façades are illustrative. Parks mix mapped and generated trees. Near the player, the tiles include bay windows, striped awnings, street signs, benches, planters and storm drains. Look for red lanterns over Grant Avenue in Chinatown and palms along The Embarcadero.

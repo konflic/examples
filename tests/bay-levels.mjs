@@ -15,6 +15,18 @@ const roads=prepare(streets,JSON.parse(read('levels')),terrain(data));
 const ground=apron(surface(data,roads)),height=profiles(roads,ground);
 const batches=structures(roads,ground);
 assert.ok(batches.length<250);
+const shells=batches.filter(m=>m.shell);
+assert.equal(shells.length,2);
+assert.notEqual(shells[0].index.length,shells[1].index.length);
+for(const g of garages){
+    const floors=batches.filter(m=>m.garage===g && !m.shell);
+    assert.deepEqual(floors.map(f=>f.floor),[-2,-1,0,1,2]);
+    for(const mesh of floors){
+        assert.ok(mesh.uv.every(v=>v>=0 && v<=1));
+        assert.equal(mesh.color.length,mesh.position.length);
+        assert.ok(mesh.index.every(i=>i<mesh.position.length/3));
+    }
+}
 for(const mesh of batches)assert.ok(mesh.position.every(Number.isFinite));
 const gas=k=>k==='gas';
 function run(car,ticks,limit=14){

@@ -64,6 +64,20 @@ export function paintGarage(c){
             c.fillStyle='#eee8db';
             c.fillRect(g.x-28+offset,start,.22,g.side*(g.depth-28));
         }
+        c.save();c.translate(g.x-28,g.z+24*g.side);
+        c.scale(g.side,g.side);
+        c.fillStyle='#19263d50';c.fillRect(-9.8,0,19.6,4.1);
+        for(const s of [-1,1]){
+            c.save();c.translate(s*4,7.3);c.scale(s,s);
+            c.fillStyle='#fcf1da';
+            c.fillRect(-.29,-.48,.58,2.77);
+            c.beginPath();c.moveTo(-1.32,-.21);c.lineTo(0,-2.14);c.lineTo(1.32,-.21);c.fill();
+            c.restore();
+            for(let j=0;j<6;j++){
+                c.fillStyle='#ffd353';c.fillRect(7.5*s,1.3+j*1.6,s*1.28,.27);
+            }
+        }
+        c.restore();
         c.clearRect(g.x-39.95,g.z-23.95,79.9,47.9);
     }
 }

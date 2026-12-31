@@ -1,111 +1,14 @@
 import {Batch} from './architecture.js';
 import {cell,key,clamp} from './roads.js';
-import {garages,rise} from './garages.js';
+import {garageModels} from './garage-model.js';
 
-const concrete='#b4b1a9',white='#fffbec',navy='#263b51',gold='#ffc03d';
+const concrete='#b4b1a9',white='#fffbec',gold='#ffc03d';
 function sign(m,id,x,y,z,dx,dz,w){
     const u=1922,v=1897+id*17;
     const point=(d,h)=>[x+dx*d,y+h,z+dz*d];
     m.quad(point(-w/2,0),point(w/2,0),point(w/2,w/6),point(-w/2,w/6),white,1,
         [(u+1)/2048,1-(v+15)/2048,(u+123)/2048,1-(v+1)/2048]);
 }
-function parkingStructure(m,g,wall){
-    const {x,y,z,side}=g;
-    const colors=['#8756c6','#277bbe','#159887','#ee8938','#cd4940'];
-    for(let n=-2;n<=2;n++){
-        const h=y+n*rise,tint=colors[n+2],roof=n===2;
-        const slab=(a,b,w,d)=>{
-            m.box(x+a,h-.35,z+b,w,.35,d,roof?'#88837f':'#515660');
-            m.quad([x+a-w/2,h-.35,z+b-d/2],[x+a+w/2,h-.35,z+b-d/2],
-                [x+a+w/2,h-.35,z+b+d/2],[x+a-w/2,h-.35,z+b+d/2],'#8b8d92');
-        };
-        function fence(a,b,A,B){
-            const height=n<0?rise:1.04;
-            m.box(x+(a+A)/2,h-.05,z+(b+B)/2,Math.abs(A-a)+.28,height,Math.abs(B-b)+.28,concrete);
-            m.box(x+(a+A)/2,h+.72,z+(b+B)/2,Math.abs(A-a)+.32,.27,Math.abs(B-b)+.32,tint);
-            wall(x+a,z+b,x+A,z+B,.15,h);
-        }
-        slab(0,0,32,18);
-        for(const s of [-1,1]){
-            slab(28*s,0,24,48);
-            slab(0,22.5*s,32,3);
-            if(Math.abs(n)===2){
-                const a=16*s*Math.sign(n);
-                fence(a,s*9,a,s*21);
-                for(let b=10;b<=20;b+=2)m.box(x+a,h+.25,z+s*b,.41,.5,1,gold);
-            }
-            fence(40*s,-24,40*s,24);
-            if(n===0 && s===side){
-                fence(-40,s*24,-38,s*24);
-                fence(-18,s*24,40,s*24);
-            }else fence(-40,s*24,40,s*24);
-            for(const b of [9,21]){
-                m.box(x,h,z+s*b,32,.92,.28,concrete);
-                m.box(x,h+.92,z+s*b,32,.08,.28,tint);
-                wall(x-16,z+s*b,x+16,z+s*b,.14,h);
-            }
-            for(const a of [-16,0,16])if(!roof){
-                m.box(x+a,h,z+9*s,.76,rise,.76,concrete);
-                m.box(x+a,h+.52,z+9*s,.79,1.52,.79,tint);
-                wall(x+a,z+9*s,x+a,z+9*s,.45,h);
-            }
-            for(let i=-5;i<=5;i++){
-                m.box(x+i*3,h+.012,z+6.6*s,.091,.012,4.6,white);
-                if(i===5 || (i*3+n*5+s+11)%4!==0)continue;
-                const X=x+i*3+1.5,Z=z+6.6*s;
-                m.box(X,h+.025,Z,2,.02,4.52,'#30343a');
-                m.box(X,h+.28,Z,1.87,.76,4.3,['#bf4032','#5897b1',white,navy,'#e19445'][(i+5)%5],1,0);
-                m.box(X,h+1,Z,1.68,.51,2.7,'#233546');
-                m.box(X,h+1.5,Z,1.69,.06,2.62,'#dcdad4');
-                for(const j of [-1,1])m.box(X+j*.65,h+.65,Z-s*2.16,.41,.13,.06,'#fa532f');
-                wall(X,Z-1.22,X,Z+1.22,.96,h);
-            }
-            if(!roof)for(let i=-3;i<=3;i++){
-                m.box(x+i*10,h+4.32,z+s*4,3.8,.14,.42,white);
-                if(Math.abs(i)>1)m.box(x+i*10,h+4.32,z+s*16,3.8,.14,.42,white);
-            }
-        }
-        if(n===2)continue;
-        for(const a of [-39,39,-17,17])for(const b of [-23,23]){
-            m.box(x+a,h,z+b,.94,rise,.94,concrete);
-            m.box(x+a,h+.68,z+b,.98,.46,.98,tint);
-            wall(x+a,z+b,x+a,z+b,.53,h);
-        }
-        for(const d of [-1,1]){
-            const center=z-d*15;
-            const pt=(t,b,up)=>[x+d*(t-16),h+t*rise/32+up,center+b];
-            const stripe=(a,b,t,T,u,color)=>m.quad(pt(t,a,u),pt(T,a,u),pt(T,b,u),pt(t,b,u),color);
-            stripe(-6,6,0,32,0,'#616775');
-            stripe(-6,6,0,32,-.26,'#92949d');
-            stripe(-.09,.09,0,32,.024,gold);
-            for(const b of [9,21]){
-                const Z=z-d*b;
-                m.quad(pt(0,Z-center,0),pt(32,Z-center,0),pt(32,Z-center,1),pt(0,Z-center,1),tint);
-                wall(x-16*d,Z,x+16*d,Z,.13,h,h+rise);
-            }
-            for(const s of [-1,1]){
-                stripe(s*5.35,s*5.58,0,32,.022,gold);
-                for(let i=1;i<32;i+=4)stripe(s*.26,s*5.28,i,i+.09,.018,'#858893');
-                const t=s>0?6:26,b=s*d*3;
-                m.quad(pt(t+2*s,b,.042),pt(t,b+1.1,.042),pt(t+.6*s,b,.042),pt(t,b-1.1,.042),white);
-                stripe(b-.25,b+.25,t-1.3,t+1.3,.04,white);
-                const X=x-s*d*15.8,H=h+(s>0?0:rise)+3.12;
-                m.box(X,H-.08,center,.14,1.31,6.2,navy);
-                sign(m,s>0?1:2,X-s*d*.09,H,center,0,s*d,6);
-            }
-        }
-    }
-    const Z=z+side*24;
-    m.box(x-28,y+3.03,Z,17,1.37,.38,navy);
-    sign(m,0,x-28,y+3.08,Z+side*.21,side,0,7.6);
-    sign(m,3,x-28,y+3.08,Z-side*.21,-side,0,7.6);
-    for(const a of [-37,-19]){
-        m.box(x+a,y,Z,.75,5,.75,concrete);
-        for(let i=0;i<5;i++)m.box(x+a,y+i*.5,Z,.78,.26,.78,gold);
-        wall(x+a,Z,x+a,Z,.45,y);
-    }
-}
-
 function connected(roads,s,x,y,z){
     for(const o of roads.grid.get(key(cell(x),cell(z)))||[]){
         if(o===s||!o.layer||o.tunnel)continue;
@@ -182,12 +85,11 @@ export function structures(roads,ground){
         return batches.get(id);
     }
     for(const s of roads.all)if(s.bay && s.layer===2)suspension(batch,s);
-    for(const g of garages)parkingStructure(batch(g.x,g.z),g,roads.barrier);
     for(const s of roads.all)if(s.layer)for(let i=0;i<s.nodes.length-1;i++){
         const p=s.nodes[i];
         span(batch(p.x,p.z),roads,s,i,ground);
     }
-    return Array.from(batches.values(),m=>m.pack());
+    return Array.from(batches.values(),m=>m.pack()).concat(garageModels(roads.barrier));
 }
 
 // Tower positions follow the mapped supports on the western crossing.

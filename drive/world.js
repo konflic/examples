@@ -1,3 +1,4 @@
+import {garageAtlas} from './garage-art.js';
 import {apron} from './garages.js';
 import {profiles,prepare} from './levels.js';
 import {structures} from './structures.js';
@@ -88,8 +89,12 @@ export class World {
         await ready;
         const bridge=goldenGate(this.roads,this.height);
         this.drivingHeight=this.roads.height=profiles(this.roads,bridge.height);
+        const garageMap=texture(garageAtlas());
+        garageMap.anisotropy=4;
+        const garageMaterial=new T.MeshBasicMaterial({map:garageMap,vertexColors:true,side:T.DoubleSide});
         this.structures=structures(this.roads,this.height).map(data=>{
-            const mesh=new T.Mesh(geometry(data),this.walls);
+            const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:this.walls);
+            if(data.garage)mesh.userData={floor:data.floor,shell:data.shell,garage:data.garage};
             mesh.geometry.computeBoundingSphere();
             this.scene.add(mesh);
             return mesh;
@@ -196,6 +201,12 @@ export class World {
         this.water.visible=!car.garage || car.level>=1;
         for(const m of this.structures){
             const {center,radius}=m.geometry.boundingSphere;
+            const {garage,floor,shell}=m.userData;
+            if(garage && !shell){
+                const distance=Math.hypot(center.x-x,center.z-z);
+                m.visible=distance<400 && (floor>=0 || distance<85);
+                continue;
+            }
             m.visible=(center.x-x)**2+(center.z-z)**2<(radius+(this.reduced?960:1500))**2;
         }
         if(Math.hypot(v,slip)>1){
