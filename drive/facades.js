@@ -1,7 +1,8 @@
+import {localFinish,cells,unit,slotX,slotY} from './fronts.js';
 import {region} from './cities.js';
 import {random} from './roads.js';
 
-// Each material occupies an 8 by 8 block in the existing 2048 px atlas.
+// Each material occupies a 6 by 6 block in the existing 2048 px atlas.
 // Bay width, glazing, frames, lintels and floor heights are independent
 // of the footprint so one material can wrap every wall of the building.
 // wall, frame, glass, window width and height, panes, bay pitch, floor
@@ -30,19 +31,21 @@ const tint=['#ffffff','#efe6d8','#e3edf6','#d3e2e0','#f8daca','#dad7dd'];
 export function facade(h,x,z){
     const seed=Math.imul(x*4,73856093)^Math.imul(z*4,19349663);
     const rand=random(seed),options=h>=47?towers:(region.facades || (h>=16?mid:low));
-    const id=options[Math.floor(rand()*options.length)];
+    const picked=localFinish(h,x,z,random(seed^0x7b41d1));
+    const id=picked?.id??options[Math.floor(rand()*options.length)];
     const kind=towers.includes(id)?2:id===0?0:1;
     const colors=id===0 || id===1 || id===7?pale:tint;
     const color=colors[Math.floor(rand()*colors.length)];
-    const pitch=styles[id][6]*(.92+.19*rand());
+    const pitch=(picked?.pitch??styles[id][6])*(.92+.19*rand());
     const floor=styles[id][7]*(.96+.08*rand());
-    return {id,kind,color,pitch,floor,rand,trim:styles[id][1]};
+    return {id,slot:picked?.slot??id,kind,color,pitch,floor,rand,trim:styles[id][1]};
 }
 
 export function panel(id,cols,rows,rand){
-    const i=id%4*8+Math.floor(rand()*(9-cols)),j=Math.floor(id/4)*8+Math.floor(rand()*(9-rows));
-    const u=i/32+.0004,U=(i+cols)/32-.0004;
-    const v=1-(j+rows)*56/2048+.0004,V=1-j*56/2048-.0004;
+    const i=slotX(id)+unit*Math.floor(rand()*(cells+1-cols));
+    const j=slotY(id)+unit*Math.floor(rand()*(cells+1-rows));
+    const u=i/2048+.0004,U=(i+cols*unit)/2048-.0004;
+    const v=1-(j+rows*unit)/2048+.0004,V=1-j/2048-.0004;
     return rand()<.5?[u,v,U,V]:[U,v,u,V];
 }
 
@@ -52,10 +55,10 @@ export function paintFacades(c){
     for(const [id,[wall,frame,glass,w,h,panes]] of styles.entries()){
         const brick=[3,5,13].includes(id),tower=towers.includes(id);
         const x=(128-w)/2,y=(112-h)/2;
-        for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+        for(let i=0;i<cells;i++)for(let j=0;j<cells;j++){
             c.save();
-            c.translate((id%4*8+i)*64,(Math.floor(id/4)*8+j)*56);
-            c.scale(.5,.5);
+            c.translate(slotX(id)+i*unit,slotY(id)+j*unit);
+            c.scale(unit/128,unit/112);
             c.beginPath();c.rect(0,0,128,112);c.clip();
             rect(0,0,128,112,wall);
             if(brick)for(let l=0;l<14;l++){

@@ -490,7 +490,9 @@ async function start(){
         resize();notify(message);
     });
     model=tuning.car;car.setup=tuning.saved;
+    const photos=world.photos.visit(car.x,car.z);
     world.stream(car);
+    await photos;
     controls();resize();window.addEventListener('resize',resize);
     renderer.setAnimationLoop(frame);
 }

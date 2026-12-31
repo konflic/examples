@@ -1,3 +1,4 @@
+import {StreetPhotos} from './fronts.js';
 import {waterways} from './water.js';
 import {cityId,sanFrancisco} from './cities.js';
 import {groundDivisions,roadMeshHeight} from './road-contact.js';
@@ -81,10 +82,13 @@ export class World {
                 }
             };
         });
-        this.walls=new T.MeshBasicMaterial({map:texture(atlas()),vertexColors:true,side:T.DoubleSide});
         this.scene.fog=new T.FogExp2(0xc3deed,.00108);
         const loader=new T.TextureLoader();
         const [sky,asphalt]=await Promise.all(['sky','asphalt'].map(name=>loader.loadAsync('drive/'+name+'.jpg')));
+        const walls=texture(atlas());
+        this.photos=new StreetPhotos(walls);
+        walls.anisotropy=4;
+        this.walls=new T.MeshBasicMaterial({map:walls,vertexColors:true,side:T.DoubleSide});
         sky.colorSpace=T.SRGBColorSpace;
         this.sky=new T.Mesh(new T.SphereGeometry(3600,32,20),
             new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false,depthWrite:false}));
@@ -217,6 +221,7 @@ export class World {
     }
     stream(car,dt=0){
         const {x,z,angle,v,steer,slip}=car;
+        this.photos.visit(x,z);
         this.water.visible=!car.garage || car.level>=1;
         for(const m of this.structures){
             const {center,radius}=m.geometry.boundingSphere;

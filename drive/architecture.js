@@ -1,3 +1,4 @@
+import {primePhotos,cells} from './fronts.js';
 import {sanFrancisco,region,cityId} from './cities.js';
 import {shopAt} from './layout.js';
 import {titles} from './course-art.js';
@@ -17,6 +18,7 @@ export function atlas(){
     function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
     rect(0,0,2048,2048,'white');
     paintFacades(c);
+    primePhotos(c);
     for(let k=0;k<8;k++){
         rect(k*240,1800,240,64,accents[k]);
         c.font='bold 34px sans-serif';c.textAlign='center';c.fillStyle='white';
@@ -106,7 +108,7 @@ export function wallGrade(x,z,X,Z,height){
 
 export function building(mesh,poly,height,lod,roads) {
     const [h,x0,z0]=poly;
-    const {id,kind,color,pitch,floor,rand,trim}=facade(h,x0,z0);
+    const {id,slot,kind,color,pitch,floor,rand,trim}=facade(h,x0,z0);
     let bottom=Infinity,top=-Infinity,cx=0,cz=0;
     const points=[],grades=[];
     for(let j=1;j<poly.length;j+=2){
@@ -130,7 +132,7 @@ export function building(mesh,poly,height,lod,roads) {
     const clockwise=ShapeUtils.isClockWise(points);
     const taper=!sanFrancisco?1:h===260 && Math.abs(x0-3248)<100 ? .02 : h===326?.66:1;
     const summit=([x,z])=>[cx+(x-cx)*taper,roof,cz+(z-cz)*taper];
-    const bayPanel=panel(id,1,1,random(Math.round(x0*1361+z0*331)));
+    const bayPanel=panel(slot,1,1,random(Math.round(x0*1361+z0*331)));
     const plinth=kind===2?'#627182':id===3 || id===5 || id===13?'#967569':'#cabdaf';
     // A clipped slate attic on medium-rise Paris blocks. The inset follows
     // the footprint and has no collision overhang on the sidewalk.
@@ -149,7 +151,7 @@ export function building(mesh,poly,height,lod,roads) {
         const a=summit([x,z]),b=summit([X,Z]);
         if(attic)mesh.quad(a,b,cap([X,Z]),cap([x,z]),'#566474',light);
         const cols=Math.max(1,Math.round(len/pitch));
-        const count=Math.max(Math.ceil(cols/7),Math.min(cols,Math.ceil((grades[i].high-grades[i].low)/rise)));
+        const count=Math.max(Math.ceil(cols/cells),Math.min(cols,Math.ceil((grades[i].high-grades[i].low)/rise)));
         const pt=(f,y)=>{
             const t=(y-base)/(roof-base);
             return [(x+f*(X-x))*(1-t)+(a[0]+f*(b[0]-a[0]))*t,y,
@@ -181,11 +183,11 @@ export function building(mesh,poly,height,lod,roads) {
                     }
                 }
             }
-            const rows=stories+extra,blocks=Math.ceil(rows/7);
+            const rows=stories+extra,blocks=Math.ceil(rows/cells);
             for(let j=0;j<blocks;j++){
                 const m=Math.round(j*rows/blocks),n=Math.round((j+1)*rows/blocks);
                 const y=sill+m*rise,Y=sill+n*rise;
-                const sample=panel(id,Math.round(cols/count),n-m,rand);
+                const sample=panel(slot,Math.round(cols/count),n-m,rand);
                 mesh.quad(pt(l,y),pt(r,y),pt(r,Y),pt(l,Y),color,light,sample,j===0?.81:1);
             }
         }

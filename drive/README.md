@@ -84,6 +84,12 @@ Run `node tests/bay-sites.mjs` to check candidate curb groups for clearance. Run
 - Barlow Condensed Bold Italic by the Barlow Project Authors under the [SIL Open Font License](OFL.txt). Three.js r187 under the [MIT license](../vendor/three-0.187.0/LICENSE).
 - Design references included [OpenGame’s Rainforest Sprint HUD](https://opengame.io/gui/set/rainforest-sprint), [Eteru's WebGL cloud effects](https://github.com/SunneV/Eteru-ThreeJS-VFX) and [hierarchical detail in 3D Tiles](https://cesium.com/learn/3d-tiling/tiler-data-formats/). No reference game art or Eteru shaders are shipped.
 
+### Local architecture photographs
+
+The five maps share a [district selection system](districts.js). Each district has a palette of twelve photographs. Neighboring districts share some source material and use different proportions of local housing, shops and office blocks. The districts are approximate areas around local landmarks. Each building uses a stable selection based on its location and height. The photos illustrate the city’s architecture. Individual addresses are approximate. Run `node tests/bay-districts.mjs` to validate all image bounds, credit entries and material selections against the building footprints in each district.
+
+The game loads local photographs on demand and packs them into one 2048 px atlas per city. The same geometry uses procedural materials while the photos load. See the [photographs, authors and license terms](fronts/README.md).
+
 ## Rebuilding the packed assets
 
 Keep downloads outside the repository. Set `ROOT` to the absolute repository root. The map recipe uses Python with osmium, NumPy, Pillow, scipy and Shapely 2.1 or later. The exporter excludes underground buildings and removes footprints touching low shoreline cells or mapped inland water. It trims surface footprints against the full road and bridge widths. Run `python3 drive/tools/clearance.py` from the repository root to recheck the packaged map. From the data directory run
