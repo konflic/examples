@@ -1,4 +1,4 @@
-import {streetLayout,shopAt,snapFixture} from './layout.js';
+import {streetLayout,curbSites,shopAt,snapFixture} from './layout.js';
 import {canopyScale,treeMargin,treeForm,growTree} from './trees.js';
 import {harbor,cranes} from './harbor.js';
 import {trackside} from './trackside.js';
@@ -12,7 +12,7 @@ import {lampHead} from './signals.js';
 import {SIZE,cell,key,terrain,surface,parking,index,random} from './roads.js';
 import {roadMeshHeight} from './road-contact.js';
 import {parkedCar} from './vehicles.js';
-import {furniture,paving,streetSign,stopSign,lanterns,palm} from './streetscape.js';
+import {furniture,curbGroup,paving,streetSign,stopSign,lanterns,palm} from './streetscape.js';
 import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
@@ -330,6 +330,13 @@ function details(mesh,c,i,j,streets,lod,courses){
             }else stopSign(mesh,X,y+2.05,Z,dx*side,dz*side);
         }
     }
+    if(!lod)curbSites(streets,layout,streetHeight,(x,y,z,dx,dz,kind,seed)=>{
+        if(!owns(x,z))return;
+        if(kind==='bench'||kind==='post')return curbItem(x,z,dx,dz,kind);
+        mesh.finish();
+        curbGroup(mesh,x,y,z,dx,dz,kind,seed);
+        shadow(x+.23,z+.37,kind==='board'?.78:1.47,.56,Math.atan2(dz,dx),.34);
+    });
     return grass;
 }
 class TileBatch extends Batch {

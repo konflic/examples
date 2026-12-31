@@ -212,6 +212,47 @@ export function building(mesh,poly,height,lod,roads) {
         if(kind!==2 && belt<roof-.5)mesh.box(mx,belt-.12,mz,len,.22,.42,'#e6d7c7',dx,dz);
         if(len<5) continue;
         const sign=shopAt(mx,mz,Math.min(19,len*.5+8));
+        // Shop windows follow the street grade one display at a time.
+        // Leave the central doorway and its awning unobstructed.
+        if(taper===1 && near.s.type>=4 && near.s.type<8 && near.d>near.s.w/2+2 &&
+            (sign!==undefined || kind===2 || near.s.type>=5 && h>=12)){
+            const offset=sign!==undefined?7:4.7;
+            for(let t=offset;t<len*.5-2;t+=4.5)for(const side of [-1,1]){
+                const u=side*t,px=mx+dx*u,pz=mz+dz*u;
+                const g=wallGrade(px-dx*1.88,pz-dz*1.88,px+dx*1.88,pz+dz*1.88,height);
+                if(g.high-g.low>.8 || g.high+3.1>=roof || g.low<base)continue;
+                const box=(a,y,d,w,b,l,c)=>mesh.box(px+nx*d+dx*a,g.high+y,pz+nz*d+dz*a,w,b,l,c,dx,dz);
+                const display=random(Math.round(px*391+pz*183));
+                const style=Math.floor(display()*4);
+                if(style===3 && sign===undefined)continue;
+                const frame=['#424d56','#80523b','#415e59','#675353'][style];
+                box(0,g.low-g.high-.17,.073,3.98,3.23+g.high-g.low,.16,frame);
+                box(0,.32,.16,3.78,2.52,.04,['#2c4a60','#594643','#32505b','#38394c'][style]);
+                box(0,.26,.23,4,.13,.32,plinth);
+                box(0,2.84,.22,4,.17,.24,accents[sign]||trim);
+                box(0,2.68,.22,3.62,.055,.07,'#ffdea4');
+                for(const a of [-.61,.61])box(a,.36,.19,.072,2.44,.05,'#b2b4ae');
+                if(style===0){
+                    for(let j=0;j<5;j++){
+                        const a=-1.52+j*.75;
+                        box(a,.36,.19,.44,.36+display()*.61,.045,accents[Math.floor(display()*8)]);
+                    }
+                }else if(style===1){
+                    for(const a of [-1.23,0,1.23]){
+                        box(a,1.38,.2,.77,.94,.045,'#f2d6ae');
+                        box(a,1.54,.23,.56,.63,.03,accents[Math.floor(display()*8)]);
+                    }
+                }else if(style===2){
+                    for(let k=0;k<6;k++)box(0,2.51-.16*k,.21,3.71,.075,.05,'#93b7b7');
+                    box(0,.4,.21,3.72,.27,.15,frame);
+                }else{
+                    for(const a of [-1.23,1.23]){
+                        box(a,.27,.29,.71,.63,.41,'#a7644d');
+                        mesh.crown(px+dx*a+nx*.29,g.high+1.26,pz+dz*a+nz*.29,.44,.62,'#72914a',display);
+                    }
+                }
+            }
+        }
         if(!storefront && sign!==undefined && near.s.type<8 && near.d>near.s.w/2+2){
             storefront=true;
             const w=Math.min(len-1,9);

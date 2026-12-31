@@ -180,3 +180,72 @@ export function palm(mesh,x,y,z,seed,scale=1){
         }
     }
 }
+
+// Small groups occupy a single curb reservation. Their long axis always
+// follows the street, leaving the back of the sidewalk open for walking.
+export function curbGroup(m,x,y,z,dx,dz,kind,seed){
+    const start=m.p.length,rand=random(seed);
+    const pos=(u,d)=>[x+dx*u-dz*d,z+dz*u+dx*d];
+    const box=(u,h,d,w,b,l,color)=>{
+        const [X,Z]=pos(u,d);
+        m.box(X,y+h,Z,w,b,l,color,dx,dz);
+    };
+    const metal='#354451',ivory='#ffecd1',wood='#b66f41';
+    if(kind==='news'){
+        for(let i=-1;i<=1;i++){
+            const t=i*.55,color=['#2575a0','#cd4933','#eda421'][i+1];
+            box(t,-.12,0,.13,.61,.16,metal);
+            box(t,.36,0,.51,.73,.41,color);
+            box(t,1.08,0,.54,.07,.45,color);
+            box(t,.51,-.21,.39,.39,.03,ivory);
+            box(t,.78,-.236,.33,.06,.03,metal);
+            box(t,.63,-.236,.29,.04,.03,metal);
+            box(t,.99,-.21,.24,.046,.03,metal);
+        }
+    }else if(kind==='rack'){
+        for(const t of [-.78,0,.78]){
+            for(const d of [-.29,.29])box(t,-.13,d,.063,.95,.063,metal);
+            box(t,.81,0,.064,.068,.64,'#25898e');
+        }
+        // A locked bicycle on the street side.
+        const pt=(u,h)=>[x+dx*u+dz*.4,y+h,z+dz*u-dx*.4];
+        for(const t of [-.55,.55]){
+            const rim=(k,r)=>pt(t+Math.cos(k*Math.PI/6)*r,.36+Math.sin(k*Math.PI/6)*r);
+            for(let k=0;k<12;k++)m.quad(rim(k,.35),rim(k+1,.35),rim(k+1,.29),rim(k,.29),'#232b36');
+            m.quad(pt(t-.03,.36),pt(t+.03,.36),pt(.05,.91),pt(-.05,.91),'#de5929');
+        }
+        box(.05,.38,-.4,1.08,.06,.07,'#e57432');
+        box(.55,.36,-.4,.064,.78,.062,metal);
+        box(.55,1.13,-.4,.07,.06,.37,metal);
+        box(0,.92,-.4,.28,.08,.15,metal);
+    }else if(kind==='board'){
+        const point=(u,h,d)=>[x+dx*u-dz*d,y+h,z+dz*u+dx*d];
+        for(const side of [-1,1]){
+            const front=(u,h)=>point(u,h,side*(.42-.35*h));
+            m.quad(front(-.43,.15),front(.43,.15),front(.43,1.08),front(-.43,1.08),'#214443');
+            for(const t of [-.46,.46])m.quad(front(t-.04,-.06),front(t+.04,-.06),front(t+.04,1.1),front(t-.04,1.1),wood);
+            for(let k=0;k<5;k++){
+                const w=k?.13+rand()*.16:.34,h=.9-k*.14;
+                const mark=(u,v)=>point(u,v,side*(.437-.35*v));
+                m.quad(mark(-w,h),mark(w,h),mark(w,h+.038),mark(-w,h+.038),k?ivory:'#ffb431');
+            }
+        }
+        box(0,1.07,0,1.05,.08,.19,wood);
+    }else{
+        box(0,-.16,0,2.38,.49,.87,'#73675d');
+        box(0,.28,0,2.45,.12,.92,'#eed4ac');
+        box(0,.4,0,2.22,.04,.72,'#59462f');
+        const flowers=['#ffa846','#ed6276','#f5e996','#a78ad1'][seed%4];
+        for(let i=-2;i<=2;i++){
+            const [X,Z]=pos(i*.43,rand()*.2-.1);
+            m.crown(X,y+.52,Z,.34,.18+rand()*.34,i%2?'#597d3c':'#82a740',rand);
+            for(let j=0;j<4;j++){
+                const u=i*.43+rand()*.32-.16,h=.66+rand()*.28,d=rand()*.48-.24;
+                box(u,h,d,.12,.1,.115,flowers);
+            }
+        }
+    }
+    const half=kind==='board'?.19:kind==='bed'?.86:.64;
+    m.obstacles.push(...pos(-half,0),...pos(half,0),.36);
+    m.movable(start,x,y,z,kind==='bed'?'planter':kind==='rack'?'bench':'papers');
+}

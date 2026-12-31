@@ -96,7 +96,7 @@ export function streetLayout(i,j,roads,footprints,driveway){
             }
         }
     }
-    return {reserve,free,clear,sidewalk,bay,controls,fixtures:items.get(key(i,j))||[]};
+    return {reserve,free,clear,sidewalk,onRoad,bay,controls,fixtures:items.get(key(i,j))||[]};
 }
 
 // Place the real street item on the sidewalk corresponding to its mapped
@@ -114,4 +114,33 @@ export function snapFixture({kind,x,z},roads){
     if(s.type>=8 || kind==='picnic' || (s.a && t<10) || (s.b && t>s.len-10))return;
     const out=s.w/2+(['lamp','hydrant','bin'].includes(kind)?.72:1.27);
     return {kind,x:n.px-dz*out,z:n.pz+dx*out,dx,dz};
+}
+
+// Fill the remaining gaps only after transit, trees, traffic controls and
+// mapped fixtures have claimed space. A placement must fit at both ends.
+export function curbSites(streets,layout,height,visit){
+    for(const s of streets){
+        if(!s.start || s.type>=8 || !s.name || s.len<6)continue;
+        const left=Math.max(2,12-s.start.distance),right=s.len-Math.max(2,12-s.end.distance);
+        const count=Math.floor((right-left)/(s.type>=5?7:10));
+        for(const side of [-1,1])for(let n=0;n<count;n++){
+            const t=left+(n+.5)*(right-left)/count;
+            const dx=s.dx*side,dz=s.dz*side,d=s.w/2+1.24;
+            const x=s.x+s.dx*t-dz*d,z=s.z+s.dz*t+dx*d;
+            const seed=Math.abs(Math.imul(s.seed,137)+n*31+side*7);
+            const shop=shopAt(x,z,20);
+            const mix=shop===undefined?(s.type<5?['bed','bench','post']:['rack','news','bed','bench']):
+                ['board','rack','news','bed','board','bench'];
+            const kind=mix[seed%mix.length],r=kind==='board'?.5:kind==='bed'?1.23:1.02;
+            if(!layout.free(x,z,2.35))continue;
+            const y=height(x,z);
+            if(y<.3 || !layout.clear(x,z,r+.3))continue;
+            if([-1,0,1].some(sign=>{
+                const u=x+sign*dx*r,v=z+sign*dz*r;
+                return Math.abs(height(u,v)-y)>.16 || layout.onRoad(u,v,.62) || blocksAccess(u,v,.55);
+            }))continue;
+            layout.reserve(x,z,2.35);
+            visit(x,y,z,dx,dz,kind,seed);
+        }
+    }
 }
