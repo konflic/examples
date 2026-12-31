@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bay Drive · San Francisco</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="drive/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="San Francisco driving simulator"></canvas>
+<header>
+    <div id="brand"><i></i><i></i><i></i>BAY<em>DRIVE</em></div>
+    <nav>
+        <button id="recover" aria-label="Reset car" title="Reset car (R)"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+        <button id="audio" aria-label="Turn sound on" title="Sound (M)">
+            <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg>
+        </button>
+        <button id="camera" aria-label="Change camera" title="Camera (C)">
+            <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button id="pause" aria-label="Pause" title="Pause (P)">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg>
+        </button>
+    </nav>
+</header>
+<section id="location">
+    <canvas id="map" width="420" height="420" aria-label="Nearby streets"></canvas>
+    <div><strong id="street"></strong><small>SAN FRANCISCO, CA</small></div>
+</section>
+<section id="dial">
+    <canvas id="tach" width="520" height="520"></canvas>
+    <div id="gear">1</div>
+    <div id="speed">0</div>
+    <div id="unit">MPH</div>
+    <div id="trip">0.0 MI</div>
+</section>
+<div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Space</kbd> Brake <b></b> <kbd>R</kbd> Reset</div>
+<div id="notice" role="status"></div>
+<div id="touch">
+    <button data-drive="left" aria-label="Left">◀</button><button data-drive="right" aria-label="Right">▶</button>
+    <button data-drive="reverse">REV</button><button data-drive="stop">STOP</button><button data-drive="gas">GO</button>
+</div>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+<dialog>
+    <section class="atlas"><canvas id="city" width="950" height="950" aria-label="San Francisco roads"></canvas><p>Pick a road to start a new drive</p></section>
+    <div><h1>Drive paused</h1>
+    <p>WASD or arrows to drive. Hold S or ↓ to reverse.</p>
+    <p>Space to brake · R to recover · C for camera · M for sound</p>
+    <label>Start a new drive
+        <select id="district">
+            <option value="">Choose a neighborhood</option>
+            <option value="2587,-3537,1.41">Nob Hill</option>
+            <option value="-3301,-5640,-.09">Golden Gate Bridge</option>
+            <option value="1947,-3700,0">Russian Hill via Hyde Street</option>
+            <option value="-4239,-642,1.5">Golden Gate Park</option>
+            <option value="1700,-5210,2.2">Fisherman’s Wharf</option>
+            <option value="1770,1500,3.14">Mission District</option>
+            <option value="-5886,2141,0">Outer Sunset</option>
+        </select>
+    </label>
+    <button id="resume">Resume</button>
+    <footer><span id="backend"></span> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="index.html">Game library</a></footer></div>
+</dialog>
+<div id="loading"><div>BAY<em>DRIVE</em></div><span>Loading San Francisco…</span></div>
+<script type="module" src="drive/game.js"></script>
+</body>
+</html>

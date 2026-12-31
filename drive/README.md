@@ -1,0 +1,43 @@
+# Bay Drive
+
+Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html).
+For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
+
+Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space brakes, R realigns the car with the nearest street, C cycles three views, M toggles engine sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, seven starting locations and a clickable citywide road map. Selecting a location resets the trip.
+
+## City and rendering
+
+The map uses local meters east and south of 37.76° N, 122.44° W. The terrain is 16.384 km square. The street extract includes 2,145 km of centerlines, counting separate carriageways, and 176,089 simplified building footprints. It covers San Francisco and parts of its surroundings. Heights use mapped dimensions or floor counts where present and estimates elsewhere. Street furniture, shop names, parked vehicles and façades are illustrative. Parks mix mapped and generated trees. The city has no moving traffic or pedestrians. The car follows a road corridor with simplified grade, grip, braking and collisions. Tunnels are excluded and most grade-separated roads are flattened. The Golden Gate Bridge has a separate raised surface. This simulation is unsuitable for navigation.
+
+The [Three.js WebGPU renderer](https://threejs.org/manual/en/webgpurenderer.html) selects WebGPU first and falls back to WebGL 2. Use `?webgl` to force the fallback. The compressed city loads once. A module worker decodes the data, builds spatial indexes and generates 160 m tiles on demand. The driver gets full detail nearby, lower resolution terrain and façades further out, then a skyline out to 1.6 km. Different entry and exit distances limit rebuilding near boundaries. Frustum culling, a shared façade atlas, merged geometry, painted shadows and a bounded tile cache limit rendering costs. The renderer caps queued WebGPU frames, scales resolution during motion and skips identical stationary views. The driving step runs at 90 Hz with bounded catch-up.
+
+## Data and assets
+
+- [City database](city.bin) and [road-adjusted terrain](height.bin) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from [BBBike SanFrancisco](https://download.bbbike.org/osm/bbbike/SanFrancisco/) on 2026-12-31. The derivative databases are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The transformation is in [city.py](tools/city.py).
+- Relief uses [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/). United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. See [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- Bridge proportions draw on the Golden Gate Bridge, Highway and Transportation District's [design and construction statistics](https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/). The roadway follows mapped carriageways. The tower positions and suspension curves are approximations.
+- [NVIDIA SimReady Assets](https://huggingface.co/datasets/nvidia/simready-assets), NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The traffic cone and rain-covered trash can were extracted from USD, welded, decimated in Blender, rescaled and recolored.
+- Poly Haven [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) and [Kloofendal 48d Partly Cloudy PureSky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) under [CC0](https://polyhaven.com/license). The sky was downsampled to 4096 pixels wide.
+- Barlow Condensed Bold Italic by the Barlow Project Authors under the [SIL Open Font License](OFL.txt). Three.js r187 under the [MIT license](../vendor/three-0.187.0/LICENSE).
+- Design references included [OpenGame’s Rainforest Sprint HUD](https://opengame.io/gui/set/rainforest-sprint), [Eteru's WebGL cloud effects](https://github.com/SunneV/Eteru-ThreeJS-VFX) and [hierarchical detail in 3D Tiles](https://cesium.com/learn/3d-tiling/tiler-data-formats/). No reference game art or Eteru shaders are shipped.
+
+## Rebuilding the packed assets
+
+Keep downloads outside the repository. Set `ROOT` to the absolute repository root. The map recipe uses Python with osmium, NumPy, Pillow, scipy and shapely. From the data directory run
+
+```sh
+curl -fLO https://download.bbbike.org/osm/bbbike/SanFrancisco/SanFrancisco.osm.pbf
+mv SanFrancisco.osm.pbf sf.pbf
+for x in 653 654 655 656; do
+    for y in 1582 1583 1584; do
+        curl -fL "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/$x/$y.png" -o "$x-$y.png"
+    done
+done
+python3 "$ROOT/drive/tools/city.py" "$ROOT/drive"
+```
+
+The live extract changes over time. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
+
+From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
+
+Run `node tests/bay-drive.mjs` to check the packaged geography, starts, grade response, bridge, steering and collisions.

@@ -1,0 +1,189 @@
+import * as T from '../vendor/three-0.187.0/three.webgpu.js';
+import {SIZE,key,cell,network,terrain,surface} from './roads.js';
+import {goldenGate} from './bridge.js';
+import {atlas} from './architecture.js';
+
+function texture(image) {
+    const t=new T.Texture(image);
+    t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;
+    return t;
+}
+function geometry({position,color,index,uv}){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(position,3));
+    g.setAttribute('uv',new T.BufferAttribute(uv,2));
+    g.setAttribute('color',new T.BufferAttribute(color,3));
+    g.setIndex(new T.BufferAttribute(index,1));
+    return g;
+}
+
+export class World {
+    scene=new T.Scene();
+    tiles=new Map();
+    queue=[];
+    busy=false;
+    revision=0;
+    async init(){
+        const worker=this.worker=new Worker(new URL('./tiles.js',import.meta.url),{type:'module'});
+        const ready=new Promise((resolve,reject)=>{
+            worker.onerror=e=>reject(Error(e.message));
+            worker.onmessage=({data})=>{
+                if(data.error)reject(Error(data.error));
+                else if(data.streets){
+                    this.roads=network(data.streets);
+                    this.rawHeight=terrain(data.data);
+                    this.height=surface(data.data,this.roads);
+                    resolve();
+                } else {
+                    this.receive(data);
+                    this.busy=false;
+                    this.request();
+                }
+            };
+        });
+        this.walls=new T.MeshBasicMaterial({map:texture(atlas()),vertexColors:true,side:T.DoubleSide});
+        this.scene.fog=new T.FogExp2(0xc3deed,.00108);
+        const sky=await new T.TextureLoader().loadAsync('drive/sky.jpg');
+        sky.colorSpace=T.SRGBColorSpace;
+        this.sky=new T.Mesh(new T.SphereGeometry(3600,32,20),
+            new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false,depthWrite:false}));
+        this.sky.rotation.y=.6;
+        this.sky.renderOrder=-10;
+        this.scene.add(this.sky);
+        const water=new T.Mesh(new T.PlaneGeometry(23000,23000),new T.MeshBasicMaterial({color:0x418fa9}));
+        water.rotation.x=-Math.PI/2;water.position.y=-.31;
+        this.scene.add(water);
+        await ready;
+        const bridge=goldenGate(this.roads,this.height);
+        this.drivingHeight=bridge.height;
+        this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
+        const land=new T.PlaneGeometry(16384,16384,48,48);
+        land.rotateX(-Math.PI/2);
+        const p=land.attributes.position;
+        for(let i=0;i<p.count;i++)p.setY(i,this.rawHeight(p.getX(i),p.getZ(i))-75);
+        this.scene.add(new T.Mesh(land,new T.MeshBasicMaterial({color:0x9ca884})));
+    }
+    setReducedDetail(){
+        this.reduced=true;
+        this.last=null;
+        this.scene.fog.density=.00152;
+    }
+    updateVisibility(x,z){
+        for(const group of this.tiles.values()){
+            const {i,j,lod}=group.userData;
+            group.visible=lod!==2 || Math.hypot((i+.5)*SIZE-x,(j+.5)*SIZE-z)<985;
+        }
+    }
+    request(){
+        if(this.busy||!this.queue.length)return;
+        this.busy=true;
+        this.worker.postMessage(this.queue.shift());
+    }
+    release(id){
+        const group=this.tiles.get(id);
+        if(!group)return;
+        for(const m of group.children) {
+            m.geometry.dispose();
+            if(m.material!==this.walls) {
+                m.material.map.image.close();
+                m.material.map.dispose();m.material.dispose();
+            }
+        }
+        this.scene.remove(group);
+        this.tiles.delete(id);
+    }
+    receive({i,j,lod,geo,bitmap}){
+        const id=key(i,j),group=new T.Group();
+        this.release(id);
+        group.userData={i,j,lod};
+        if(geo.index.length)group.add(new T.Mesh(geometry(geo),this.walls));
+        if(bitmap){
+            const n=20;
+            const ground=new T.PlaneGeometry(SIZE,SIZE,n,n);
+            ground.rotateX(-Math.PI/2);
+            ground.translate((i+.5)*SIZE,0,(j+.5)*SIZE);
+            const p=ground.attributes.position,uv=ground.attributes.uv;
+            for(let k=0;k<p.count;k++){
+                p.setY(k,this.height(p.getX(k),p.getZ(k)));
+                uv.setY(k,1-uv.getY(k));
+            }
+            const map=texture(bitmap);
+            map.flipY=false;map.anisotropy=4;
+            group.add(new T.Mesh(ground,new T.MeshBasicMaterial({map})));
+        }
+        this.revision++;
+        this.tiles.set(id,group);
+        if(this.reduced)this.updateVisibility(this.last?.x??0,this.last?.z??0);
+        this.scene.add(group);
+    }
+    stream({x,z,angle}){
+        this.sky.position.set(x,0,z);
+        if(this.last && Math.hypot(x-this.last.x,z-this.last.z)<17 && Math.abs(angle-this.last.angle)<.44)return;
+        this.last={x,z,angle};
+        if(this.reduced)this.updateVisibility(x,z);
+        const jobs=[];
+        for(const [id,g] of this.tiles){
+            const {i,j,lod}=g.userData;
+            const d=Math.hypot((i+.5)*SIZE-x,(j+.5)*SIZE-z);
+            if(d>1790 || d>680 && lod!==2)this.release(id);
+        }
+        // Keep a full ring behind the driver for turns, and prefetch distant skyline in view.
+        for(let i=cell(x)-10;i<=cell(x)+10;i++)for(let j=cell(z)-10;j<=cell(z)+10;j++){
+            const u=(i+.5)*SIZE-x,v=(j+.5)*SIZE-z,d=Math.hypot(u,v);
+            const forward=u*Math.sin(angle)-v*Math.cos(angle);
+            if(d>(this.reduced?1000:1600) || (d>490 && forward<d*.36))continue;
+            const old=this.tiles.get(key(i,j))?.userData.lod;
+            const lod=d<(old===0?216:169)?0:d<(old===1?480:393)?1:2;
+            if(old===lod)continue;
+            jobs.push({i,j,lod,score:lod===2 ? 68+(d-forward)*.48+d*.025 : d-forward*.51+(lod===0?-85:0)});
+        }
+        this.queue=jobs.sort((a,b)=>a.score-b.score);
+        this.request();
+    }
+}
+
+export async function coupe(scene){
+    const parts=await (await fetch('drive/coupe.json')).json();
+    const car=new T.Group();
+    const colors={paint:0xff5911,trim:0x202431,black:0x10121a,chrome:0xa2adba,glass:0x1e3649,
+        red:0xb90920,lamp:0xff3926,defrost:0x535160,alloy:0x667380};
+    const sun=new T.DirectionalLight(0xffebce,2.52);
+    sun.position.set(-5.5,10,-8.4);
+    scene.add(sun,new T.HemisphereLight(0xe4f6ff,0xd3c5bf,1.92));
+    for(const [name,[verts,idx]] of Object.entries(parts)){
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(verts.map(v=>v*.001),3));
+        g.setIndex(idx);g.computeVertexNormals();
+        const material=new T.MeshPhongMaterial({color:colors[name],shininess:65,
+            specular:name==='glass'?0xc9f0ff:name==='paint'?0xffbc76:0x444444});
+        if(name==='lamp')car.lamps=material;
+        car.add(new T.Mesh(g,material));
+    }
+    function panel(w,h,x,y,z,draw,flat=false){
+        const canvas=document.createElement('canvas');
+        canvas.width=512;canvas.height=flat?512:192;
+        draw(canvas.getContext('2d'));
+        const plane=new T.Mesh(new T.PlaneGeometry(w,h),
+            new T.MeshBasicMaterial({map:texture(canvas),transparent:true,depthWrite:false}));
+        plane.position.set(x,y,z);
+        if(flat)plane.rotation.x=-Math.PI/2;
+        car.add(plane);
+    }
+    panel(.536,.17,0,.465,2.249,c=>{
+        c.fillStyle='#fffae9';c.fillRect(0,0,512,192);
+        c.textAlign='center';c.fillStyle='#b42631';c.font='italic bold 48px serif';
+        c.fillText('California',256,46);
+        c.fillStyle='#15284c';c.font='bold 124px sans-serif';c.fillText('BAY 01',256,163);
+    });
+    panel(.41,.069,0,.837,2.245,c=>{
+        c.textAlign='center';c.fillStyle='white';c.font='bold italic 115px sans-serif';
+        c.fillText('V E L O',256,144);
+    });
+    panel(3.9,6.8,.24,.055,.27,c=>{
+        c.filter='blur(19px)';c.fillStyle='#11131ccc';
+        c.fillRect(84,74,332,375);
+        c.fillStyle='#0a0813cc';c.fillRect(90,64,277,348);
+    },true);
+    scene.add(car);
+    return car;
+}
