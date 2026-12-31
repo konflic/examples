@@ -68,6 +68,7 @@ function cityMap(){
 function relocate(x,z,angle){
     car=spawn(world.roads,x,z,angle);
     heading=car.angle;trip=0;
+    world.traffic.cars.length=0;world.traffic.clock=0;
     dialog.close();
     loaded=false;el('loading').style.display='grid';
     world.stream(car);
@@ -201,7 +202,7 @@ function resize(){
     renderer.setPixelRatio(scale*Math.min(devicePixelRatio*1.25,1.65,Math.sqrt(2200000/(innerWidth*innerHeight))));
     renderer.setSize(innerWidth,innerHeight,false);
 }
-let last,elapsed=0,nextHud=0,inFlight=0;
+let last,lastDraw=0,elapsed=0,nextHud=0,inFlight=0;
 let scale=1,frames=0,sample=0,previousFrame;
 function adaptResolution(time){
     if(!sample){sample=time;return;}
@@ -223,6 +224,7 @@ function frame(time){
     if(dialog.open){if(gain)gain.gain.value=0;sample=frames=0;return;}
     elapsed+=dt;
     while(elapsed>=1/90){
+        world.traffic.step(car,1/90);
         if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));
         if(edge>8120 || (car.offroad && world.drivingHeight(car.x,car.z)<-.38)){
@@ -243,9 +245,13 @@ function frame(time){
     if(Math.abs(car.v)>1)adaptResolution(time);
     else sample=frames=0;
     const signature=[car.x,car.z,heading,car.v,car.pitch.toFixed(4),car.roll.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
-    if(previousFrame===signature)return;
+    // Ambient traffic keeps moving while the driver is parked. Limit idle
+    // redraws without slowing the simulation or delaying camera changes.
+    if(previousFrame===signature && (!world.traffic.cars.length || time-lastDraw<50))return;
+    lastDraw=time;
     previousFrame=signature;
     world.visibility.update(view,world.tiles);
+    world.fleet.update(world.traffic.cars,world.drivingHeight,world.visibility);
     renderer.render(world.scene,view);
     if(renderer.backend.isWebGPUBackend){
         inFlight++;

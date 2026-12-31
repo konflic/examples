@@ -3,6 +3,8 @@ import {SIZE,key,cell,network,terrain,surface} from './roads.js';
 import {goldenGate} from './bridge.js';
 import {Visibility,TileVisibility} from './visibility.js';
 import {aheadTiles} from './routes.js';
+import {Traffic} from './traffic.js';
+import {Fleet} from './fleet.js';
 import {atlas} from './architecture.js';
 
 function texture(image) {
@@ -63,6 +65,9 @@ export class World {
         await ready;
         const bridge=goldenGate(this.roads,this.height);
         this.drivingHeight=bridge.height;
+        this.traffic=new Traffic(this.roads);
+        this.fleet=new Fleet(this.walls);
+        this.scene.add(this.fleet);
         this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
         const land=new T.PlaneGeometry(16384,16384,48,48);
         land.rotateX(-Math.PI/2);

@@ -1,4 +1,5 @@
 import {SIZE,cell,key,surface,network,parking,index,random} from './roads.js';
+import {placeVehicle,vehicleGeometry} from './vehicles.js';
 import {Batch,building} from './architecture.js';
 
 const edges=new Map(), blocks=new Map(), shadows=new Map(), green=new Map(), forest=new Map();
@@ -118,45 +119,17 @@ function shade(c,polys){
     }
     c.fill(path);
 }
-function parkedCar(mesh,p,s,color){
+function parkedCar(mesh,p,s){
     const dx=s.dx*p.side,dz=s.dz*p.side;
-    const y=height(p.x,p.z)-.04;
+    const y=height(p.x,p.z);
     const slope=(height(p.x+dx*2,p.z+dz*2)-height(p.x-dx*2,p.z-dz*2))*.25;
     const camber=(height(p.x-dz,p.z+dx)-height(p.x+dz,p.z-dx))*.5;
-    const pt=(t,w,h)=>[p.x+dx*t-dz*w,y+h+t*slope+w*camber,p.z+dz*t+dx*w];
-    const van=p.color<.23;
-    const roof=van?1.67:1.41;
-    const glass='#314658';
-    const body=[[-2.2,.24,.8],[-2.2,.79,.87],[-1.95,.94,.91],
-        [van?-1.89:-1.43,.94,.9],[van?-1.68:-.87,roof,.71],[.53,roof,.72],
-        [1.29,.89,.87],[1.98,.8,.89],[2.18,.61,.8],[2.18,.24,.84]];
-    const point=(k,side)=>pt(body[k][0],side*body[k][2],body[k][1]);
-    for(let k=0;k<body.length-1;k++){
-        const window=k===3||k===5;
-        mesh.quad(point(k,-1),point(k,1),point(k+1,1),point(k+1,-1),window?glass:color,
-            k===0||k===8?.58:1.05);
-    }
-    for(const side of [-1,1]){
-        const v=k=>point(k,side);
-        const light=.63+side*dx*.32;
-        mesh.quad(v(0),v(9),v(8),v(1),color,light);
-        mesh.quad(v(1),v(8),v(7),v(2),color,light*1.1);
-        mesh.quad(v(3),v(6),v(5),v(4),glass,light);
-        mesh.quad(pt(-.23,side*.92,.89),pt(-.1,side*.92,.89),pt(-.1,side*.74,roof),pt(-.23,side*.74,roof),color);
-        for(const t of [-1.4,1.42]){
-            for(let k=0;k<10;k++){
-                const at=(a,r)=>pt(t+Math.sin(a*Math.PI/5)*r,side*.943,.335+Math.cos(a*Math.PI/5)*r);
-                mesh.quad(at(k,.343),at(k+1,.343),at(k+1,.194),at(k,.194),'#141a21');
-                mesh.quad(at(k,.194),at(k+1,.194),at(k+1,0),at(k,0),'#828890',k%2?.62:1);
-            }
-        }
-        mesh.quad(pt(-2.21,side*.36,.53),pt(-2.21,side*.83,.53),
-            pt(-2.21,side*.83,.75),pt(-2.21,side*.36,.75),'#da3136');
-        mesh.quad(pt(2.2,side*.36,.49),pt(2.2,side*.78,.49),
-            pt(2.2,side*.78,.62),pt(2.2,side*.36,.62),'#eaf3f3');
-    }
-    mesh.quad(pt(-2.22,-.23,.42),pt(-2.22,.23,.42),pt(-2.22,.23,.56),pt(-2.22,-.23,.56),'#ece0cc');
-    mesh.quad(pt(2.2,-.37,.31),pt(2.2,.37,.31),pt(2.2,.37,.61),pt(2.2,-.37,.61),'#162130');
+    const model=vehicleGeometry(Math.floor(p.color*12));
+    const offset=mesh.p.length;
+    placeVehicle(mesh.p,offset,model.position,p.x,y,p.z,dx,dz,slope,camber);
+    mesh.c.push(...model.color);
+    mesh.uv.push(...model.uv);
+    for(const n of model.index)mesh.idx.push(offset/3+n);
 }
 
 function contains(p,x,z){
@@ -227,7 +200,7 @@ function details(mesh,c,i,j,streets,lod){
             if(!owns(p.x,p.z))continue;
             mesh.finish();
             const color=['#acc2ce','#3a556c','#f0eadc','#bf4830','#6c8899','#374350','#e5b752','#529390'][Math.floor(p.color*8)];
-            if(!lod){parkedCar(mesh,p,s,color);continue;}
+            if(!lod){parkedCar(mesh,p,s);continue;}
             const box=(t,h,l,r,d,col)=>mesh.box(p.x+dx*t*p.side,height(p.x,p.z)+h,p.z+dz*t*p.side,l,r,d,col,dx,dz);
             box(0,.18,4.34,.73,1.86,color);
             box(-.15,.88,2.74,.56,1.68,'#304151');
