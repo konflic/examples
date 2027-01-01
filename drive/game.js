@@ -43,8 +43,8 @@ const view=new T.PerspectiveCamera(57,1,.13,4500);
 let renderer,model,car,tuning,trip=0,mode=0,heading,noticeTimer,loaded=false;
 const held=new Map(),taps=new Set();
 const bindings={KeyW:'gas',ArrowUp:'gas',KeyS:'reverse',ArrowDown:'reverse',
-    KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'stop',
-    ShiftLeft:'handbrake',ShiftRight:'handbrake',KeyH:'handbrake'};
+    KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',
+    ShiftLeft:'stop',ShiftRight:'stop',Space:'handbrake',KeyH:'handbrake'};
 const standingBrake=k=>k==='stop';
 const pressed=k=>taps.has(k)||[...held.values()].includes(k);
 
