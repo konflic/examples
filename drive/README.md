@@ -1,13 +1,15 @@
 # Bay Drive
 
-Bay Drive requires WebGPU. Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html) in a browser with hardware acceleration enabled.
+Bay Drive is a desktop game. It requires WebGPU, a keyboard and a mouse or trackpad. Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html) in a browser with hardware acceleration enabled.
 For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
 
-Choose **Circuits** on the driving screen, or press **P** and use **City or circuit** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
+Choose a city or racing circuit on the opening screen. The game starts WebGPU and loads the world only after you choose. A direct link to a location skips the menu.
+
+While driving, choose **Circuits** or press **P** and use **City or circuit** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
 
 All five maps include surface roads, elevated roads, tunnels and selected rail services. They use regional signs and building styles. Landmark shapes are approximate. Tuning garages, drift courses and custom suspension bridges are specific to San Francisco.
 
-Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Either Shift key operates the foot brake. Space or H pulls the handbrake. R returns the car to the last safe street, C cycles camera views, V toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, starting points and a clickable citywide road map. The orange arrow shows the car’s heading. Fast travel resets the trip.
+Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Either Shift key operates the foot brake. Space or H pulls the handbrake. R returns the car to the last safe street, C cycles camera views, V toggles sound and P pauses. The pause menu shows the active renderer, starting points and a clickable citywide road map. The orange arrow shows the car’s heading. Fast travel resets the trip.
 
 Press **M** or click the minimap to pause and open the map around your car. Scroll over the map to zoom at the pointer or use the + and − buttons. Drag to pan. **My car** recenters the map, **Full city** fits the entire area and M returns to driving.
 
@@ -37,9 +39,9 @@ The [WebGPU lighting pass](lighting.js) samples nearby streets, traffic and sky 
 
 ## Sliding and recovery
 
-Try a broad turn at 30–40 mph. Tap Space, H or the touch DRIFT button while steering. Release the handbrake and apply throttle to keep the rear sliding. Ease off the throttle and briefly steer toward the sliding rear wheels to recover. Unwind the steering as the car straightens. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
+Try a broad turn at 30–40 mph. Tap Space or H while steering. Release the handbrake and apply throttle to keep the rear sliding. Ease off the throttle and briefly steer toward the sliding rear wheels to recover. Unwind the steering as the car straightens. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
 
-For a standing burnout, stop on pavement and hold **Shift + W** together, or hold **STOP + GO** on touch. Release the brake to launch. At speed, Shift still slows the whole car. **Space** locks the rear wheels for a handbrake turn.
+For a standing burnout, stop on pavement and hold **Shift + W** together. Release the brake to launch. At speed, Shift still slows the whole car. **Space** locks the rear wheels for a handbrake turn.
 
 [The handling model](dynamics.js) uses separate front and rear slip angles, longitudinal load transfer and a shared limit for acceleration, braking and lateral grip at each axle. Power goes to the rear wheels. The handbrake locks those wheels while the front wheels can still steer. A short tap engages it for about a quarter second. Steering self-aligns during a slide to help with digital inputs. Excess torque spins the driven axle when the tires run out of grip. As they hook up again, the spinning wheels transfer momentum back into the car. The rev counter and engine note follow the extra tread speed. See the [vehicle engine comparison](tools/vehicle-bench/README.md) for the test results and sources.
 

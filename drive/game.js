@@ -24,8 +24,6 @@ const tracks=new Tracks(), smoke=new TireSmoke();
 const el=id=>document.getElementById(id);
 let home=region.start;
 document.title='Bay Drive · '+region.name;
-el('loadStatus').textContent='Loading '+region.name+'…';
-el('retry').onclick=()=>location.reload();
 el('view').setAttribute('aria-label',region.name+' driving simulator');
 el('city').setAttribute('aria-label',region.name+' roads');
 if(!sanFrancisco){
@@ -64,7 +62,7 @@ function openShop(){
     if(!loaded || tuning.active)return;
     if(!atWorkshop(car)){
         if(!dialog.open)pause();
-        dialog.querySelector('h1').textContent='Motor Works';
+        dialog.querySelector('.settings h1').textContent='Motor Works';
         el('district').focus();
         return;
     }
@@ -79,7 +77,7 @@ function showMap(large){
     held.clear();taps.clear();car.pull=0;silence();
     dialog.classList.remove('picker');
     dialog.classList.toggle('mapOnly',large);
-    dialog.querySelector('h1').textContent='Drive paused';
+    dialog.querySelector('.settings h1').textContent='Drive paused';
     drives.open(large);
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
@@ -186,16 +184,7 @@ function controls(catalog){
         if(loaded && !tuning.active && Math.hypot(car.v,car.slip)>.2 && !dialog.open)pause();
         silence();
     });
-    document.querySelectorAll('[data-drive]').forEach(button=>{
-        button.onpointerdown=e=>{
-            button.setPointerCapture(e.pointerId);
-            held.set(e.pointerId,button.dataset.drive);
-            taps.add(button.dataset.drive);
-        };
-        button.onlostpointercapture=e=>held.delete(e.pointerId);
-    });
     el('customize').onclick=el('enterShop').onclick=openShop;
-    el('recover').onclick=reset;
     el('camera').onclick=camera;el('pause').onclick=pause;el('resume').onclick=pause;
     el('audio').onclick=sound;
     el('district').onchange=e=>{

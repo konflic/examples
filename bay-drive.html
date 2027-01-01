@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bay Drive · San Francisco</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bay Drive</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="drive/style.css">
 <link rel="stylesheet" href="drive/tuning.css">
 </head>
 <body>
-<canvas id="view" aria-label="San Francisco driving simulator"></canvas>
+<canvas id="view" aria-label="Driving simulator"></canvas>
 <header>
     <div id="brand"><i></i><i></i><i></i>BAY<em>DRIVE</em></div>
     <nav>
@@ -17,7 +17,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h16v12H4"/><path fill="currentColor" stroke="none" d="M4 4h4v4H4zM12 4h4v4h-4zM8 8h4v4H8zM16 8h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4z"/></svg>
             <span>Circuits</span>
         </button>
-        <button id="recover" aria-label="Reset car" title="Reset car (R)"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
         <button id="audio" aria-label="Turn sound on" title="Sound (V)">
             <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg>
         </button>
@@ -36,7 +35,7 @@
 <div id="routeInfo" hidden></div>
 <section id="location">
     <canvas id="map" width="420" height="420" role="button" tabindex="0" aria-label="Open city map" title="City map (M)"></canvas>
-    <div><strong id="street"></strong><small id="cityLabel">SAN FRANCISCO, CA</small></div>
+    <div><strong id="street"></strong><small id="cityLabel"></small></div>
 </section>
 <section id="dial">
     <canvas id="tach" width="520" height="520"></canvas>
@@ -47,17 +46,17 @@
 </section>
 <div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Shift</kbd> Brake <b></b> <kbd>Space</kbd> Handbrake <b></b> <kbd>R</kbd> Reset <b></b> <kbd>M</kbd> Map</div>
 <div id="notice" role="status"></div>
-<div id="touch">
-    <button data-drive="left" aria-label="Left">◀</button><button data-drive="right" aria-label="Right">▶</button>
-    <button data-drive="reverse">REV</button><button data-drive="stop">STOP</button><button data-drive="handbrake" aria-label="Handbrake">DRIFT</button><button data-drive="gas">GO</button>
-</div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <dialog>
     <div id="picker">
+        <div id="welcome"><h1>Choose a location</h1></div>
         <div class="pickerTop"><h2>Racing circuits</h2><button id="closePicker" aria-label="Back to drive">×</button></div>
         <div id="rings" class="choices"></div>
-        <h2>City drives</h2>
-        <div id="freeDrive" class="choices"></div>
+        <div id="cities">
+            <h2>City drives</h2>
+            <div id="freeDrive" class="choices"></div>
+        </div>
+        <footer id="locationLinks"><a href="index.html">Game library</a> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></footer>
     </div>
     <section class="atlas">
         <div class="mapTitle"><strong id="mapTitle">City map</strong><button id="mapResume">Back to drive <kbd>M</kbd></button></div>
@@ -65,7 +64,7 @@
             <div class="mapRoute">
                 <select id="mapAction" aria-label="Map click action"><option value="route">Place waypoint</option><option value="travel">Fast travel</option></select><button id="clearRoute" hidden>Clear route</button>
             </div>
-            <canvas id="city" width="950" height="950" aria-label="San Francisco roads"></canvas>
+            <canvas id="city" width="950" height="950" aria-label="Road map"></canvas>
             <div class="mapTools">
                 <button id="mapOut" aria-label="Zoom out on map">−</button>
                 <output id="zoomLevel">1.0×</output>
@@ -158,9 +157,11 @@
 </main>
 <div id="loading">
     <div>BAY<em>DRIVE</em></div>
-    <span id="loadStatus" role="status">Loading San Francisco…</span>
+    <span id="loadStatus" role="status"></span>
     <button id="retry" hidden>Retry</button>
+    <a href="bay-drive.html">Choose another location</a>
+    <a id="library" href="index.html" hidden>Game library</a>
 </div>
-<script type="module" src="drive/game.js"></script>
+<script type="module" src="drive/start.js"></script>
 </body>
 </html>

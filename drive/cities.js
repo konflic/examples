@@ -33,7 +33,9 @@ export const venues={
 };
 const requested=new URLSearchParams(globalThis.location?.search).get('city');
 export const circuit=Object.hasOwn(venues,requested);
-export const cityId=circuit || Object.hasOwn(cities,requested)?requested:'sf';
+export const selected=circuit || Object.hasOwn(cities,requested)?requested:null;
+// The SF tile worker and offline tools can run without a query string.
+export const cityId=selected??'sf';
 export const region=circuit?venues[cityId]:cities[cityId],sanFrancisco=cityId==='sf';
 export const hand=region.left?-1:1;
 export const mapFolder=sanFrancisco||circuit?'':'maps/'+region.folder+'/';

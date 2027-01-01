@@ -20,7 +20,7 @@ export function integrate(car,keys,grade,dt){
     const direction=Number(keys('right'))-Number(keys('left'));
     const {v,slip,yaw}=car,speed=Math.abs(v),grip=car.offroad ? .55 : car.runoff ? .82 : 1;
     const brake=keys('stop'),opposing=throttle*v<0;
-    // Even a single touch tick gives the lever time to engage. Longer
+    // Even a one-tick key press gives the lever time to engage. Longer
     // holds release immediately into the normal pressure decay.
     if(keys('handbrake')){
         if(!car.pull)car.pull=.24;
