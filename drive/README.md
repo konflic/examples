@@ -5,7 +5,7 @@ For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repositor
 
 Choose a city, racing circuit or the [proving ground](../bay-drive.html?city=proving) on the opening screen. The game starts WebGPU and loads the world only after you choose. A direct link to a location skips the menu.
 
-While driving, choose **Circuits** or press **P** and use **City or circuit** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
+While driving, choose **Locations** or press **P** and use **City or circuit** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
 
 All five maps include surface roads, elevated roads, tunnels and selected rail services. They use regional signs and building styles. Landmark shapes are approximate. Tuning garages, drift courses and custom suspension bridges are specific to San Francisco.
 
@@ -17,18 +17,20 @@ With **Place waypoint** selected, click a road to plan a drive. Follow the cyan 
 
 ## Vehicle physics and proving ground
 
-Select **Physics** at startup or **P → Vehicle physics** during a drive. The browser remembers your choice. Bay Drive is the default. Jolt, Rapier and Cannon-es each run their own four-wheel vehicle controller, loaded only when selected or tested. They solve tire forces and chassis motion on a local flat surface. Bay Drive still handles slopes, terrain height, visible suspension movement and world collisions. See [controller details and licenses](engines/README.md) for the differences.
+Choose a **Physics engine** on the opening screen, in **Locations** or after pressing **P**. The orange button marks the current engine. The browser remembers your choice. Bay Drive is the default. Jolt, Rapier and Cannon-es each run their own four-wheel vehicle controller, loaded only when selected or tested. They solve tire forces and chassis motion on a local flat surface. Bay Drive still handles slopes, terrain height, visible suspension movement and world collisions. See [controller details and licenses](engines/README.md) for the differences.
 
-Open the **Proving ground** to drive with your saved tune. Change engines in the upper left to restart the same exercise. **R** resets the car and cones. **M** opens the course map.
+**Corner assist** starts enabled. Hold W and steer through a corner. The car eases off the throttle as you turn, then restores power as it straightens. Brake before fast or tight bends. Using the handbrake to start a drift temporarily bypasses the assist. For full throttle throughout a turn, uncheck **Corner assist** in the pause menu. This setting is also saved.
+
+Choose any **Proving ground** station directly on the opening screen or in **Locations** to drive with your saved tune. Change engines in the upper left to restart the same exercise. **R** resets the car and cones. **M** opens the course map.
 
 | Key | Exercise | What to try |
 | --- | --- | --- |
-| **1** | Brake strip | Hold W to 60 mph. Release W and hold Shift until stopped. Check the launch time, brake entry speed and stopping distance. |
-| **2** | Slalom | Enter at 25 mph, pass the first cone on the right, then alternate. Check your time, hits and missed gates. |
-| **3** | Lane change | Follow the green line at 40 mph. Compare how easily you can straighten the car after each steering reversal. |
-| **4** | Skidpads | Follow each 40 m radius line at the same speed. Compare lateral acceleration and when the car runs wide. The blue surface uses 55% grip. |
+| **1** | [Brake strip](../bay-drive.html?city=proving&station=1) | Hold W to 60 mph. Release W and hold Shift until stopped. Check the launch time, brake entry speed and stopping distance. |
+| **2** | [Slalom](../bay-drive.html?city=proving&station=2) | Enter at 25 mph, pass the first cone on the right, then alternate. Check your time, hits and missed gates. |
+| **3** | [Lane change](../bay-drive.html?city=proving&station=3) | Follow the green line at 40 mph. Compare how easily you can straighten the car after each steering reversal. |
+| **4** | [Skidpads](../bay-drive.html?city=proving&station=4) | Follow each 40 m radius line at the same speed. Compare lateral acceleration and when the car runs wide. The blue surface uses 55% grip. |
 
-**Compare** runs all four engines with identical timed inputs and stock tuning in separate simulations. It shows acceleration, braking distances and a chart of how quickly the car rotates after you steer, reverse and release. Click an engine name in the table to drive it. See [measurements and test methods](tools/vehicle-bench/README.md) for the controls and limitations.
+**Compare** runs all four engines with identical timed inputs and stock tuning in separate simulations. The 90° turn column shows how much forward space the car uses with your current Corner assist setting. You can also see acceleration, braking distances and a chart of how quickly the car rotates after you steer, reverse and release. Click an engine name in the table to drive it. See [measurements and test methods](tools/vehicle-bench/README.md) for the controls and limitations.
 
 ## Racing circuits
 

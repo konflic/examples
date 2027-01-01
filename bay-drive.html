@@ -13,9 +13,9 @@
 <header>
     <div id="brand"><i></i><i></i><i></i>BAY<em>DRIVE</em></div>
     <nav>
-        <button id="circuits" title="Choose a circuit or city" aria-label="Circuits and cities">
+        <button id="circuits" title="Choose a city, circuit or proving ground station" aria-label="Locations">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h16v12H4"/><path fill="currentColor" stroke="none" d="M4 4h4v4H4zM12 4h4v4h-4zM8 8h4v4H8zM16 8h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4z"/></svg>
-            <span>Circuits</span>
+            <span>Locations</span>
         </button>
         <button id="audio" aria-label="Turn sound on" title="Sound (V)">
             <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg>
@@ -63,21 +63,21 @@
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <dialog id="pauseMenu">
     <div id="picker">
-        <div id="welcome">
-            <h1>Choose a location</h1>
-            <label>Physics <select id="startPhysics"></select></label>
-            <button id="openPractice">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 10.5 3h3L19 19M3 19h18v2H3ZM9 8h6M7 14h10"/></svg>
-                Proving ground
-            </button>
+        <div id="welcome"><h1>Choose a location</h1></div>
+        <div class="pickerTop">
+            <h2>Racing circuits</h2>
+            <div class="physicsChoice" id="enginePicker">Physics engine
+                <div class="engineSwitch" id="startPhysics" role="group" aria-label="Physics engine"></div>
+            </div>
+            <button id="closePicker" aria-label="Back to drive">×</button>
         </div>
-        <div class="pickerTop"><h2>Racing circuits</h2><button id="closePicker" aria-label="Back to drive">×</button></div>
+        <output id="pickerPhysicsStatus" role="status"></output>
         <div id="rings" class="choices"></div>
         <div id="cities">
             <h2>City drives</h2>
             <div id="freeDrive" class="choices"></div>
         </div>
-        <button id="practiceLink">Proving ground</button>
+        <div id="practiceMenu" class="choices"><h2>Proving ground</h2></div>
         <footer id="locationLinks"><a href="index.html">Game library</a> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></footer>
     </div>
     <section class="atlas">
@@ -108,7 +108,12 @@
     <p>WASD or arrows to drive · Shift to brake · Space to drift</p>
     <p id="burnoutHint">Hold Shift + W at rest for a burnout</p>
     <p>R to recover · C for camera · M for map · V for sound</p>
-    <label class="physicsChoice">Vehicle physics <select id="physics"></select></label>
+    <div class="physicsChoice">
+        <div class="physicsHeading">Physics engine
+            <label title="Ease off power in tight turns"><input id="cornerAssist" type="checkbox" checked>Corner assist</label>
+        </div>
+        <div class="engineSwitch" id="physics" role="group" aria-label="Physics engine"></div>
+    </div>
     <output id="physicsStatus" role="status"></output>
     <fieldset id="graphics"><legend>Graphics settings</legend>
         <label><span>Real-time reflections<small>Car paint, windows and body kits</small></span><input type="checkbox" id="reflections" role="switch"></label>
@@ -161,13 +166,13 @@
 </dialog>
 <dialog id="comparison" aria-labelledby="compareTitle">
     <div class="pickerTop"><h1 id="compareTitle">Handling comparison</h1><button id="closeTest" aria-label="Back to test track">×</button></div>
-    <p>Each engine runs the same inputs with stock tuning. Choose an engine below to try it with your car.</p>
+    <p>Each engine runs the same inputs with stock tuning. Choose an engine below to drive it.</p>
     <table>
-        <thead><tr><th>Physics</th><th>0–60 mph</th><th>70–0 dry</th><th>70–0 wet</th><th>Turn-in</th><th>Reversal</th></tr></thead>
+        <thead><tr><th>Physics</th><th>0–60 mph</th><th>70–0 dry</th><th>70–0 wet</th><th>90° turn</th><th>Turn-in</th><th>Reversal</th></tr></thead>
         <tbody id="results"></tbody>
     </table>
     <canvas id="response" width="1440" height="390" aria-label="Yaw rate over time for a right, left and release steering test"></canvas>
-    <p>At 40 mph, steer right for 0.4 s, left for 0.4 s, then release. Turn-in measures time to 10°/s of yaw. Reversal measures time from pressing left to crossing zero.</p>
+    <p>The 90° turn measures forward space used when holding W + D from 20 mph. The chart shows a separate test at 40 mph. Turn-in is time to 10°/s of yaw. Reversal is time from pressing left to crossing zero.</p>
     <p id="runStatus" role="status"></p>
 </dialog>
 <button id="enterShop" hidden>Enter Motor Works · T</button>

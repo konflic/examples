@@ -4,6 +4,7 @@ import {drive,network,spawn} from './roads.js';
 const dt=1/90, mph=.44704, degrees=180/Math.PI;
 const flat=()=>2;
 const gas=k=>k==='gas',stop=k=>k==='stop';
+const fullRight=k=>k==='gas'||k==='right';
 
 // Open-loop inputs, no driving AI or teleporting during a measurement.
 // Use a separate flat strip so the player's tune, cones, current speed
@@ -30,6 +31,17 @@ export async function measure(id){
         }
         return null;
     }
+    // Measure the forward space used by the car centre. A sliding car
+    // can point down the side street while still travelling straight.
+    function corner(assisted){
+        const car=start(20);
+        car.cornerAssist=assisted;
+        for(let i=0;i<8*90;i++){
+            drive(car,fullRight,roads,flat,dt);
+            if(car.angle+Math.atan2(car.slip,car.v)>=Math.PI/2)return -car.z;
+        }
+        return null;
+    }
     try{
         const acceleration=launch(),dry=brake(1),wet=brake(wetGrip);
         const car=start(40),samples=[0];
@@ -42,7 +54,7 @@ export async function measure(id){
             if(i<36 && turn===null && yaw>=10)turn=(i+1)*dt;
             if(i>=36 && reversal===null && samples[36]>0 && yaw<=0)reversal=(i-35)*dt;
         }
-        return {acceleration,dry,wet,turn,reversal,samples};
+        return {acceleration,dry,wet,turn,reversal,samples,assisted:corner(true),manual:corner(false)};
     }finally{
         engine.dispose?.();
     }

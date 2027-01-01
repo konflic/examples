@@ -31,8 +31,11 @@ export const venues={
     melbourne:{name:'Melbourne',country:'Australia',tint:'#1669a2'},
     baku:{name:'Baku',country:'Azerbaijan',tint:'#00899a'}
 };
-const requested=new URLSearchParams(globalThis.location?.search).get('city');
+export const stationNames=['Brake strip','Slalom','Lane change','Skidpads'];
+const query=new URLSearchParams(globalThis.location?.search),requested=query.get('city');
 export const practice=requested==='proving';
+const station=Number(query.get('station'));
+export const initialStation=practice && Number.isInteger(station) && station>=1 && station<=stationNames.length?station-1:0;
 export const circuit=Object.hasOwn(venues,requested);
 export const selected=practice || circuit || Object.hasOwn(cities,requested)?requested:null;
 // The SF tile worker and offline tools can run without a query string.

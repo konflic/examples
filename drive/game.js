@@ -1,6 +1,6 @@
 import {selector} from './selector.js';
-import {circuit,practice,region,sanFrancisco,destinations} from './cities.js';
-import {vehicle,engines,engineOptions,preference,remember} from './physics.js';
+import {circuit,practice,initialStation,region,sanFrancisco,destinations} from './cities.js';
+import {vehicle,engines,engineButtons,preference,remember} from './physics.js';
 import {supercar,poseWheel,finishCars} from './supercar.js';
 import {Tuning} from './tuning.js';
 import {circuits,timeLap,stopwatch} from './circuits.js';
@@ -49,7 +49,7 @@ if(practice){
     el('map').title='Proving ground map (M)';
     el('workshopHint').textContent='Press 1–4 to change stations. R restarts your run. Compare runs the same tests with each physics engine.';
 }
-const world=new World(), dialog=el('pauseMenu');
+const world=new World(), dialog=el('pauseMenu'), assist=el('cornerAssist');
 let controller={id:'bay'},switching=false;
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
 const view=new T.PerspectiveCamera(57,1,.13,4500);
@@ -66,11 +66,24 @@ function notify(msg){
     clearTimeout(noticeTimer);
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
 }
+const engineMenus=[],quickEngine=el('testPhysics');
+function showEngine(pending){
+    for(const render of engineMenus)render(controller.id,pending);
+    quickEngine.value=pending??controller.id;
+    quickEngine.disabled=Boolean(pending);
+}
+function engineStatus(message){
+    el('physicsStatus').textContent=el('pickerPhysicsStatus').textContent=message;
+    if(message)notify(message);
+}
 async function switchEngine(id){
-    if(switching || controller.id===id)return;
+    if(switching)return;
+    engineStatus('');
+    if(controller.id===id)return;
     switching=true;
-    const selects=[el('physics'),el('testPhysics')];
-    for(const select of selects)select.disabled=true;
+    showEngine(id);
+    // A location click may navigate before the new runtime finishes loading.
+    remember(id);
     held.clear();taps.clear();silence();
     try{
         const next=await vehicle(id);
@@ -83,7 +96,7 @@ async function switchEngine(id){
                     console.error(error);
                     car.solve=null;
                     switchEngine('bay');
-                    el('physicsStatus').textContent=engines[id]+' stopped responding. Switched to Bay Drive.';
+                    engineStatus(engines[id]+' stopped responding. Switched to Bay Drive.');
                 }
             };
         }
@@ -98,18 +111,13 @@ async function switchEngine(id){
             if(practice)drives.restart(undefined,dialog.open);
             notify(engines[id]+' physics');
         }
-        remember(id);
     }catch(error){
         console.error(error);
         remember(controller.id);
-        el('physicsStatus').textContent='Could not load '+engines[id]+'. Using '+engines[controller.id]+'.';
-        notify(el('physicsStatus').textContent);
+        engineStatus('Could not load '+engines[id]+'. Using '+engines[controller.id]+'.');
     }finally{
         switching=false;
-        for(const select of selects){
-            select.value=controller.id;
-            select.disabled=false;
-        }
+        showEngine();
     }
 }
 function openShop(){
@@ -203,15 +211,14 @@ function relocate(x,z,angle,exact=false,keepPaused=false){
     world.stream(car);
 }
 async function controls(catalog){
-    selector(dialog,pause);
-    for(const select of [el('physics'),el('testPhysics')]){
-        engineOptions(select,controller.id);
-        select.onchange=()=>{
-            select.blur();
-            el('physicsStatus').textContent='';
-            switchEngine(select.value);
-        };
-    }
+    selector(dialog,pause,index=>drives.restart(index));
+    for(const id of ['physics','startPhysics'])engineMenus.push(engineButtons(el(id),switchEngine));
+    for(const [id,name] of Object.entries(engines))quickEngine.add(new Option(name,id));
+    quickEngine.onchange=()=>{
+        quickEngine.blur();
+        switchEngine(quickEngine.value);
+    };
+    showEngine();
     atlas=new Atlas(el('city'),world,[
         ...(world.stations||[]).map(({spawn:[x,z]},i)=>({x,z,label:String(i+1),go:()=>drives.restart(i)})),
         ...circuits.map((course,i)=>({x:course.spawn[0],z:course.spawn[1],label:String(i+1),go:()=>drives.routing?drives.pick(...course.entry[0],110):relocate(...course.spawn)})),
@@ -231,6 +238,10 @@ async function controls(catalog){
         }
     };
     new ResizeObserver(()=>{if(dialog.open)atlas.request();}).observe(el('city'));
+    try{assist.checked=localStorage.getItem('bay-drive.corner-assist')!=='off';}catch{}
+    assist.onchange=()=>{
+        try{localStorage.setItem('bay-drive.corner-assist',assist.checked?'on':'off');}catch{}
+    };
     for(const key of ['reflections','shadows']){
         const box=el(key);
         box.checked=world.lighting.options[key];
@@ -479,6 +490,7 @@ function frame(time){
     }
     if(dialog.open||switching||el('comparison').open){sample=frames=0;return;}
     world.transit?.update(car,world.height,world.traffic.time,!!drives.race);
+    car.cornerAssist=assist.checked;
     elapsed+=dt;
     while(elapsed>=1/90){
         if(!drives.race)world.traffic?.step(car,1/90);
@@ -574,7 +586,7 @@ async function start(){
     finishCars([gt,sport]);
     world.scene.add(tracks,smoke);
     if(practice){
-        home=world.stations[0].spawn;
+        home=world.stations[initialStation].spawn;
         el('district').replaceChildren(...world.stations.map(({name},i)=>new Option(name,String(i))));
     }else if(circuit){
         const p=world.track.point(0);

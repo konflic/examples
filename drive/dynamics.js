@@ -10,10 +10,15 @@ const coupling=1400*radius**2/5.5;
 
 export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
+        cornerAssist:true,manualSlide:false,
         pitchTarget:0,rollTarget:0,heave:0,normal:1,suspension:null,
         frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,pull:0,wheelspin:0,slipPower:0,
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0}))};
 }
+
+// Keep full parking lock available at walking pace. At road speed the
+// steering angle needed for a given lateral acceleration falls with v².
+export const steeringLock=v=>.62/(1+.008*v*v);
 
 export function steering(car,keys,dt){
     const direction=Number(keys('right'))-Number(keys('left'));
@@ -24,14 +29,38 @@ export function steering(car,keys,dt){
     const rate=(direction?12:20)+4*fast;
     car.steer=approach(car.steer,direction,rate,dt);
     const travel=car.steer*(.8+.2*car.steer*car.steer);
-    const lock=.54*(car.setup?.steering??100)/100/(1+.007*speed*speed);
+    const lock=steeringLock(speed)*(car.setup?.steering??100)/100;
     // Align toward the velocity during a slide. Give the driver extra
     // lock under power or rear-wheel lockup, fading out on lift-off.
     const beta=Math.atan2(slip,Math.max(3,speed));
-    const assist=unit((Math.abs(beta)-.035)/.24)*unit((v-4)/6);
+    // At low speed the centre of the car moves sideways in a normal
+    // tight turn. Only countersteer when the rear is actually sliding.
+    const align=Math.max(unit((v-8)/6),unit((Math.abs(car.rearSlip)-.03)/.08));
+    const assist=unit((Math.abs(beta)-.035)/.24)*unit((v-4)/6)*align;
     const extra=.22*unit(8*car.load+Math.abs(car.wheelspin)/4+car.handbrake);
     car.lock=limit(travel*(lock+extra*assist)+assist*beta*.94,.62);
     return assist;
+}
+
+// A held keyboard accelerator asks for full torque even while the tires
+// are busy turning. Ease off progressively as the rack winds up. Keep
+// taps, hill starts, reverse and intentional handbrake slides independent.
+export function cornerThrottle(car,hand){
+    if(hand)car.manualSlide=true;
+    else if(!car.drifting && car.handbrake<.1 && Math.abs(car.rearSlip)<.1)car.manualSlide=false;
+    if(!car.cornerAssist || car.manualSlide || car.v<4)return 1;
+    const demand=unit((Math.abs(car.steer)-.25)/.75);
+    // Let torque back in as the car straightens, even if the driver
+    // released the steering key much faster than the chassis can settle.
+    const lateral=unit(Math.abs(car.v*car.yaw)/9.81);
+    return 1-.83*unit((car.v-4)/4)*Math.max(demand*demand,lateral);
+}
+
+// At parking speeds the centre of the chassis arcs sideways even when
+// the rear tires are rolling cleanly. Require slip at the rear axle too.
+export function drifting(car){
+    return car.v>4 && Math.abs(car.rearSlip)>(car.drifting?.06:.1) &&
+        Math.abs(Math.atan2(car.slip,car.v))>(car.drifting?.105:.18);
 }
 
 // Deceleration in m/s². Power tapers with speed. On lift-off use engine
@@ -61,7 +90,6 @@ export function integrate(car,keys,grade,dt){
     // chassis rotates. A minimum rolling speed keeps slip stable at a crawl.
     const rolling=Math.max(3,speed);
     const frontVelocity=slip+axle*yaw,rearVelocity=slip-axle*yaw;
-    const beta=Math.atan2(slip,rolling);
     const cs=Math.cos(car.lock),sn=Math.sin(car.lock);
     const frontSlip=Math.atan2(frontVelocity*cs-v*sn,rolling);
     const rearSlip=Math.atan2(rearVelocity,rolling);
@@ -80,7 +108,8 @@ export function integrate(car,keys,grade,dt){
     // and let excess torque spin the rear wheels, even at walking pace.
     const climbing=unit((grade*throttle-.035)/.26)*unit((16-speed)/10);
     const torque=throttle<0 ? 4.7*unit(10+v) : 6.25*(car.setup?.power??100)/100;
-    const drive=braking ? 0 : throttle*torque*(burnout ? 1.36 : 1+.34*climbing);
+    const powerScale=cornerThrottle(car,keys('handbrake'));
+    const drive=braking ? 0 : throttle*torque*(burnout ? 1.36 : (1+.34*climbing)*powerScale);
     // Reverse unloads the driven axle more than a forward start.
     const bite=car.offroad ? 1+(throttle<0 ? .79 : .53)*climbing : 1;
     const traction=rearCap*bite;
@@ -137,7 +166,7 @@ export function integrate(car,keys,grade,dt){
     const treadSlip=(v+car.wheelspin)*Math.max(0,1-1.25*hand)-v;
     car.slipPower=Math.abs(rearX*treadSlip)+Math.abs(rearY*rearVelocity);
     car.skid=Math.max(unit((Math.hypot(v,slip)-2)/5)*Math.max(slide,hand),unit((Math.abs(car.wheelspin)-1.5)/12));
-    car.drifting=v>4 && Math.abs(beta)>(car.drifting ? .105 : .18);
+    car.drifting=drifting(car);
 }
 
 export function wheelRadius(midEngine,front){

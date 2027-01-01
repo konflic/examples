@@ -1,4 +1,5 @@
 import {comparison} from './compare.js';
+import {initialStation} from './cities.js';
 import {stations,slalom,gates,guideX} from './proving-ground.js';
 
 const el=id=>document.getElementById(id);
@@ -110,7 +111,7 @@ export class Practice {
             pause();
             compare();
         };
-        this.begin(0);
+        this.begin(initialStation);
     }
     begin(index){
         this.run=new Run(index);
@@ -119,6 +120,11 @@ export class Practice {
         this.roads.resetCones();
     }
     restart(index=this.run.index,keepPaused=false){
+        if(index!==this.run.index){
+            const url=new URL(location.href);
+            url.searchParams.set('station',index+1);
+            history.replaceState(history.state,'',url);
+        }
         this.begin(index);
         this.relocate(...stations[index].spawn,false,keepPaused);
     }

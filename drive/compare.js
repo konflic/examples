@@ -36,6 +36,7 @@ export function comparison(change){
         modal.showModal();
         if(running)return;
         running=true;
+        const assist=el('cornerAssist').checked;
         body.replaceChildren();
         chart();
         for(const [id,name] of Object.entries(engines)){
@@ -55,16 +56,17 @@ export function comparison(change){
                 const value=(n,unit,places,scale=1)=>row.insertCell().textContent=n===null?'—':(n*scale).toFixed(places)+' '+unit;
                 value(d.acceleration,'s',2);
                 value(d.dry,'m',1);value(d.wet,'m',1);
+                value(assist?d.assisted:d.manual,'m',1);
                 value(d.turn,'ms',0,1000);value(d.reversal,'ms',0,1000);
                 chart();
             }catch(error){
                 console.error(error);
                 const cell=row.insertCell();
-                cell.colSpan=5;cell.textContent='Unavailable · Reopen to retry';
+                cell.colSpan=6;cell.textContent='Unavailable · Reopen to retry';
                 button.disabled=true;
             }
         }
-        status.textContent='90 Hz simulation · Wet tests use 55% grip · Times exclude driver reaction';
+        status.textContent='Corner assist '+(assist?'on':'off')+' · 90 Hz simulation · Wet grip 55% · Driver reaction time excluded';
         running=false;
     };
 }

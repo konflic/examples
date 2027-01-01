@@ -139,20 +139,20 @@ dialog.picker[open]{display:block;width:min(1020px,96vw);padding:clamp(16px,2.4v
         radial-gradient(ellipse at 68% 0%,#233c55,transparent 70%),#0d1928;
 }
 .landing:after{display:none}
-.landing #picker{display:block;width:clamp(780px,92vw,1140px);margin:auto;padding:clamp(18px,3vh,44px) 0}
-.landing #welcome{display:flex;align-items:center;gap:2vw;margin-bottom:clamp(20px,3vh,36px)}
+.landing #picker{display:block;width:clamp(780px,92vw,1140px);margin:auto;padding:clamp(12px,2vh,44px) 0}
+.landing #welcome{display:flex;align-items:center;gap:2vw;margin-bottom:clamp(14px,2.4vh,36px)}
 .landing #brand{font-size:clamp(30px,min(6vw,7.5vh),62px)}
 #welcome:before{content:'';order:1;flex:1;height:1px;background:#a5c2dd40}
-#welcome h1{order:2;font:700 clamp(10px,1.3vw,14px) Arial;letter-spacing:.14em;text-transform:uppercase;margin:0;color:#d7e5f1}
+#welcome h1{font:700 clamp(10px,1.3vw,14px) Arial;letter-spacing:.14em;text-transform:uppercase;margin:0;color:#d7e5f1}
 .landing #picker h2{font-size:clamp(25px,min(4vw,4.5vh),36px)}
 .landing .choices{margin-top:clamp(10px,1.65vh,16px);gap:clamp(8px,1vw,14px)}
-.landing #cities{margin-bottom:clamp(20px,3.8vh,38px)}
-.landing #freeDrive button{position:relative;overflow:hidden;align-items:flex-start;justify-content:flex-end;height:clamp(110px,min(13vw,21vh),175px);padding:clamp(10px,1.25vw,18px)}
+.landing #cities{margin-bottom:clamp(14px,2.6vh,38px)}
+.landing #freeDrive button{position:relative;overflow:hidden;align-items:flex-start;justify-content:flex-end;height:clamp(105px,min(13vw,18.5vh),175px);padding:clamp(10px,1.25vw,18px)}
 #freeDrive img,.landing #freeDrive button:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .landing #freeDrive button:before{content:'';background:linear-gradient(transparent 25%,#06142438 52%,#03101ff5);z-index:1}
 .landing #freeDrive strong{position:relative;z-index:1;color:white;font-size:clamp(19px,2.1vw,28px);text-shadow:0 2px 6px #000b}
 /* Reserve both rows while the circuit outlines download. */
-.landing #rings{margin-bottom:0;grid-template-rows:repeat(2,clamp(119px,19vh,190px))}
+.landing #rings{margin-bottom:0;grid-template-rows:repeat(2,clamp(110px,17.5vh,190px))}
 .landing #rings button{padding:10px 3px;background-color:#1b3045;background-image:linear-gradient(150deg,#5182a61e,transparent 65%)}
 .landing #rings svg{min-height:0;height:clamp(42px,min(9vh,7vw),86px);margin:3px 0 7px}
 .landing #rings button:hover,.landing #rings button:focus-visible{background-color:#2b4661}
@@ -161,21 +161,49 @@ dialog.picker[open]{display:block;width:min(1020px,96vw);padding:clamp(16px,2.4v
 #locationLinks a{text-decoration:none;margin:0 .4em}
 #locationLinks a:hover{text-decoration:underline;color:white}
 
-/* Vehicle setup is shared by the launch screen and the pause menu. */
-#welcome h1{order:0}
-#welcome label,.physicsChoice{display:flex;align-items:center;gap:12px;font-size:14px;color:#c5d6e5}
-#welcome label,#openPractice{order:2}
-.physicsChoice{margin-top:14px;justify-content:space-between}
-#welcome select,.physicsChoice select,#testPhysics{padding:0 10px;width:132px;background:#1e344b;color:white;height:38px;margin:0;font:600 14px Arial}
-#openPractice,#practiceLink,#compare,#stations button,#results button{display:flex;gap:9px;justify-content:center;align-items:center;border-radius:8px;width:auto;font:600 14px Arial;padding:0 16px}
-#openPractice,#practiceLink,#compare{background:var(--accent);color:#101d2c;border:0;height:39px}
-#openPractice:hover,#practiceLink:hover,#compare:hover{background:#ff985d}
-#practiceLink{margin:18px auto 0}
+/* Vehicle setup is shared by the launch screen and both in-game menus. */
+.physicsChoice{font:bold 11px Arial;letter-spacing:.1em;color:#ffab76;text-transform:uppercase}
+#enginePicker{display:flex;align-items:center;gap:12px;order:2}
+.pickerTop #enginePicker{order:0;margin:0 22px 0 auto}
+.settings .physicsChoice{margin-top:16px}
+.physicsHeading{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.physicsHeading label{display:flex;align-items:center;gap:7px;cursor:pointer;text-transform:none;font:600 13px Arial;color:white;letter-spacing:0}
+#cornerAssist{margin:0;width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+.engineSwitch{display:flex;padding:3px;gap:2px;background:#0b1727b3;border:1px solid #aac2d74a;border-radius:10px}
+.engineSwitch button{flex:auto;background:none;backdrop-filter:none;width:auto;height:32px;padding:0 14px;border:0;border-radius:7px;font:600 13px Arial;color:#cbd9e7;white-space:nowrap}
+.engineSwitch button:hover{background:#334b65;color:white}
+.engineSwitch button:focus-visible{outline:2px solid white;outline-offset:1px}
+.engineSwitch button[aria-pressed=true]{background:var(--accent);color:#101d2c}
+.engineSwitch button[aria-disabled=true]{cursor:progress}
+.engineSwitch button[aria-busy=true]{background:#533624;color:#ffac73}
+#physicsStatus:not(:empty),#pickerPhysicsStatus:not(:empty){display:block;font:13px Arial;color:#ffac73;margin-top:8px}
+#practiceMenu{margin-top:clamp(14px,2.8vh,30px);align-items:center}
+#practiceMenu button{height:clamp(48px,7.8vh,74px);flex-direction:row;gap:8px;padding:0 clamp(8px,1.2vw,16px)}
+#practiceMenu span{font:18px Barlow;color:var(--course);font-variant-numeric:tabular-nums}
+#practiceMenu svg{width:24%;height:28px;margin:0 0 0 auto;stroke:var(--course);stroke-width:3.4}
+.picker #picker h2{font-size:clamp(23px,3vw,32px)}
+.picker #practiceMenu button{gap:6px;padding:0 10px}
+.picker #practiceMenu strong{font-size:clamp(16px,1.8vw,19px)}
+.picker #practiceMenu svg{width:21%}
+[data-station="1"]{--course:#ff924e}
+[data-station="2"]{--course:#ffd651}
+[data-station="3"]{--course:#55efbf}
+[data-station="4"]{--course:#58e2ff}
+#testPhysics{padding:0 10px;width:132px;background:#1e344b;color:white;height:38px;margin:0;font:600 14px Arial}
+#compare,#stations button,#results button{display:flex;gap:9px;justify-content:center;align-items:center;border-radius:8px;width:auto;font:600 14px Arial;padding:0 16px}
+#compare{background:var(--accent);color:#101d2c;border:0;height:39px}
+#compare:hover{background:#ff985d}
 #pauseMenu:not(.picker):not(.mapOnly) h1{font-size:clamp(34px,6vh,48px);margin-bottom:14px}
+@media(max-height:820px){
+    dialog.picker[open]{padding:20px 24px}
+    .picker .choices button{padding:10px 3px}
+    .picker .choices svg{height:10vh}
+    .picker #rings{margin-bottom:18px}
+}
 @media(max-height:760px){
     #pauseMenu:not(.picker):not(.mapOnly){padding:20px}
     .settings p{margin:5px 0}
-    .settings footer,.physicsChoice{margin-top:10px}
+    .settings footer,.settings .physicsChoice{margin-top:10px}
     #graphics,.destinations{margin:10px 0}
 }
 .practice #hint,.practice .mapRoute,.practice .trials{display:none}
@@ -217,6 +245,9 @@ dialog.picker[open]{display:block;width:min(1020px,96vw);padding:clamp(16px,2.4v
 @media(max-width:1050px){
     .landing #welcome{gap:12px}
     #welcome h1{font-size:11px;letter-spacing:.06em}
+    .engineSwitch button{padding:0 9px}
+    #practiceMenu button{gap:6px;padding:0 8px}
+    #practiceMenu span{font-size:16px}
     #stations button{gap:4px;padding:0 5px;font-size:12px}
     #telemetry{top:calc(var(--gap) + 48px)}
 }

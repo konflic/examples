@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {axle,halfTrack,dynamics,steering,integrate} from '../drive/dynamics.js';
+import {axle,halfTrack,dynamics,steering,steeringLock,integrate} from '../drive/dynamics.js';
 
 const dt=1/90,mph=.44704;
 const right=k=>k==='right',release=()=>false;
@@ -10,7 +10,7 @@ for(let i=0;i<180;i++)steering(parking,right,dt);
 parking.v=.8;
 integrate(parking,right,0,dt);
 const diameter=2*Math.hypot(axle+parking.slip/parking.yaw,parking.v/parking.yaw+halfTrack);
-assert(diameter>12 && diameter<13);
+assert(diameter>10.9 && diameter<11.3);
 console.log('Full-lock turning diameter (m)',diameter.toFixed(2));
 
 // Hold road speed constant and measure the rack separately from yaw inertia.
@@ -61,7 +61,7 @@ for(const surfaceGrip of [1,.55])for(const direction of [1,-1]){
 // the driver. Only the canvas used for painting the station signs is mocked.
 globalThis.location={search:'?city=proving'};
 const {World}=await import('../drive/world.js');
-const {spawn,drive}=await import('../drive/roads.js');
+const {spawn,drive,network}=await import('../drive/roads.js');
 const {Run}=await import('../drive/practice.js');
 const {guideX}=await import('../drive/proving-ground.js');
 const {vehicle,engines}=await import('../drive/physics.js');
@@ -81,7 +81,7 @@ function driver(car,speed,target){
         if(tick%2===0){
             const look=Math.max(3.5,car.v*.42);
             const delta=target(look)-car.angle;
-            const lock=.54/(1+.007*car.v**2);
+            const lock=steeringLock(car.v);
             const desired=2*2.78*Math.sin(delta)/(look*lock)-.1*car.yaw;
             const error=desired-car.steer;
             turn=Math.abs(error)<.04?0:Math.sign(error);
@@ -134,9 +134,36 @@ function circle(solve,z,speed){
     throw Error('skidpad timeout');
 }
 
+// Check what happens when the steering key is released while W stays
+// down. The open-loop coasting trial alone can't catch a power slide.
+const pad=network([['Pad',2,150,1,0,0,0,1000,0,-2000]]);
+function turnAndRelease(solve,sign){
+    const car=Object.assign(spawn(pad,0,0,0),{solve,v:40*mph});
+    const input=key=>key==='gas'||key===(sign>0?'right':'left');
+    const flat=()=>2;
+    for(let i=0;i<36;i++)drive(car,input,pad,flat,dt);
+    const start=car.angle;
+    assert(sign*start>.12 && car.yaw*sign>.45,'steering must respond while accelerating');
+    let settle=0;
+    for(let i=0;i<90;i++){
+        drive(car,key=>key==='gas',pad,flat,dt);
+        if(Math.abs(car.yaw)>5*Math.PI/180)settle=i+1;
+        assert(!car.drifting,'uncommanded power slide after steering release');
+    }
+    assert(settle*dt<.35,'delayed recovery with throttle held');
+    assert(Math.abs(car.angle-start)<7*Math.PI/180,'too much turn after release');
+}
+
 for(const id of Object.keys(engines)){
     const engine=await vehicle(id);
     try{
+        const tight=Object.assign(spawn(pad,0,0,0),{solve:engine.solve});
+        for(let i=0;i<270;i++){
+            drive(tight,k=>k==='gas'||k==='left',pad,()=>2,dt);
+            assert(!tight.drifting,'clean low-speed turns should not register a drift');
+        }
+        assert(tight.angle<-Math.PI/2);
+        for(const sign of [-1,1])turnAndRelease(engine.solve,sign);
         const held=Object.assign(spawn(roads,...stations[0].spawn),{solve:engine.solve});
         for(let i=0;i<180;i++)drive(held,k=>k==='gas'||k==='stop',roads,height,dt);
         assert(Math.abs(held.z-stations[0].spawn[1])<.05,'brake must hold the car at rest');
@@ -155,7 +182,9 @@ for(const id of Object.keys(engines)){
     assert(m.turn>0 && m.turn<.13 && m.reversal>.05 && m.reversal<.22);
     assert(m.dry>41 && m.dry<52 && m.wet>m.dry*1.35);
     assert(m.acceleration>4 && m.acceleration<7);
+    assert(m.assisted>8 && m.assisted<11 && m.manual>1.5*m.assisted,'20 mph corner space');
     assert(m.samples.length===163 && m.samples.every(Number.isFinite) && Math.abs(m.samples.at(-1))<.2);
-    console.log(id,'0–60 mph (s), 70–0 mph dry/wet (m), turn/reversal (ms)',
-        m.acceleration.toFixed(2),m.dry.toFixed(1),m.wet.toFixed(1),Math.round(1000*m.turn),Math.round(1000*m.reversal));
+    console.log(id,'0–60 mph (s), 70–0 mph dry/wet (m), 90° turn assist on/off (m), turn/reversal (ms)',
+        m.acceleration.toFixed(2),m.dry.toFixed(1),m.wet.toFixed(1),m.assisted.toFixed(1),m.manual.toFixed(1),
+        Math.round(1000*m.turn),Math.round(1000*m.reversal));
 }

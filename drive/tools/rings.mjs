@@ -3,6 +3,7 @@
 // Reference geometry by Tomislav Bacinger, MIT (see circuits.LICENSE).
 import {readFileSync,writeFileSync} from 'node:fs';
 import {drive,network,spawn} from '../roads.js';
+import {steeringLock} from '../dynamics.js';
 import {racePath,Trial} from '../road-path.js';
 
 const circuits=[
@@ -140,7 +141,7 @@ function benchmark(roads,track,pace){
             const look=Math.max(5.5,car.v*.54);
             const aim=at(d+look);
             const delta=Math.atan2(aim.x-car.x,car.z-aim.z)-car.angle;
-            const target=2*2.78*Math.sin(delta)/look*(1+.007*car.v**2)/.54-.1*car.yaw;
+            const target=2*2.78*Math.sin(delta)/(look*steeringLock(car.v))-.1*car.yaw;
             const u=target-car.steer;
             steer=Math.abs(u)<.04?0:Math.sign(u);
             gas=car.v<limit-.45;

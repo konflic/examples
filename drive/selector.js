@@ -1,5 +1,5 @@
-import {cities,venues,selected,rings} from './cities.js';
-import {engineOptions,preference,remember} from './physics.js';
+import {cities,venues,selected,rings,stationNames} from './cities.js';
+import {engineButtons,preference,remember} from './physics.js';
 
 const el=id=>document.getElementById(id);
 const choose=id=>location.replace('?city='+encodeURIComponent(id));
@@ -36,7 +36,36 @@ function card(id,place,dialog){
     return button;
 }
 
-function choices(dialog){
+// Tiny course diagrams keep the launch menu independent of Three and WebGPU.
+const diagrams=[
+    'M3 9H47M3 17H47M47 4V22M54 4V22',
+    'M2 13Q7-6 13 13T24 13T35 13T46 13T57 13',
+    'M3 21H11C18 21 17 5 24 5H35C42 5 41 21 48 21H56',
+    'M27 13a11 11 0 1 1-22 0a11 11 0 1 1 22 0M54 13a11 11 0 1 1-22 0a11 11 0 1 1 22 0'
+];
+function station(name,index,dialog,goStation){
+    const button=document.createElement('button'),number=document.createElement('span');
+    const title=document.createElement('strong');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    svg.setAttribute('viewBox','0 0 59 26');
+    svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',diagrams[index]);
+    svg.append(path);
+    number.textContent=String(index+1).padStart(2,'0');
+    title.textContent=name;
+    button.setAttribute('data-station',String(index+1));
+    button.append(number,title,svg);
+    button.onclick=()=>{
+        if(selected==='proving')return goStation(index);
+        const url='?city=proving&station='+(index+1);
+        if(dialog)location.replace(url);
+        else location.assign(url);
+    };
+    return button;
+}
+
+function choices(dialog,goStation){
     const list=el('freeDrive');
     if(list.childElementCount)return;
     for(const [id,city] of Object.entries(cities)){
@@ -49,6 +78,7 @@ function choices(dialog){
         }
         list.append(button);
     }
+    stationNames.forEach((name,index)=>el('practiceMenu').append(station(name,index,dialog,goStation)));
     loadCircuits(dialog);
 }
 
@@ -77,19 +107,22 @@ export function startPicker(){
     document.title='Bay Drive · Choose a location';
     document.body.classList.add('landing');
     el('welcome').prepend(el('brand'));
-    const physics=el('startPhysics');
-    engineOptions(physics,preference());
-    physics.onchange=()=>remember(physics.value);
-    el('openPractice').onclick=()=>location.assign('?city=proving');
+    el('welcome').append(el('enginePicker'));
+    const showEngine=engineButtons(el('startPhysics'),id=>{
+        remember(id);
+        showEngine(id);
+    });
+    showEngine(preference());
+    // Back may restore the old menu after another engine was chosen in-game.
+    window.addEventListener('pageshow',()=>showEngine(preference()));
     el('welcome').after(el('cities'));
-    el('practiceLink').remove();
     el('closePicker').remove();
     picker.setAttribute('role','main');
     document.body.replaceChildren(picker);
     choices();
 }
 
-export function selector(dialog,pause){
+export function selector(dialog,pause,goStation){
     const options=el('region');
     for(const [label,places] of [['City drives',cities],['Racing circuits',venues]]){
         const group=document.createElement('optgroup');
@@ -99,7 +132,6 @@ export function selector(dialog,pause){
     }
     options.add(new Option('Proving ground','proving',false,selected==='proving'));
     options.onchange=()=>choose(options.value);
-    el('practiceLink').onclick=()=>selected==='proving'?dialog.close():choose('proving');
     el('closePicker').onclick=()=>dialog.close();
     el('circuits').onclick=()=>{
         pause();
@@ -107,6 +139,6 @@ export function selector(dialog,pause){
         dialog.classList.add('picker');
         dialog.scrollTop=0;
         el('closePicker').focus({preventScroll:true});
-        choices(dialog);
+        choices(dialog,goStation);
     };
 }

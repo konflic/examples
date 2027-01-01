@@ -34,6 +34,7 @@ run(catchSlide,120);
 assert(!catchSlide.drifting && Math.abs(catchSlide.slip)<.01 && Math.abs(catchSlide.yaw)<.01);
 
 const power=carAt(18);
+power.cornerAssist=false;
 run(power,170,'gas','right');
 assert(power.drifting && power.v>12 && power.slip< -6);
 run(power,135);
@@ -180,10 +181,11 @@ for(let i=0;i<270;i++){
 assert.equal(peak,0,'no marks on a clean dry launch');
 console.log('Line lock, tread speed, burnout smoke, tire patches and rolling recovery passed');
 
-// Use the actual keyboard rack and its steering assist. Sustaining a slide
-// should require throttle. A two-second lift should settle the car.
+// In manual throttle mode a power slide needs no handbrake. A two-second
+// lift should settle the car. Handbrake initiation above uses default assist.
 for(const v of [15,18,25,30])for(const side of ['left','right']){
     const c=carAt(v);
+    c.cornerAssist=false;
     run(c,135,'gas',side);
     assert(c.drifting && c.wheelspin>8 && c.slipPower>30);
     assert(Math.abs(c.slip)>5 && c.v>12);

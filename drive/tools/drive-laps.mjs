@@ -8,6 +8,7 @@ const {cities,mapFolder}=await import('../cities.js');
 if(!Object.hasOwn(cities,city) || !!file!==!!dest)
     throw Error('Usage: node drive/tools/drive-laps.mjs CITY [CANDIDATES OUTPUT]');
 const {terrain,drive,surface,spawn,index}=await import('../roads.js');
+const {steeringLock}=await import('../dynamics.js');
 const {roadMeshHeight}=await import('../road-contact.js');
 const {structures}=await import('../structures.js');
 const {apron}=await import('../garages.js');
@@ -55,7 +56,7 @@ function run(track,pace,lookAhead=6.6){
             const p=track.point((d+look)%track.length);
             const delta=Math.atan2(p.x-car.x,car.z-p.z)-car.angle;
             const error=Math.atan2(Math.sin(delta),Math.cos(delta));
-            const input=2*2.78*Math.sin(error)/look*(1+.007*car.v**2)/.54-.12*car.yaw;
+            const input=2*2.78*Math.sin(error)/(look*steeringLock(car.v))-.12*car.yaw;
             const u=input-car.steer;
             steer=Math.abs(u)<.04?0:Math.sign(u);
             gas=car.v<limit-.35;brake=car.v>limit+.5;

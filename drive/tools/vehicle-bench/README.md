@@ -4,12 +4,16 @@
 
 Open the [proving ground](../../../bay-drive.html?city=proving) and click **Compare**. The [test driver](../../handling-test.js) runs the production vehicle code at 90 Hz, without traffic, driver reaction time, saved upgrades or camera smoothing. Each maneuver starts with a fresh car on level pavement. The [adapters](../../engines/README.md) keep each engine's own wheel and chassis solver. Bay Drive supplies the same steering input filter, drag and terrain integration for all four.
 
-| Controller | 0–60 mph | 70–0 mph dry | 70–0 mph wet | Turn-in | Reversal |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Bay Drive | 5.39 s | 46.6 m | 81.8 m | 78 ms | 133 ms |
-| Jolt | 5.77 s | 45.5 m | 79.9 m | 56 ms | 111 ms |
-| Rapier | 5.39 s | 45.6 m | 73.4 m | 56 ms | 111 ms |
-| Cannon-es | 5.39 s | 45.5 m | 73.3 m | 44 ms | 111 ms |
+| Controller | 0–60 mph | 70–0 mph dry | 70–0 mph wet | 90° turn assist on | Assist off | Turn-in | Reversal |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bay Drive | 5.39 s | 46.6 m | 81.8 m | 9.3 m | 15.6 m | 67 ms | 133 ms |
+| Jolt | 5.77 s | 45.5 m | 79.9 m | 10.1 m | 17.5 m | 56 ms | 111 ms |
+| Rapier | 5.39 s | 45.6 m | 73.4 m | 10.2 m | 26.9 m | 56 ms | 111 ms |
+| Cannon-es | 5.39 s | 45.5 m | 73.3 m | 9.9 m | 23.0 m | 44 ms | 111 ms |
+
+The 90° test starts at 20 mph on dry pavement and holds W + D. It measures the forward displacement of the car's center until the direction of travel has changed by 90°. This accounts for a car sliding sideways while its nose already points down the new street. Corner assist reduces throttle as steering angle and lateral acceleration rise. Try **P → Corner assist** to compare the two results. Both runs use the same steering geometry.
+
+A separate walking-speed check estimates the circle traced by the center of the outside front tire at full lock. The stock Bay Drive diameter fell from 12.48 m to 11.16 m. A 40 mph test holding W throughout a 400 ms right input and release reduced the extra heading change after release from 13.3° to 6.4°.
 
 The steering test starts coasting at 40 mph. It holds right for 400 ms, left for 400 ms and releases for one second. Turn-in measures the time to reach 10°/s of yaw. Reversal measures the delay from pressing left to the car ceasing to rotate right. Each tick is about 11 ms. One tick of difference should carry little weight in choosing a controller.
 

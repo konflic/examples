@@ -1,4 +1,5 @@
 import {Batch} from './architecture.js';
+import {stationNames} from './cities.js';
 import {knock} from './damage.js';
 import {cell,key,random} from './roads.js';
 import {growTree,treeForm} from './trees.js';
@@ -6,12 +7,9 @@ import {growTree,treeForm} from './trees.js';
 const ink='#152338',metal='#5c7080',silver='#a7bccb',white='#fffced',orange='#ff7028';
 const blue='#58e2ff',gold='#ffd651',mint='#55efbf';
 const tau=2*Math.PI,wetZ=-75,dryZ=145,padX=120,padRadius=69;
-export const stations=[
-    {name:'Brake strip',spawn:[-180,275,0],color:orange},
-    {name:'Slalom',spawn:[-92,275,0],color:gold},
-    {name:'Lane change',spawn:[0,275,0],color:mint},
-    {name:'Skidpads',spawn:[80,275,0],color:blue}
-];
+export const stations=stationNames.map((name,i)=>({
+    name,spawn:[[-180,-92,0,80][i],275,0],color:[orange,gold,mint,blue][i]
+}));
 // Scoring and geometry reference the same longitudinal gates and offsets.
 export const slalom=Array.from({length:12},(_,i)=>[215-i*18,i%2?-1:1]);
 export const gates=[[215,0],[207.5,0],[200,0],[170,3.5],[157.5,3.5],[145,3.5],

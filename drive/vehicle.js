@@ -1,4 +1,4 @@
-import {axle,steering,resistance} from './dynamics.js';
+import {axle,steering,cornerThrottle,drifting,resistance} from './dynamics.js';
 
 const limit=(v,m)=>Math.max(-m,Math.min(m,v));
 const unit=v=>Math.max(0,Math.min(1,v));
@@ -16,10 +16,11 @@ export function solver(engine){
         const stop=foot || throttle*v<-.08;
         const power=(car.setup?.power??100)/100;
         const climb=unit((grade*throttle-.035)/.26)*unit((16-speed)/10);
-        const gas=stop && !lineLock ? 0 : throttle*power*(1+.34*climb)*(throttle<0?.75*unit(10+v):1);
+        steering(car,keys,dt);
+        const powerScale=cornerThrottle(car,hand);
+        const gas=stop && !lineLock ? 0 : throttle*power*(1+.34*climb)*(throttle<0?.75*unit(10+v):powerScale);
         const surface=(car.offroad?.55:car.runoff?.82:1)*(car.surfaceGrip??1);
         const grip=surface*car.normal*(car.setup?.grip??100)/100;
-        steering(car,keys,dt);
         const out=engine.step({gas,steer:car.lock,stop,hand,grip,v,u:slip,yaw:car.yaw,reset:previous!==car});
         if(!Number.isFinite(out.v+out.u+out.yaw+out.rim))throw Error('Invalid vehicle velocity');
         previous=car;
@@ -49,6 +50,6 @@ export function solver(engine){
         car.slipPower=Math.abs(ax*(hand?v:car.wheelspin))+Math.abs(ay*vr);
         const slide=unit((Math.abs(car.rearSlip)-.095)/.31);
         car.skid=Math.max(unit((Math.hypot(v,slip)-2)/5)*Math.max(slide,car.handbrake),unit((Math.abs(car.wheelspin)-1.5)/12));
-        car.drifting=car.v>4 && Math.abs(Math.atan2(car.slip,car.v))>(car.drifting?.105:.18);
+        car.drifting=drifting(car);
     };
 }
