@@ -237,6 +237,30 @@ function holdDrift(solve,sign,{speed=35,grip=1,feather=false,inside=false,coast=
     return heading;
 }
 
+// Lift both keys from an established drift. Measure the last out-of-bounds
+// tick so a momentary zero crossing followed by a fishtail cannot pass.
+function driftExit(solve,sign,grip,inside=false){
+    const car=Object.assign(spawn(pad,0,0,0),{solve,v:35*mph,surfaceGrip:grip});
+    const step=keys=>drive(car,keys,pad,()=>2,dt);
+    for(let i=0;i<270;i++){
+        const key=(inside || i<75 ? sign : -sign)>0?'right':'left';
+        step(k=>k===key || k==='gas' || (i===14 && k==='handbrake'));
+    }
+    const deg=180/Math.PI,angle=()=>-sign*Math.atan2(car.slip,car.v)*deg;
+    assert(car.drifting && angle()>15 && car.yaw*sign>0);
+    const start=car.angle;
+    let settle=0;
+    for(let i=0;i<135;i++){
+        step(release);
+        assert(!car.driftTrim && !car.driftWidth && !car.transfer,'uncommanded drift hold');
+        assert(angle()>-2,'snap into opposite slide');
+        assert((car.angle-start)*sign*deg<8,'kept rotating into the corner');
+        if(Math.abs(angle())>3 || Math.abs(car.yaw)*deg>5 || Math.abs(car.lock)*deg>3)settle=(i+1)*dt;
+    }
+    assert(settle<(grip<1?1.05:inside?.72:.64),'slow drift exit '+settle);
+    return settle;
+}
+
 // Check both a lever tap and a timed countersteer with the throttle.
 function wetSwitch(solve,action){
     const car=Object.assign(spawn(pad,0,0,0),{solve,v:35*mph,surfaceGrip:.55});
@@ -319,6 +343,11 @@ for(const id of Object.keys(engines)){
                 slide(engine.solve,sign,45,tap);
             }
             slide(engine.solve,sign,35,true,{catchAt:75});
+            const exit=driftExit(engine.solve,sign,1);
+            const wetExit=driftExit(engine.solve,sign,.55);
+            assert(wetExit>exit,'recovery should depend on tire grip');
+            driftExit(engine.solve,sign,1,true);
+            if(sign===1)console.log(id,'35 mph entry, dry / wet drift exit (s)',exit.toFixed(2),wetExit.toFixed(2));
             const wide=holdDrift(engine.solve,sign);
             const tightTurn=holdDrift(engine.solve,sign,{inside:true});
             assert(wide+.25<tightTurn,'countersteering should open the line');

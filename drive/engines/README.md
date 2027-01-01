@@ -12,7 +12,11 @@ The runtime files are byte-for-byte copies. Each vehicle uses a 1,400 kg chassis
 
 The [original experiments](../tools/vehicle-bench/README.md) used isolated flat-road settings. In the game, all four controllers give a handbrake tap on drift entry a minimum 0.24 s pull. While coasting into a bend, the pull lasts longer at lower speeds and when the driver presses steer and handbrake together. Getting back on power cancels the extra time. A sustained full-power turn also bypasses corner throttle reduction.
 
-During powered oversteer, keyboard steering adjusts the front wheels relative to the direction of travel. Increasing yaw and sideslip progressively unwind the steering. A throttle lift cuts engine demand immediately. The smaller steering range remains for 0.13 s and fades over another 0.25 s so the driver can feather the throttle. The tire solver still determines the resulting speed, yaw and slide angle.
+During powered oversteer, keyboard steering adjusts the front wheels relative to the direction of travel. Increasing yaw and sideslip progressively unwind the steering. A throttle lift cuts engine demand immediately. With steering held, the smaller steering range remains for 0.13 s and fades over another 0.25 s so the driver can feather the throttle.
+
+Releasing both controls from steady power ends drift assistance immediately. The steering rack catches the slide in proportion to rear axle slip and unwinds with yaw rate. A brief gap between taps during throttle feathering is allowed. Each engine still resolves the available tire force, wheelspin and momentum, so larger angles and wet surfaces can take longer to settle.
+
+This keyboard recovery model draws on [Stanford's study of yaw and coupled rear tire forces in drifting](https://ddl.stanford.edu/publications/thesis/dynamics-and-control-drifting-automobiles) and [Hsu's rear slip feedback experiments in chapter 5](https://ddl.stanford.edu/sites/g/files/sbiybj25996/files/media/file/2009_thesis_hsu_estimation_control_of_lateral_tire_forces_0.pdf#page=165). The steering gains and timing are tuned for this game.
 
 Feathering the throttle while countersteering widens a drift. The steering assist eases toward the direction of travel and reduces rear tire forces on shallow slides. Sustained power and easing off the countersteer tighten the arc. A lift of 0.20–0.45 s while countersteering followed by power initiates a change of side. A second handbrake tap under power also works.
 

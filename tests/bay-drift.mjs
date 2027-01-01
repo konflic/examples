@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {network,spawn,drive} from '../drive/roads.js';
-import {rollWheels,radius} from '../drive/dynamics.js';
+import {rollWheels,radius,readyToSwitch} from '../drive/dynamics.js';
 import {Tracks} from '../drive/tracks.js';
 
 // A broad, level test surface without parked cars or intersections.
@@ -24,14 +24,19 @@ const left=slide('left'),right=slide();
 assert(right.yaw>0 && right.slip< -4 && right.lock<0);
 assert(Math.abs(left.slip+right.slip)<1e-8);
 assert(Math.abs(left.angle+right.angle)<1e-8);
-const coast=slide(),catchSlide=slide();
+const coast=slide(),counter=slide();
 run(right,25,'gas');
 run(coast,25);
-run(catchSlide,25,'left');
+run(counter,25,'left');
+// A lift while countersteering prepares a transfer. Letting both keys
+// go should already have taken a meaningful amount of slip out instead.
+assert(readyToSwitch(counter) && !readyToSwitch(coast));
 assert(right.wheelspin>0 && Math.abs(right.slip)>Math.abs(coast.slip));
-assert(Math.abs(catchSlide.slip)<Math.abs(coast.slip));
-run(catchSlide,120);
-assert(!catchSlide.drifting && Math.abs(catchSlide.slip)<.01 && Math.abs(catchSlide.yaw)<.01);
+assert(Math.abs(coast.slip)<.85*Math.abs(counter.slip));
+for(const car of [coast,counter]){
+    run(car,120);
+    assert(!car.drifting && Math.abs(car.slip)<.01 && Math.abs(car.yaw)<.01);
+}
 
 const power=carAt(18);
 power.cornerAssist=false;
@@ -115,7 +120,7 @@ assert(light.squeal<fast.squeal && fast.squeal<hard.squeal && hard.rate>light.ra
 assert(sound({frontSlip:.25}).scrub>0 && sound({wheelspin:7}).squeal>0);
 assert(sound({handbrake:1}).squeal>0 && sound({handbrake:1}).rate<hard.rate);
 assert.deepEqual(tireMix(slide()),tireMix(slide('left')));
-assert(tireMix(slide()).squeal>.1 && tireMix(catchSlide).squeal===0);
+assert(tireMix(slide()).squeal>.1 && tireMix(counter).squeal===0 && tireMix(coast).squeal===0);
 console.log('Tire scrub, speed, grip loss, spin, lock and recovery passed');
 
 tracks.clearTracks();

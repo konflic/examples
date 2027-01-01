@@ -46,10 +46,14 @@ export function steering(car,keys,dt){
     // Steer relative to the direction of travel while the rear is loose.
     car.driftWidth=0;
     const sliding=car.manualSlide && car.drifting && !keys('stop') && !keys('reverse') && !car.leverDown;
+    // Let brief gaps between steering taps survive an already feathered
+    // slide. Releasing both controls from steady power should catch it now.
+    const recovering=sliding && !direction && !keys('gas') && car.handbrake<.1 &&
+        (!feather(car) || car.driftTrim<=.2);
     // Feathering the throttle opens the line. Sustained power gradually
     // loads up the rear tires again for a tighter, higher-angle slide.
-    car.driftPower=sliding ? unit(car.driftPower+(keys('gas')?dt:-dt*5)) : 1;
-    if(!sliding)car.driftTrim=0;
+    car.driftPower=sliding && !recovering ? unit(car.driftPower+(keys('gas')?dt:-dt*5)) : 1;
+    if(!sliding || recovering)car.driftTrim=0;
     else car.driftTrim=keys('gas') ? .38 : Math.max(0,car.driftTrim-dt);
     if(car.transfer){
         // Aim across the front axle's direction of travel until the rear
@@ -66,6 +70,13 @@ export function steering(car,keys,dt){
         }
         const aim=flick ? .10+.05*(1-grip) : .18;
         car.lock=limit(front+limit(aim*dir-damping*car.yaw,.06),.62);
+    }else if(recovering){
+        // Catch the rear axle's slip, including its velocity from yaw.
+        // Unwind as the rear tracks again. Damping keeps the wheel from
+        // continuing to countersteer as the chassis swings back.
+        const rear=Math.atan2(slip-axle*car.yaw,v);
+        const target=limit(1.1*rear-.04*car.yaw,.62);
+        car.lock+=limit(target-car.lock,7*dt);
     }else if(car.driftTrim || (sliding && direction*beta>0)){
         const inside=-Math.sign(beta);
         const counter=Math.max(0,-inside*travel);
