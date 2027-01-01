@@ -229,7 +229,7 @@ export function drive(car,keys,roads,height,dt) {
     }
     const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
     const grade=(height(car.x+dx*2,car.z+dz*2,car)-height(car.x-dx*2,car.z-dz*2,car))/4;
-    integrate(car,keys,grade,dt);
+    (car.solve??integrate)(car,keys,grade,dt);
     const hit=contacts(car,roads,dt);
     suspend(car,height,dt);
     rollWheels(car,dt);

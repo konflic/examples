@@ -27,7 +27,7 @@ structures(roads,ground);
 // localStorage identifier for each event when the reference time changes.
 const outputFile=dest??new URL('../'+mapFolder+'races.json',import.meta.url);
 const catalog=JSON.parse(readFileSync(file??outputFile));
-function run(track,pace){
+function run(track,pace,lookAhead=6.6){
     const start=track.point(0),angle=Math.atan2(start.dx,-start.dz);
     const car=Object.assign(spawn(roads,start.x,start.z,angle),start,{angle});
     const trial=new Trial(track);
@@ -44,12 +44,14 @@ function run(track,pace){
         const d=trial.distance;
         if(step%3===0){
             let limit=32*pace;
-            for(let i=track.index(d);i<turns.length;i++){
+            // Do not accelerate while the rear axle is still clearing a
+            // corner. The closest point can jump to the exit leg early.
+            for(let i=track.index(d-5);i<turns.length;i++){
                 const l=track.legs[i],ahead=l.at+l.len-d;
                 if(ahead>120)break;
-                limit=Math.min(limit,Math.sqrt(turns[i]**2+Math.max(0,ahead-9)*13));
+                limit=Math.min(limit,Math.sqrt(turns[i]**2+Math.max(0,ahead-9)*11.5));
             }
-            const look=Math.max(4.5,car.v*.43);
+            const look=Math.max(lookAhead,car.v*.47);
             const p=track.point((d+look)%track.length);
             const delta=Math.atan2(p.x-car.x,car.z-p.z)-car.angle;
             const error=Math.atan2(Math.sin(delta),Math.cos(delta));
@@ -85,8 +87,10 @@ for(const entry of catalog){
         if(!track)continue;
         const results=[.77,.87,.96].map(p=>run(track,p));
         if(!file && !results.some(Number.isFinite)){
-            for(const pace of [.71,.81,.91,.66,.75,.84,.93,.62]){
-                results.push(run(track,pace));
+            // Tighter paths through city intersections occasionally need
+            // a shorter preview than the main circuit controller.
+            for(const [pace,look] of [[.71,6.6],[.81,5.6],[.76,4.6],[.68,6.1],[.71,7.1],[.8,5],[.65,5.5],[.62,7.6],[.86,6.2],[.62,6.6],[.75,5.4],[.64,5.4]]){
+                results.push(run(track,pace,look));
                 if(Number.isFinite(results.at(-1)))break;
             }
         }

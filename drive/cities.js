@@ -32,13 +32,14 @@ export const venues={
     baku:{name:'Baku',country:'Azerbaijan',tint:'#00899a'}
 };
 const requested=new URLSearchParams(globalThis.location?.search).get('city');
+export const practice=requested==='proving';
 export const circuit=Object.hasOwn(venues,requested);
-export const selected=circuit || Object.hasOwn(cities,requested)?requested:null;
+export const selected=practice || circuit || Object.hasOwn(cities,requested)?requested:null;
 // The SF tile worker and offline tools can run without a query string.
 export const cityId=selected??'sf';
-export const region=circuit?venues[cityId]:cities[cityId],sanFrancisco=cityId==='sf';
+export const region=practice?{name:'Proving ground'}:circuit?venues[cityId]:cities[cityId],sanFrancisco=cityId==='sf';
 export const hand=region.left?-1:1;
-export const mapFolder=sanFrancisco||circuit?'':'maps/'+region.folder+'/';
+export const mapFolder=sanFrancisco||circuit||practice?'':'maps/'+region.folder+'/';
 
 let catalog;
 export async function rings(){

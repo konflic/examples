@@ -15,10 +15,36 @@ export function dynamics(){
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0}))};
 }
 
+export function steering(car,keys,dt){
+    const direction=Number(keys('right'))-Number(keys('left'));
+    const {v,slip}=car,speed=Math.abs(v);
+    // At speed there is less rack travel to cover. Close it sooner and
+    // recenter faster than turn-in. The cubic keeps small taps precise.
+    const fast=unit((speed-6)/20);
+    const rate=(direction?12:20)+4*fast;
+    car.steer=approach(car.steer,direction,rate,dt);
+    const travel=car.steer*(.8+.2*car.steer*car.steer);
+    const lock=.54*(car.setup?.steering??100)/100/(1+.007*speed*speed);
+    // Align toward the velocity during a slide. Give the driver extra
+    // lock under power or rear-wheel lockup, fading out on lift-off.
+    const beta=Math.atan2(slip,Math.max(3,speed));
+    const assist=unit((Math.abs(beta)-.035)/.24)*unit((v-4)/6);
+    const extra=.22*unit(8*car.load+Math.abs(car.wheelspin)/4+car.handbrake);
+    car.lock=limit(travel*(lock+extra*assist)+assist*beta*.94,.62);
+    return assist;
+}
+
+// Deceleration in m/s². Power tapers with speed. On lift-off use engine
+// braking, and let the brake system set the net tire force when engaged.
+export function resistance(speed,drive,braking,offroad){
+    const drivetrain=drive ? .00325*speed*speed : braking ? 0 : .94;
+    return .24+.00045*speed*speed+drivetrain+(offroad ? .22+speed*.13 : 0);
+}
+
 export function integrate(car,keys,grade,dt){
     const throttle=Number(keys('gas'))-Number(keys('reverse'));
-    const direction=Number(keys('right'))-Number(keys('left'));
-    const {v,slip,yaw}=car,speed=Math.abs(v),grip=car.offroad ? .55 : car.runoff ? .82 : 1;
+    const {v,slip,yaw}=car,speed=Math.abs(v);
+    const grip=(car.offroad ? .55 : car.runoff ? .82 : 1)*(car.surfaceGrip??1);
     const brake=keys('stop'),opposing=throttle*v<0;
     // Even a one-tick key press gives the lever time to engage. Longer
     // holds release immediately into the normal pressure decay.
@@ -29,18 +55,13 @@ export function integrate(car,keys,grade,dt){
     car.handbrake=approach(car.handbrake,Number(car.pull>0),24,dt);
     const hand=car.handbrake;
     car.braking=brake||opposing||hand>.15;
-    car.steer=approach(car.steer,direction,direction?8:11,dt);
+    const assist=steering(car,keys,dt);
 
     // Bicycle model. Each axle sees a different sideways velocity as the
     // chassis rotates. A minimum rolling speed keeps slip stable at a crawl.
     const rolling=Math.max(3,speed);
     const frontVelocity=slip+axle*yaw,rearVelocity=slip-axle*yaw;
     const beta=Math.atan2(slip,rolling);
-    const steering=.54*(car.setup?.steering??100)/100/(1+.007*speed*speed);
-    // Self-align the rack as the tail steps out. Keyboard countersteer still
-    // has extra lock available to catch the slide.
-    const assist=unit((Math.abs(beta)-.035)/.24)*unit((v-3)/5);
-    car.lock=limit(car.steer*(steering+.22*assist)+assist*beta*.94,.62);
     const cs=Math.cos(car.lock),sn=Math.sin(car.lock);
     const frontSlip=Math.atan2(frontVelocity*cs-v*sn,rolling);
     const rearSlip=Math.atan2(rearVelocity,rolling);
@@ -53,7 +74,7 @@ export function integrate(car,keys,grade,dt){
     // At walking pace the foot brake can hold the front axle against
     // engine torque. The parking brake still locks the driven wheels.
     const burnout=brake && throttle>0 && v>=0 && Math.hypot(v,slip)<.5 && hand<.1;
-    const braking=burnout ? 0 : brake ? .98 : opposing ? .86 : 0;
+    const braking=burnout ? 0 : brake ? .8+.05*unit((18-speed)/12) : opposing ? .72 : 0;
     // Give the low gear more torque on climbs. A loose surface has
     // less lateral bite than straight-line traction. Keep both bounded
     // and let excess torque spin the rear wheels, even at walking pace.
@@ -78,15 +99,19 @@ export function integrate(car,keys,grade,dt){
     const next=spin+(demand-power)*coupling*dt;
     car.wheelspin=limit(next/(1+dt*(drive?4:10)),Math.max(4,32-speed*.57));
     if(Math.abs(car.wheelspin)<.01)car.wheelspin=0;
-    const frontX=burnout ? -Math.min(frontCap,power+speed/dt) : -Math.sign(v)*frontCap*braking;
-    const rearX=power-Math.sign(v)*rearCap*Math.max(braking,hand*.98);
-    const frontY=-Math.tanh(frontSlip*10)*Math.sqrt(Math.max(0,frontCap**2-frontX**2));
-    const rearY=-Math.tanh(rearSlip*12)*Math.sqrt(Math.max(0,rearCap**2-(rearX/bite)**2))*(1-.82*hand)*(1-.4*spinning);
+    // Equal lateral reserves require Ff² - Fr² = frontCap² - rearCap².
+    // Split the requested braking force accordingly, easing front bias
+    // as the wheels turn so the driver can still steer under braking.
+    const frontBrake=braking ? Math.min(.94*frontCap,(.5*braking-car.load*cs*cs/braking)*capacity) : 0;
+    const frontX=burnout ? -Math.min(frontCap,power+speed/dt) : -Math.sign(v)*frontBrake;
+    const rearX=power-Math.sign(v)*Math.max(braking*capacity-frontBrake,rearCap*hand*.98);
+    const frontY=-Math.tanh(frontSlip*13)*Math.sqrt(Math.max(0,frontCap**2-frontX**2));
+    const rearY=-Math.tanh(rearSlip*15)*Math.sqrt(Math.max(0,rearCap**2-(rearX/bite)**2))*(1-.82*hand)*(1-.4*spinning);
     const side=frontY*cs+frontX*sn;
     const longitudinal=rearX+frontX*cs-frontY*sn;
     car.load=approach(car.load,limit(longitudinal*.018,.21),9,dt);
 
-    const drag=(drive ? .24 : 1.18)+speed*speed*.0037+(car.offroad ? .22+speed*.13 : 0);
+    const drag=resistance(speed,drive,braking,car.offroad);
     const downhill=-9.81*grade/Math.hypot(1,grade);
     let forward=v+(longitudinal+downhill)*dt;
     forward=Math.sign(forward)*Math.max(0,Math.abs(forward)-drag*dt);

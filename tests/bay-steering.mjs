@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import {axle,halfTrack,dynamics,steering,integrate} from '../drive/dynamics.js';
+
+const dt=1/90,mph=.44704;
+const right=k=>k==='right',release=()=>false;
+
+// Outside front wheel center path at walking speed, before the tire width.
+const parking={...dynamics(),v:0,angle:0};
+for(let i=0;i<180;i++)steering(parking,right,dt);
+parking.v=.8;
+integrate(parking,right,0,dt);
+const diameter=2*Math.hypot(axle+parking.slip/parking.yaw,parking.v/parking.yaw+halfTrack);
+assert(diameter>12 && diameter<13);
+console.log('Full-lock turning diameter (m)',diameter.toFixed(2));
+
+// Hold road speed constant and measure the rack separately from yaw inertia.
+let prior=Infinity;
+for(const speed of [10,40,70]){
+    const car={...dynamics(),v:speed*mph};
+    for(let i=0;i<180;i++)steering(car,right,dt);
+    const lock=car.lock;
+    assert(lock>0 && lock<prior);
+    prior=lock;
+    let up=0,down=0;
+    while(car.lock>lock*.1 && down<90){steering(car,release,dt);down++;}
+    Object.assign(car,dynamics());
+    while(car.lock<lock*.9 && up<90){
+        steering(car,right,dt);
+        if(!up)assert(car.lock>0 && car.lock<.15*lock,'one-tick steering precision');
+        up++;
+    }
+    assert(up*dt<.24 && down*dt<.13 && down<up);
+
+    // Then coast through a 400 ms steering input and measure the chassis.
+    const coast={...dynamics(),v:speed*mph,angle:0};
+    for(let i=0;i<36;i++)integrate(coast,right,0,dt);
+    assert(coast.yaw>.3);
+    let settle=0;
+    while(Math.abs(coast.yaw)>5*Math.PI/180 && settle<90){
+        integrate(coast,release,0,dt);
+        settle++;
+    }
+    assert(settle*dt<.34);
+    console.log(speed+' mph rack to 90% / return to 10% / yaw below 5°/s (ms)',
+        ...[up,down,settle].map(t=>Math.round(t*dt*1000)));
+}
+
+// Full braking must leave enough lateral grip to turn into a bend without
+// reversing the direction of steering or spinning the rear around.
+for(const surfaceGrip of [1,.55])for(const direction of [1,-1]){
+    const car={...dynamics(),angle:0,v:70*mph,surfaceGrip};
+    const turn=direction>0?'right':'left';
+    for(let i=0;i<720 && car.v>0;i++){
+        integrate(car,k=>k==='stop'||k===turn,0,dt);
+        assert(car.angle*direction>=0 && Math.abs(car.angle)<Math.PI/3);
+    }
+    assert(car.angle*direction>.2 && Math.hypot(car.v,car.slip)<.01);
+}
+
+// Use the same cones, surface transitions, collision checks and scoring as
+// the driver. Only the canvas used for painting the station signs is mocked.
+globalThis.location={search:'?city=proving'};
+const {World}=await import('../drive/world.js');
+const {spawn,drive}=await import('../drive/roads.js');
+const {Run}=await import('../drive/practice.js');
+const {guideX}=await import('../drive/proving-ground.js');
+const {vehicle,engines}=await import('../drive/physics.js');
+const {measure}=await import('../drive/handling-test.js');
+const context=new Proxy({},{get:(target,k)=>target[k]??(()=>{})});
+globalThis.document={createElement:()=>({getContext:()=>context})};
+const world=new World();
+await world.loadCircuit();
+const {roads,drivingHeight:height,stations}=world;
+
+// A simple pursuit driver chooses W, A and D every two physics ticks.
+// Its commands depend on the painted guide and current vehicle state.
+function driver(car,speed,target){
+    let gas,turn;
+    const keys=k=>k==='gas'?gas:k==='left'?turn<0:k==='right'?turn>0:false;
+    return (tick,run)=>{
+        if(tick%2===0){
+            const look=Math.max(3.5,car.v*.42);
+            const delta=target(look)-car.angle;
+            const lock=.54/(1+.007*car.v**2);
+            const desired=2*2.78*Math.sin(delta)/(look*lock)-.1*car.yaw;
+            const error=desired-car.steer;
+            turn=Math.abs(error)<.04?0:Math.sign(error);
+            gas=car.v<speed*mph;
+        }
+        const hit=drive(car,keys,roads,height,dt);
+        assert(!hit,'unexpected contact');
+        run.step(car,keys,hit);
+    };
+}
+
+function gates(solve,index,speed){
+    roads.resetCones();
+    const run=new Run(index);
+    const car=Object.assign(spawn(roads,...stations[index].spawn),{solve});
+    const step=driver(car,speed,look=>Math.atan2(guideX(index,car.z-look)-car.x,look));
+    for(let i=0;i<3600 && !run.done;i++){
+        step(i,run);
+        if(run.gate)assert(Math.abs(car.v-speed*mph)<.45,'outside test speed');
+    }
+    assert(run.done && run.gate===(index===1?12:10));
+    assert.equal(run.missed,0);
+    assert.equal(roads.coneHits,0);
+    return run.time.toFixed(2);
+}
+
+// Approach tangentially from rest. Stay within the painted 36–44 m ring
+// for a whole lap or report the point where the car first ran wide.
+function circle(solve,z,speed){
+    const car=Object.assign(spawn(roads,80,z+80,0),{solve});
+    const run=new Run(3);
+    const angle=()=>Math.atan2(z-car.z,120-car.x);
+    let entered=false,total=0,n=0;
+    const step=driver(car,speed,look=>{
+        const t=angle()+look/40;
+        if(!entered && t<0)return 0;
+        return Math.atan2(120-40*Math.cos(t)-car.x,car.z-z+40*Math.sin(t));
+    });
+    for(let i=0;i<3600;i++){
+        step(i,run);
+        if(!entered && car.z>z)continue;
+        entered=true;
+        assert.equal(car.surfaceGrip,z<0?.55:1);
+        const r=Math.hypot(car.x-120,car.z-z);
+        if(r>44)return null;
+        assert(r>=36,'cut the inside of the pad');
+        total+=run.lateral;n++;
+        if(angle()<0 && car.x<120 && car.z-z<.25)return total/n;
+    }
+    throw Error('skidpad timeout');
+}
+
+for(const id of Object.keys(engines)){
+    const engine=await vehicle(id);
+    try{
+        const held=Object.assign(spawn(roads,...stations[0].spawn),{solve:engine.solve});
+        for(let i=0;i<180;i++)drive(held,k=>k==='gas'||k==='stop',roads,height,dt);
+        assert(Math.abs(held.z-stations[0].spawn[1])<.05,'brake must hold the car at rest');
+        assert.equal(held.wheelspin>4,id==='bay'||id==='jolt');
+        const weave=gates(engine.solve,1,25),change=gates(engine.solve,2,40);
+        const dry=circle(engine.solve,145,40),wet=circle(engine.solve,-75,30);
+        assert(Math.abs(dry-.8)<.06 && Math.abs(wet-.45)<.04);
+        assert.equal(circle(engine.solve,-75,40),null,'40 mph should exceed wet grip');
+        console.log(id,'25 mph slalom / 40 mph lane change (s)',weave,change,
+            '40 mph dry / 30 mph wet circle (mean g)',dry.toFixed(2),wet.toFixed(2));
+    }finally{
+        engine.dispose?.();
+    }
+    // The Compare dialog runs independent, untuned trials using this same path.
+    const m=await measure(id);
+    assert(m.turn>0 && m.turn<.13 && m.reversal>.05 && m.reversal<.22);
+    assert(m.dry>41 && m.dry<52 && m.wet>m.dry*1.35);
+    assert(m.acceleration>4 && m.acceleration<7);
+    assert(m.samples.length===163 && m.samples.every(Number.isFinite) && Math.abs(m.samples.at(-1))<.2);
+    console.log(id,'0–60 mph (s), 70–0 mph dry/wet (m), turn/reversal (ms)',
+        m.acceleration.toFixed(2),m.dry.toFixed(1),m.wet.toFixed(1),Math.round(1000*m.turn),Math.round(1000*m.reversal));
+}

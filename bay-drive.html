@@ -46,16 +46,38 @@
 </section>
 <div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Shift</kbd> Brake <b></b> <kbd>Space</kbd> Handbrake <b></b> <kbd>R</kbd> Reset <b></b> <kbd>M</kbd> Map</div>
 <div id="notice" role="status"></div>
+<section id="telemetry" hidden>
+    <div class="testControls">
+        <select id="testPhysics" aria-label="Vehicle physics"></select>
+        <button id="compare">Compare</button>
+    </div>
+    <div class="readings">
+        <span>Steer<output id="steerRead"></output></span>
+        <span>Yaw rate<output id="yawRead"></output></span>
+        <span>Lateral<output id="gRead"></output></span>
+    </div>
+    <div id="testGrip"></div>
+    <div id="testResult"></div>
+</section>
+<section id="stations" hidden aria-label="Proving ground stations"></section>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-<dialog>
+<dialog id="pauseMenu">
     <div id="picker">
-        <div id="welcome"><h1>Choose a location</h1></div>
+        <div id="welcome">
+            <h1>Choose a location</h1>
+            <label>Physics <select id="startPhysics"></select></label>
+            <button id="openPractice">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 10.5 3h3L19 19M3 19h18v2H3ZM9 8h6M7 14h10"/></svg>
+                Proving ground
+            </button>
+        </div>
         <div class="pickerTop"><h2>Racing circuits</h2><button id="closePicker" aria-label="Back to drive">×</button></div>
         <div id="rings" class="choices"></div>
         <div id="cities">
             <h2>City drives</h2>
             <div id="freeDrive" class="choices"></div>
         </div>
+        <button id="practiceLink">Proving ground</button>
         <footer id="locationLinks"><a href="index.html">Game library</a> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></footer>
     </div>
     <section class="atlas">
@@ -84,8 +106,10 @@
     </section>
     <div class="settings"><h1>Drive paused</h1>
     <p>WASD or arrows to drive · Shift to brake · Space to drift</p>
-    <p>Hold Shift + W at rest for a burnout</p>
+    <p id="burnoutHint">Hold Shift + W at rest for a burnout</p>
     <p>R to recover · C for camera · M for map · V for sound</p>
+    <label class="physicsChoice">Vehicle physics <select id="physics"></select></label>
+    <output id="physicsStatus" role="status"></output>
     <fieldset id="graphics"><legend>Graphics settings</legend>
         <label><span>Real-time reflections<small>Car paint, windows and body kits</small></span><input type="checkbox" id="reflections" role="switch"></label>
         <label><span>Dynamic shadows<small>Vehicle shadows and shade on your car</small></span><input type="checkbox" id="shadows" role="switch"></label>
@@ -134,6 +158,17 @@
     </section>
     <button id="resume">Resume</button>
     <footer><span id="backend">WebGPU</span> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="drive/fronts/README.md" target="_blank">Photos</a> · <a href="index.html">Game library</a></footer></div>
+</dialog>
+<dialog id="comparison" aria-labelledby="compareTitle">
+    <div class="pickerTop"><h1 id="compareTitle">Handling comparison</h1><button id="closeTest" aria-label="Back to test track">×</button></div>
+    <p>Each engine runs the same inputs with stock tuning. Choose an engine below to try it with your car.</p>
+    <table>
+        <thead><tr><th>Physics</th><th>0–60 mph</th><th>70–0 dry</th><th>70–0 wet</th><th>Turn-in</th><th>Reversal</th></tr></thead>
+        <tbody id="results"></tbody>
+    </table>
+    <canvas id="response" width="1440" height="390" aria-label="Yaw rate over time for a right, left and release steering test"></canvas>
+    <p>At 40 mph, steer right for 0.4 s, left for 0.4 s, then release. Turn-in measures time to 10°/s of yaw. Reversal measures time from pressing left to crossing zero.</p>
+    <p id="runStatus" role="status"></p>
 </dialog>
 <button id="enterShop" hidden>Enter Motor Works · T</button>
 <main id="shop" hidden aria-label="Motor Works">

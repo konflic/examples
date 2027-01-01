@@ -1,0 +1,21 @@
+// Both raycast controllers take drive force (N) and maximum brake impulse
+// (N s). Bound straight-line forces by the previous wheel contact load.
+export const dt=1/90;
+export function commands(rear,load,{gas,stop,hand,grip,v=0,u=0,yaw=0,steer}){
+    const mu=1.15*grip;
+    const brake=rear ? hand || (stop && !gas) : stop;
+    const force=Math.min(Math.max(0,load)*mu,brake?(rear?2800:5100):Math.abs(gas)*4375);
+    if(stop && !gas && !hand && force>0){
+        // In a combined turn and stop the lateral constraint would otherwise
+        // consume almost the entire tire budget and leave no braking.
+        // Match the native lateral impulse scale (0.2 * mass * slip).
+        // Both solvers give longitudinal demand half weight, so reduce
+        // the friction limit toward half as we request wheel lock.
+        const side=rear?u-1.39*yaw:(u+1.39*yaw)*Math.cos(steer)-v*Math.sin(steer);
+        const slip=Math.max(0,Math.abs(side)-Math.abs(.92*yaw*Math.sin(steer))-.35);
+        // Reserve more of the front tires for steering.
+        const lock=.2*1400*Math.min(Math.abs(v),(rear?4:2.5)*slip);
+        if(lock>force*dt)return {drive:0,brake:lock,mu:mu*.5*(1+force*dt/lock)};
+    }
+    return {drive:rear && !brake ? Math.sign(gas)*force : 0,brake:brake?force*dt:0,mu};
+}

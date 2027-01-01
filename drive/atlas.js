@@ -110,7 +110,9 @@ export class Atlas {
     }
     reset(follow){
         const car=this.locate();
-        if(this.world.venue && !follow){
+        if(this.world.stations){
+            this.view.center(follow?car.x:0,follow?car.z:0,follow?46:17);
+        }else if(this.world.venue && !follow){
             const {legs}=this.world.track;
             const x=legs.map(p=>p.x),z=legs.map(p=>p.z);
             const w=Math.min(...x),e=Math.max(...x),n=Math.min(...z),s=Math.max(...z);
@@ -155,7 +157,7 @@ export class Atlas {
         c.restore();
         c.textAlign='center';c.textBaseline='middle';
         const car=this.locate();
-        if(v.zoom>=5 && !world.venue){
+        if(v.zoom>=5 && !world.venue && !world.stations){
             const used=new Set();
             const boxes=[...this.pins,car].map(p=>[(p.x-x)*scale,(p.z-z)*scale,23,23]);
             boxes.push([width/2,width-31,145,27],[width-25,25,25,25],[115,23,115,23]);

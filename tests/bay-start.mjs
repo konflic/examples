@@ -13,12 +13,13 @@ function node(){
     return {
         children:[],classList:{add(){}},setAttribute(){},remove(){},after(){},
         prepend(child){this.children.unshift(child);},
-        append(child){this.children.push(child);},
+        append(child){this.children.push(child);},add(child){this.children.push(child);},
         replaceChildren(...children){this.children=children;},
         get childElementCount(){return this.children.length;}
     };
 }
 const elements={};
+globalThis.Option=class {constructor(label,value){this.label=label;this.value=value;}};
 globalThis.document={
     body:node(),createElement:node,createElementNS:node,
     getElementById:id=>elements[id]??=node()
@@ -38,12 +39,14 @@ await import('../drive/start.js');
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(document.body.children[0],elements.picker);
 assert.deepEqual(requests,['drive/rings.json']);
+assert.deepEqual(elements.startPhysics.children.map(o=>o.value),['bay','jolt','rapier','cannon']);
 for(const button of elements.freeDrive.children){
     assert(file(button.children[0].src).length>0,'Missing city preview');
     button.onclick();
 }
 for(const button of elements.rings.children)button.onclick();
-const ids=[...Object.keys(cities),...catalog.map(v=>v.id)];
+elements.openPractice.onclick();
+const ids=[...Object.keys(cities),...catalog.map(v=>v.id),'proving'];
 assert.deepEqual(visits,ids.map(id=>'?city='+id));
 
 for(const id of [...ids,'','unknown','toString']){

@@ -1,4 +1,5 @@
 import {cities,venues,selected,rings} from './cities.js';
+import {engineOptions,preference,remember} from './physics.js';
 
 const el=id=>document.getElementById(id);
 const choose=id=>location.replace('?city='+encodeURIComponent(id));
@@ -76,7 +77,12 @@ export function startPicker(){
     document.title='Bay Drive · Choose a location';
     document.body.classList.add('landing');
     el('welcome').prepend(el('brand'));
+    const physics=el('startPhysics');
+    engineOptions(physics,preference());
+    physics.onchange=()=>remember(physics.value);
+    el('openPractice').onclick=()=>location.assign('?city=proving');
     el('welcome').after(el('cities'));
+    el('practiceLink').remove();
     el('closePicker').remove();
     picker.setAttribute('role','main');
     document.body.replaceChildren(picker);
@@ -91,7 +97,9 @@ export function selector(dialog,pause){
         for(const [id,p] of Object.entries(places))group.append(new Option(p.name,id,false,id===selected));
         options.append(group);
     }
+    options.add(new Option('Proving ground','proving',false,selected==='proving'));
     options.onchange=()=>choose(options.value);
+    el('practiceLink').onclick=()=>selected==='proving'?dialog.close():choose('proving');
     el('closePicker').onclick=()=>dialog.close();
     el('circuits').onclick=()=>{
         pause();

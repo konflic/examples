@@ -3,7 +3,7 @@
 Bay Drive is a desktop game. It requires WebGPU, a keyboard and a mouse or trackpad. Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html) in a browser with hardware acceleration enabled.
 For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
 
-Choose a city or racing circuit on the opening screen. The game starts WebGPU and loads the world only after you choose. A direct link to a location skips the menu.
+Choose a city, racing circuit or the [proving ground](../bay-drive.html?city=proving) on the opening screen. The game starts WebGPU and loads the world only after you choose. A direct link to a location skips the menu.
 
 While driving, choose **Circuits** or press **P** and use **City or circuit** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
 
@@ -14,6 +14,21 @@ Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Eith
 Press **M** or click the minimap to pause and open the map around your car. Scroll over the map to zoom at the pointer or use the + and − buttons. Drag to pan. **My car** recenters the map, **Full city** fits the entire area and M returns to driving.
 
 With **Place waypoint** selected, click a road to plan a drive. Follow the cyan line and turn directions. The route follows shared road endpoints, observes mapped one-way directions and recalculates after a missed turn. **Clear route** removes it. The map in the pause menu defaults to **Fast travel**. Both maps have a selector in the upper left to change modes.
+
+## Vehicle physics and proving ground
+
+Select **Physics** at startup or **P → Vehicle physics** during a drive. The browser remembers your choice. Bay Drive is the default. Jolt, Rapier and Cannon-es each run their own four-wheel vehicle controller, loaded only when selected or tested. They solve tire forces and chassis motion on a local flat surface. Bay Drive still handles slopes, terrain height, visible suspension movement and world collisions. See [controller details and licenses](engines/README.md) for the differences.
+
+Open the **Proving ground** to drive with your saved tune. Change engines in the upper left to restart the same exercise. **R** resets the car and cones. **M** opens the course map.
+
+| Key | Exercise | What to try |
+| --- | --- | --- |
+| **1** | Brake strip | Hold W to 60 mph. Release W and hold Shift until stopped. Check the launch time, brake entry speed and stopping distance. |
+| **2** | Slalom | Enter at 25 mph, pass the first cone on the right, then alternate. Check your time, hits and missed gates. |
+| **3** | Lane change | Follow the green line at 40 mph. Compare how easily you can straighten the car after each steering reversal. |
+| **4** | Skidpads | Follow each 40 m radius line at the same speed. Compare lateral acceleration and when the car runs wide. The blue surface uses 55% grip. |
+
+**Compare** runs all four engines with identical timed inputs and stock tuning in separate simulations. It shows acceleration, braking distances and a chart of how quickly the car rotates after you steer, reverse and release. Click an engine name in the table to drive it. See [measurements and test methods](tools/vehicle-bench/README.md) for the controls and limitations.
 
 ## Racing circuits
 
@@ -41,7 +56,7 @@ The [WebGPU lighting pass](lighting.js) samples nearby streets, traffic and sky 
 
 Try a broad turn at 30–40 mph. Tap Space or H while steering. Release the handbrake and apply throttle to keep the rear sliding. Ease off the throttle and briefly steer toward the sliding rear wheels to recover. Unwind the steering as the car straightens. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
 
-For a standing burnout, stop on pavement and hold **Shift + W** together. Release the brake to launch. At speed, Shift still slows the whole car. **Space** locks the rear wheels for a handbrake turn.
+For a standing burnout with **Bay Drive** or **Jolt**, stop on pavement and hold **Shift + W** together. Release the brake to launch. At speed, Shift still slows the whole car. **Space** locks the rear wheels for a handbrake turn. Rapier and Cannon-es estimate wheel rotation from travel, so their wheels do not spin up at a standstill.
 
 [The handling model](dynamics.js) uses separate front and rear slip angles, longitudinal load transfer and a shared limit for acceleration, braking and lateral grip at each axle. Power goes to the rear wheels. The handbrake locks those wheels while the front wheels can still steer. A short tap engages it for about a quarter second. Steering self-aligns during a slide to help with digital inputs. Excess torque spins the driven axle when the tires run out of grip. As they hook up again, the spinning wheels transfer momentum back into the car. The rev counter and engine note follow the extra tread speed. See the [vehicle engine comparison](tools/vehicle-bench/README.md) for the test results and sources.
 
@@ -108,6 +123,8 @@ Seven tree families combine with eight branching patterns to give 56 forms. Tree
 Run `node tests/bay-sites.mjs` to check candidate curb groups for clearance. Run `node tests/bay-maps.mjs` for the other four cities or `node tests/bay-maps.mjs paris` for a single city. Each test drives nine starts, spawns traffic and runs the same junction, rail, façade and placement checks on that map. The worker and the player use [the same water outlines](water.js) for shoreline clearance and recovery. Run `node tests/bay-water.mjs` to check overlapping rings and shoreline margins.
 
 ## Data and assets
+
+The optional vehicle controllers use the [Cannon-es MIT license](../vendor/cannon-es-0.20.0/LICENSE), [Jolt MIT license](../vendor/jolt-physics-1.1.2/LICENSE) and [Rapier Apache 2.0 license](../vendor/rapier3d-compat-0.21.0/LICENSE).
 
 - Race routes use local OpenStreetMap roads and adapt the outlines and distances in [Tomislav Bacinger’s circuit data](https://github.com/bacinger/f1-circuits) under the [MIT license](tools/circuits.LICENSE). The routes are fictional and unofficial. The city-based route coordinates share the map databases’ ODbL terms.
 - [Additional map databases](maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from BBBike extracts of [Dublin](https://download.bbbike.org/osm/bbbike/Dublin/), [Moscow](https://download.bbbike.org/osm/bbbike/Moscow/), [Paris](https://download.bbbike.org/osm/bbbike/Paris/) and the [Geofabrik Hong Kong extract](https://download.geofabrik.de/asia/china/hong-kong/). These databases are distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

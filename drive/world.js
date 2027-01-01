@@ -1,7 +1,8 @@
 import {StreetPhotos} from './fronts.js';
 import {waterways} from './water.js';
+import {wetGrip} from './physics.js';
 import {racePath} from './road-path.js';
-import {cityId,sanFrancisco,circuit,region,rings} from './cities.js';
+import {cityId,sanFrancisco,circuit,practice,region,rings} from './cities.js';
 import {groundDivisions,roadMeshHeight} from './road-contact.js';
 import {cabin} from './cabin.js';
 import {garageAtlas} from './garage-art.js';
@@ -85,6 +86,23 @@ export class World {
         });
     }
     async loadCircuit(){
+        if(practice){
+            const {stations,wetPad,provingGround}=await import('./proving-ground.js');
+            this.stations=stations;
+            const roads=this.roads=network(stations.map(({name,spawn:[x]})=>[name,2,12,1,0,0,x*10,3500,x*10,-3500]));
+            this.rawHeight=this.height=()=>2;
+            this.drivingHeight=roads.height=profiles(roads,this.height);
+            roads.locate=car=>{
+                car.y=2;car.offroad=false;
+                car.surfaceGrip=wetPad(car.x,car.z)?wetGrip:1;
+                return true;
+            };
+            roads.transit=[];
+            roads.runoff=1;
+            this.wet=()=>false;
+            this.waterRings=[];
+            return provingGround(roads);
+        }
         const [{raceway},catalog]=await Promise.all([import('./raceway.js'),rings()]);
         const venue=this.venue={...catalog.find(r=>r.id===cityId),...region};
         const {name,path,width}=venue;
@@ -98,12 +116,12 @@ export class World {
         return raceway(this.track,venue,roads);
     }
     async init(){
-        const ready=circuit?this.loadCircuit():this.loadCity();
+        const ready=circuit||practice?this.loadCircuit():this.loadCity();
         this.scene.fog=new T.FogExp2(0xc3deed,.00108);
         const loader=new T.TextureLoader();
         const [sky,asphalt,layout]=await Promise.all([loader.loadAsync('drive/sky.jpg'),loader.loadAsync('drive/asphalt.jpg'),ready]);
         const walls=texture(layout?.canvas||atlas());
-        if(!circuit)this.photos=new StreetPhotos(walls);
+        if(!layout)this.photos=new StreetPhotos(walls);
         walls.anisotropy=4;
         this.walls=new T.MeshBasicMaterial({map:walls,vertexColors:true,side:T.DoubleSide});
         sky.colorSpace=T.SRGBColorSpace;
@@ -123,7 +141,7 @@ export class World {
             if(Math.hypot(x-this.sky.position.x,z-this.sky.position.z)<110)
                 this.debris.emit(x,this.drivingHeight(x,z),z,dx,dz,kind,speed);
         };
-        if(circuit){
+        if(layout){
             this.addStructures(layout.spans,pavement);
             return;
         }
@@ -165,6 +183,7 @@ export class World {
             const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:data.pavement?pavement:this.walls);
             if(data.garage)mesh.userData={floor:data.floor,shell:data.shell,garage:data.garage};
             mesh.geometry.computeBoundingSphere();
+            data.bind?.(mesh);
             this.scene.add(mesh);
             return mesh;
         });
@@ -264,7 +283,7 @@ export class World {
             m.visible=(center.x-x)**2+(center.z-z)**2<(radius+(this.reduced?960:1500))**2;
         }
         this.sky.position.set(x,0,z);
-        if(circuit)return;
+        if(circuit || practice)return;
         if(Math.hypot(v,slip)>1){
             this.readiness.seconds+=dt;
             const dx=Math.sin(angle),dz=-Math.cos(angle);
