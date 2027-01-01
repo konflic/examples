@@ -33,3 +33,32 @@ assert(car.roll>.01);
 run(180);
 assert(Math.abs(car.roll)<.001 && Math.abs(car.pitch)<.001);
 console.log('Single-wheel bump, damping, tire loading, acceleration squat, brake dive and body roll passed');
+
+// A change of facet moves the wheels immediately. The body and horizon
+// should follow a real hill, but only absorb a fraction on the first tick.
+const hill=spawn(roads,0,0,0);
+const flat=()=>0,slope=(x,z)=>.03*x-.034*z;
+suspend(hill,flat,1/90);
+suspend(hill,slope,1/90);
+const {grade,roll}=playerContact(hill,slope);
+assert(Math.abs(grade+hill.pitch)<grade*.1 && Math.abs(roll+hill.roll)<roll*.1);
+const view=hill.suspension.view;
+assert(view.grade>0 && view.grade<grade*.1 && view.roll>0 && view.roll<roll*.1);
+for(let i=0;i<120;i++)suspend(hill,slope,1/90);
+assert(Math.abs(view.grade-grade)<.0001 && Math.abs(view.roll-roll)<.0001);
+assert(Math.abs(hill.pitch)<.0001 && Math.abs(hill.roll)<.0001);
+const reset=spawn(roads,0,0,0);
+suspend(reset,slope,1/90);
+assert.deepEqual(reset.suspension.view,{grade,roll,angle:reset.angle});
+reset.angle+=Math.PI/2;
+suspend(reset,slope,1/90);
+assert(Math.abs(reset.suspension.view.grade-roll)<.0001);
+assert(Math.abs(reset.suspension.view.roll+grade)<.0001);
+
+// A step taller than the suspension travel should not launch the body
+// off the bump stop on the following tick.
+const curb=spawn(roads,0,0,0);
+suspend(curb,flat,1/90);
+for(let i=0;i<2;i++)suspend(curb,()=>.28,1/90);
+assert(curb.heave<0 && Math.abs(curb.suspension.bounce.velocity)<1);
+console.log('Facet response, sustained grade, camera reset and bump stop passed');

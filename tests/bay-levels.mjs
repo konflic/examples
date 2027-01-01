@@ -28,11 +28,11 @@ for(const p of buildings){
 }
 console.log('Shoreline clearance passed for',buildings.length,'buildings');
 
-// The continuous terrain approximation dips below the visible triangles
+// The terrain approximation used to dip over 20 cm below the triangles
 // on Columbus Avenue. Check transformed wheels and bumpers at rest and
 // as both axles cross grid seams, facing uphill, downhill and sideways.
 const player=Object.assign(spawn(roads,2470.5,-4610.41,2.29),{x:2470.5,z:-4610.41});
-assert(street(player.x,player.z)-ground(player.x,player.z)>.2);
+assert(Math.abs(street(player.x,player.z)-ground(player.x,player.z))<.08);
 for(const angle of [2.29,2.29-Math.PI,.72]){
     for(let i=-80;i<=80;i++){
         Object.assign(player,{angle,x:2470.5+i*.08,z:-4610.41+i*.07});

@@ -1,5 +1,6 @@
-import {axle,halfTrack} from './dynamics.js';
+import {playerPlane} from './suspension.js';
 import {SIZE,clamp} from './roads.js';
+export {contact} from './suspension.js';
 
 export const groundDivisions=20;
 
@@ -24,26 +25,10 @@ export function roadMeshHeight(height){
     };
 }
 
-// Fit a plane through the four tire patches. Limit body roll over gutters
-// and allow the individual wheels to take up small changes at a crest.
-export function contact(car,model,height,dx=car.dx,dz=car.dz){
-    const {x,z}=car,{axle,track}=model;
-    const h=(u,v)=>height(x+u*dx-v*dz,z+u*dz+v*dx,car);
-    const a=h(-axle,-track),b=h(-axle,track),c=h(axle,-track),d=h(axle,track);
-    const grade=clamp((c+d-a-b)/(4*axle),-.43,.43);
-    const maxRoll=model.maxRoll??.098;
-    const camber=clamp((b+d-a-c)/(4*track),-maxRoll,maxRoll);
-    const y=Math.max((a+b+c+d)*.25,h(0,0)-.074,
-        a+axle*grade+track*camber-.075,b+axle*grade-track*camber-.075,
-        c-axle*grade+track*camber-.075,d-axle*grade-track*camber-.075);
-    return {y,grade,camber,tires:[a,b,c,d]};
-}
-
-const player={axle,track:halfTrack,maxRoll:.36};
 export function playerContact(car,height){
     const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
-    const fit=contact(car,player,height,dx,dz);
-    const grade=Math.atan(fit.grade),roll=Math.atan(fit.camber*Math.cos(grade));
+    const fit=playerPlane(car,height,dx,dz);
+    const {grade,roll}=fit;
     // Project local points after the same YXZ rotation as the model.
     // The difference is the height the chassis needs to clear that point.
     const cg=Math.cos(grade),sg=Math.sin(grade),cr=Math.cos(roll),sr=Math.sin(roll);

@@ -370,9 +370,10 @@ function position(dt){
             if(t>=0 && t<=1 && d>0)distance=Math.min(distance,Math.max(.5,d-r-.28));
         });
     }
-    const slope=grade*Math.cos(a-angle)+roll*Math.sin(a-angle);
+    const horizon=car.suspension?.view??{grade,roll};
+    const slope=horizon.grade*Math.cos(a-angle)+horizon.roll*Math.sin(a-angle);
     const X=x-Math.sin(a)*distance,Z=z+Math.cos(a)*distance;
-    view.position.set(X,Math.max(h(X,Z)+1.2,y+lift-Math.tan(slope)*distance),Z);
+    view.position.set(X,Math.max(h(X,Z)+1.2,y+car.heave+lift-Math.tan(slope)*distance),Z);
     const pitch=mode!==1 && distance<(inside?6.6:reach) ? Math.atan2(lift-1,distance+2) : [inside?.21:.175,.105,.27,.15][mode];
     view.rotation.set(slope-pitch,-a,0,'YXZ');
     view.fov=Math.max(57,Math.min(96,80/view.aspect**.6))+Math.abs(v)*.16;

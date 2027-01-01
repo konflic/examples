@@ -24,16 +24,39 @@ export function terrain(data) {
 // Flatten the road camber without erasing its longitudinal grade. Blend back
 // to the shared DEM at junctions, where projecting onto one street creates seams.
 export function surface(data,roads) {
-    const raw=terrain(data);
-    return (x,z)=>{
+    const raw=terrain(data),cache=new Map();
+    function project(x,z){
         // The elevation raster contains the outline of the eastern span
         // just above sea level. The bridge has its own elevated mesh.
-        if(sanFrancisco && x>7300 && z< -5800)return -2;
+        if(sanFrancisco && x>7300 && z< -5800)return {y:-2,weight:0};
         const y=raw(x,z), n=roads.nearest(x,z,null);
-        if(!n)return y;
+        if(!n)return {y,weight:0};
         const along=clamp(Math.min(n.t,n.s.len-n.t)/12,0,1);
-        const across=clamp((n.s.w/2+6-n.d)/6,0,1);
-        return y+.87*along*across*(raw(n.px,n.pz)-y);
+        const edge=n.d-n.s.w/2,across=clamp(1-edge/6,0,1);
+        return {y:y+.87*along*across*(raw(n.px,n.pz)-y),weight:clamp((16-edge)/10,0,1)};
+    }
+    // Adjacent vertices can project onto different streets. Filter those
+    // projections together, before both the tile builder and tires use them.
+    // Cache only DEM grid points so neighboring tiles reuse the same samples.
+    function sample(x,z){
+        if(x%8 || z%8)return project(x,z);
+        const id=x*65536+z;
+        if(!cache.has(id)){
+            if(cache.size>=16384)cache.clear();
+            cache.set(id,project(x,z));
+        }
+        return cache.get(id);
+    }
+    function row(x,z){
+        return sample(x-8,z).y+2*sample(x,z).y+sample(x+8,z).y;
+    }
+    return (x,z)=>{
+        const {y,weight}=sample(x,z);
+        if(!weight || y<=0)return y;
+        // A symmetric kernel preserves a constant grade. Fade out at the
+        // shoreline and bound displacement beside cliffs and bridge landings.
+        const smooth=(row(x,z-8)+2*row(x,z)+row(x,z+8))/16;
+        return y+weight*Math.min(1,y)*clamp(smooth-y,-.5,.5);
     };
 }
 
