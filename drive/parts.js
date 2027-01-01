@@ -381,7 +381,7 @@ export function settings(raw){
 
 export function fittings(model){
     const factory=model.factory=model.wheels.map(w=>w.geometry),parts={};
-    const surface=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:54,specular:0x606776,
+    const surface=model.kitMaterial=new T.MeshPhongNodeMaterial({vertexColors:true,side:T.DoubleSide,shininess:54,specular:0x606776,
         envMap:model.paint.envMap,combine:T.MixOperation,reflectivity:.082});
     let last={};
     return options=>{

@@ -107,12 +107,15 @@ export class World {
         this.trafficHeight=this.drivingHeight;
         const garageMap=texture(garageAtlas());
         garageMap.anisotropy=4;
-        const garageMaterial=new T.MeshBasicMaterial({map:garageMap,vertexColors:true,side:T.DoubleSide});
+        const garageMaterial=new T.MeshBasicNodeMaterial({map:garageMap,vertexColors:true,side:T.DoubleSide});
         asphalt.colorSpace=T.SRGBColorSpace;
         asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
         asphalt.anisotropy=4;
-        const pavement=new T.MeshBasicMaterial({map:asphalt,vertexColors:true,side:T.DoubleSide});
-        this.structures=structures(this.roads,street).map(data=>{
+        const pavement=new T.MeshBasicNodeMaterial({map:asphalt,vertexColors:true,side:T.DoubleSide});
+        this.paving=[pavement,garageMaterial];
+        const spans=structures(this.roads,street);
+        if(bridge)spans.push(bridge.geometry,{...bridge.pavement,pavement:true});
+        this.structures=spans.map(data=>{
             const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:data.pavement?pavement:this.walls);
             if(data.garage)mesh.userData={floor:data.floor,shell:data.shell,garage:data.garage};
             mesh.geometry.computeBoundingSphere();
@@ -136,8 +139,6 @@ export class World {
         this.roads.knock=(tile,item,dx,dz,speed)=>knock(tile,item,dx,dz,speed,street);
         this.fleet=new Fleet(this.walls);
         this.scene.add(this.fleet);
-        if(bridge)this.scene.add(new T.Mesh(geometry(bridge.geometry),this.walls));
-        if(bridge)this.scene.add(new T.Mesh(geometry(bridge.pavement),pavement));
         const land=new T.PlaneGeometry(16384,16384,48,48);
         land.rotateX(-Math.PI/2);
         const p=land.attributes.position;
@@ -168,6 +169,7 @@ export class World {
     release(id){
         const group=this.tiles.get(id);
         if(!group)return;
+        group.baseRoad?.dispose();
         for(const m of group.children) {
             m.geometry.dispose();
             if(m.material!==this.walls) {
@@ -212,7 +214,11 @@ export class World {
             }
             const map=texture(bitmap);
             map.flipY=false;map.anisotropy=4;
-            group.add(new T.Mesh(ground,new T.MeshBasicMaterial({map,alphaTest:.48})));
+            group.baseRoad=new T.MeshBasicMaterial({map,alphaTest:.48});
+            const material=new T.MeshBasicNodeMaterial({map,alphaTest:.48});
+            this.lighting?.receiver(material);
+            group.road=new T.Mesh(ground,material);
+            group.add(group.road);
         }
         this.revision++;
         this.tiles.set(id,group);
@@ -299,7 +305,8 @@ export async function coupe(scene){
         g.setAttribute('position',new T.Float32BufferAttribute(verts.map(v=>v*.001),3));
         g.setIndex(idx);g.computeVertexNormals();
         const key=name.replace(/^(wing|kit)\./,'');
-        const material=materials[key]??=new T.MeshPhongMaterial({color:colors[key],shininess:key==='paint'?54:83,
+        const Paint=key==='paint' || key==='glass'?T.MeshPhongNodeMaterial:T.MeshPhongMaterial;
+        const material=materials[key]??=new Paint({color:colors[key],shininess:key==='paint'?54:83,
             specular:key==='glass'?0xbad9e3:key==='paint'?0x99949a:0x464646});
         if(key==='glass'){
             material.transparent=true;

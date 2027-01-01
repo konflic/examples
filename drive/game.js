@@ -14,6 +14,8 @@ import {playerContact} from './road-contact.js';
 import {rearView} from './cabin.js';
 import {TireAudio} from './tire-audio.js';
 import {TireSmoke} from './smoke.js';
+import {Atlas,carArrow} from './atlas.js';
+import {CarLighting} from './lighting.js';
 
 const tracks=new Tracks(), smoke=new TireSmoke();
 
@@ -50,6 +52,7 @@ function notify(msg){
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
 }
 function openShop(){
+    if(dialog.open && dialog.classList.contains('mapOnly'))showMap(false);
     if(!sanFrancisco){if(!dialog.open)pause();el('region').focus();return;}
     if(!loaded || tuning.active)return;
     if(!atWorkshop(car)){
@@ -61,16 +64,27 @@ function openShop(){
     held.clear();taps.clear();silence();
     if(dialog.open)dialog.close();
     el('enterShop').hidden=true;
+    world.lighting.apply(true);
     tuning.enter();resize();
 }
+let atlas;
+function showMap(large){
+    held.clear();taps.clear();car.pull=0;silence();
+    dialog.classList.toggle('mapOnly',large);
+    dialog.querySelector('h1').textContent='Drive paused';
+    document.querySelector('.atlas p').textContent='Scroll to zoom · Drag to pan · Pick a road to start a new drive';
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+    atlas.reset(large);
+    el(large?'mapResume':'resume').focus({preventScroll:true});
+}
 function pause(){
-    held.clear();taps.clear();car.pull=0;
     if(dialog.open)dialog.close();
-    else {
-        silence();cityMap();
-        dialog.querySelector('h1').textContent='Drive paused';
-        dialog.showModal();
-    }
+    else showMap(false);
+}
+function toggleMap(){
+    if(dialog.open && dialog.classList.contains('mapOnly'))dialog.close();
+    else showMap(true);
 }
 function camera(){
     mode=(mode+1)%(model.steering?5:4);
@@ -105,62 +119,6 @@ function reset(){
     tracks.prev=null;smoke.clearSmoke();tires?.silence();
     notify('Back on the road');
 }
-const city=el('city'),mapSpan=17400;
-function carArrow(c,x,y,angle,size){
-    c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
-    c.lineJoin='round';
-    c.beginPath();c.moveTo(0,-1);c.lineTo(.68,.75);c.lineTo(0,.42);c.lineTo(-.68,.75);c.closePath();
-    c.strokeStyle='#132133';c.lineWidth=.36;c.stroke();
-    c.fillStyle='#ff7525';c.fill();c.strokeStyle='white';c.lineWidth=.15;c.stroke();
-    c.restore();
-}
-function cityMap(){
-    document.querySelector('.atlas p').textContent=sanFrancisco?'Pick a road, drift course or P for parking':'Pick a road to start a new drive';
-    const c=city.getContext('2d');
-    c.setTransform(1,0,0,1,0,0);
-    c.fillStyle='#246282';c.fillRect(0,0,city.width,city.height);
-    c.translate(city.width/2,city.height/2);c.scale(city.width/mapSpan,city.height/mapSpan);
-    c.lineCap='round';
-    // The DEM supplies the coast. Inland rivers and islands come from
-    // the same outlines that the placement system uses.
-    c.fillStyle='#153448';
-    for(let z=-8192;z<8192;z+=32){
-        let start;
-        for(let x=-8192;x<=8192;x+=32){
-            if(x<8192 && world.rawHeight(x+16,z+16)>-.31)start??=x;
-            else if(start!==undefined){
-                c.fillRect(start,z,x-start,33);
-                start=undefined;
-            }
-        }
-    }
-    c.fillStyle='#246282';
-    for(const p of world.waterRings){
-        c.beginPath();
-        for(let i=1;i<p.length;i+=2)c.lineTo(p[i]/4,p[i+1]/4);
-        c.fill();
-    }
-    for(const major of [false,true]){
-        c.strokeStyle=major?'#d2dbe3':'#718994';
-        c.lineWidth=major?32:15;
-        c.beginPath();
-        for(const s of world.roads.all)if((s.type>=6)===major){
-            c.moveTo(s.x,s.z);c.lineTo(s.X,s.Z);
-        }
-        c.stroke();
-    }
-    for(const [i,course] of circuits.entries()){
-        const [x,z]=course.spawn;
-        c.fillStyle='#ff7525';c.strokeStyle='white';c.lineWidth=36;
-        c.beginPath();c.arc(x,z,265,0,Math.PI*2);c.fill();c.stroke();
-        c.fillStyle='#162337';c.textAlign='center';c.font='bold 360px Arial';c.fillText(i+1,x,z+125);
-    }
-    for(const g of garages){
-        c.fillStyle='#1470be';c.fillRect(g.x-216,g.z-216,432,432);
-        c.fillStyle='white';c.textAlign='center';c.font='bold 360px Arial';c.fillText('P',g.x,g.z+128);
-    }
-    carArrow(c,car.x,car.z,car.angle,465);
-}
 function relocate(x,z,angle,exact=false){
     silence();
     car=spawn(world.roads,x,z,angle);
@@ -172,29 +130,45 @@ function relocate(x,z,angle,exact=false){
     loaded=false;el('loading').style.display='grid';
     world.stream(car);
 }
-city.onclick=e=>{
-    const rect=city.getBoundingClientRect();
-    const x=((e.clientX-rect.left)/rect.width-.5)*mapSpan;
-    const z=((e.clientY-rect.top)/rect.height-.5)*mapSpan;
-    for(const course of circuits){
-        if(Math.hypot(course.spawn[0]-x,course.spawn[1]-z)<345)return relocate(...course.spawn);
-    }
-    for(const g of garages)if(Math.hypot(x-g.x,z-g.z)<325)return relocate(...entrance(g),true);
-    let best=250,spot;
+function pickRoad(x,z,tolerance){
+    let best=tolerance*tolerance,spot;
     for(const s of world.roads.all){
         const t=Math.max(0,Math.min(s.len,(x-s.x)*s.dx+(z-s.z)*s.dz));
         const X=s.x+s.dx*t,Z=s.z+s.dz*t,d=(X-x)**2+(Z-z)**2;
-        if(d<best*best){best=Math.sqrt(d);spot=[X,Z,Math.atan2(s.dx,-s.dz)];}
+        if(d<best){best=d;spot=[X,Z,Math.atan2(s.dx,-s.dz)];}
     }
     if(spot)relocate(...spot);
     else document.querySelector('.atlas p').textContent='Choose a spot closer to a street';
-};
+}
 function controls(){
-    const actions={KeyT:openShop,KeyP:pause,KeyM:sound,KeyC:camera,KeyR:reset};
+    atlas=new Atlas(el('city'),world,[
+        ...circuits.map((course,i)=>({x:course.spawn[0],z:course.spawn[1],label:String(i+1),go:()=>relocate(...course.spawn)})),
+        ...garages.map(g=>({x:g.x,z:g.z,label:'P',go:()=>relocate(...entrance(g),true)}))
+    ],()=>car,pickRoad);
+    el('mapTitle').textContent=region.name;
+    el('mapResume').onclick=el('mapExpand').onclick=toggleMap;
+    el('map').onclick=()=>{if(loaded){el('map').blur();toggleMap();}};
+    el('map').onkeydown=e=>{
+        if(e.code==='Enter'||e.code==='Space'){
+            e.preventDefault();e.stopPropagation();
+            if(!e.repeat && loaded)el('map').click();
+        }
+    };
+    new ResizeObserver(()=>{if(dialog.open)atlas.request();}).observe(el('city'));
+    for(const key of ['reflections','shadows']){
+        const box=el(key);
+        box.checked=world.lighting.options[key];
+        box.onchange=()=>{
+            world.lighting.set({...world.lighting.options,[key]:box.checked});
+            previousFrame=null;
+        };
+    }
+    const actions={KeyT:openShop,KeyP:pause,KeyM:toggleMap,KeyV:sound,KeyC:camera,KeyR:reset};
     window.addEventListener('keydown',e=>{
         if(e.ctrlKey||e.altKey||e.metaKey||!loaded)return;
         if(tuning.active){tuning.keydown(e);return;}
-        if(dialog.open && e.code!=='KeyP' && e.code!=='KeyT')return;
+        if(dialog.open && !['KeyP','KeyT','KeyM'].includes(e.code))return;
+        if(dialog.open && e.target.tagName==='SELECT' && e.code!=='KeyP')return;
         if(!bindings[e.code]&&!actions[e.code])return;
         e.preventDefault();
         if(e.repeat)return;
@@ -330,6 +304,23 @@ function hud(){
     }
     minimap();
 }
+let quarterSide=1;
+function quarterAngle({x,y,z,angle}){
+    // Keep the side stable until a passing tram actually blocks this shot.
+    const clear=a=>{
+        for(const tram of world.roads.transit){
+            if(Math.abs(tram.y-y)>4 || Math.hypot(tram.x-x,tram.z-z)>tram.length*.5+9)continue;
+            for(let d=2;d<=6.5;d+=.5){
+                const u=x-d*Math.sin(a)-tram.x,v=z+d*Math.cos(a)-tram.z;
+                if(Math.abs(u*tram.dx+v*tram.dz)<tram.length*.5+.35 &&
+                    Math.abs(v*tram.dx-u*tram.dz)<tram.width*.5+.45)return false;
+            }
+        }
+        return true;
+    };
+    if(!clear(angle+quarterSide*.93) && clear(angle-quarterSide*.93))quarterSide*=-1;
+    return angle+quarterSide*.93;
+}
 function position(dt){
     const {x,z,angle,v}=car,h=(u,w)=>world.drivingHeight(u,w,car);
     const {y,grade,roll,travel,lift:bodyLift}=playerContact(car,world.drivingHeight);
@@ -355,7 +346,7 @@ function position(dt){
         return;
     }
     view.near=.13;
-    const a=mode===1?angle:mode===3?angle+.93:heading;
+    const a=mode===1?angle:mode===3?quarterAngle(car):heading;
     const reach=[7.55,-.56,12,6.35][mode];
     const inside=car.garage || car.road.tunnel;
     let distance=inside?Math.min(6.6,reach):chaseDistance(world.roads,x,z,a,reach);
@@ -453,9 +444,11 @@ function frame(time){
     world.visibility.update(view,world.tiles);
     for(const tile of world.tiles.values())if(tile.lights && tile.visibility.mesh.visible)
         updateLights(tile.lights,tile.visibility.mesh.geometry.attributes.color,world.traffic.time);
-    world.fleet.update(world.traffic.cars,world.trafficHeight,world.visibility);
+    const {reflections,shadows}=world.lighting.options;
+    world.fleet.update(world.traffic.cars,world.trafficHeight,world.visibility,reflections?62:shadows?32:0);
     smoke.update();
     world.debris.update();
+    world.lighting.draw(renderer,model,time);
     renderer.render(world.scene,view);
     trackFrame();
 }
@@ -509,6 +502,7 @@ async function start(){
     }
     car=spawn(world.roads,...home);heading=car.angle;
     tuning=new Tuning([gt,sport],world,message=>{
+        world.lighting.apply(false);
         model=tuning.car;
         if(mode===4 && !model.steering)mode=0;
         car.setup=tuning.saved;
@@ -516,6 +510,7 @@ async function start(){
         resize();notify(message);
     });
     model=tuning.car;car.setup=tuning.saved;
+    world.lighting=new CarLighting(world,[gt,sport]);
     const photos=world.photos.visit(car.x,car.z);
     world.stream(car);
     await photos;

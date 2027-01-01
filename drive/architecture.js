@@ -134,10 +134,22 @@ export function building(mesh,poly,height,lod,roads) {
     const summit=([x,z])=>[cx+(x-cx)*taper,roof,cz+(z-cz)*taper];
     const bayPanel=panel(slot,1,1,random(Math.round(x0*1361+z0*331)));
     const plinth=kind===2?'#627182':id===3 || id===5 || id===13?'#967569':'#cabdaf';
-    // A clipped slate attic on medium-rise Paris blocks. The inset follows
-    // the footprint and has no collision overhang on the sidewalk.
-    const attic=cityId==='paris' && h>=9 && h<38 && [1,4,7,11,15].includes(id);
-    const cap=([x,z])=>attic?[cx+(x-cx)*.9,roof+2.25,cz+(z-cz)*.9]:summit([x,z]);
+    // Keep roof tiers inside their footprint, including at the skyline LOD.
+    // Concave footprints cannot safely be scaled about the vertex mean.
+    const shape=random(Math.imul(x0*4,93817)^Math.imul(z0*4,37783))();
+    const regular=taper===1 && points.length<=12 && points.every((p,i)=>{
+        const q=points[(i+1)%points.length],r=points[(i+2)%points.length];
+        const cross=(q.x-p.x)*(r.y-q.y)-(q.y-p.y)*(r.x-q.x);
+        return clockwise?cross<=0:cross>=0;
+    });
+    const attic=regular && cityId==='paris' && h>=9 && h<38 && [1,4,7,11,15].includes(id);
+    const pitched=regular && !attic && h>=5 && h<22 && kind!==2 &&
+        shape<(cityId==='dublin'?.78:cityId==='hongkong'?.12:.42);
+    const stepped=regular && h>=32 && shape<.73;
+    const inset=([x,z],k,y)=>[cx+(x-cx)*k,roof+y,cz+(z-cz)*k];
+    const cap=p=>attic?inset(p,.9,2.25):pitched?inset(p,.22,1.3+shape*2):
+        stepped?inset(p,.58+.21*shape,Math.min(8,h*.087)):summit(p);
+    const slate=shape<.24?'#535c6c':cityId==='dublin'?'#734c42':'#82635b';
     let storefront=false;
     for(let i=0;i<points.length;i++){
         const {x,y:z}=points[i],{x:X,y:Z}=points[(i+1)%points.length];
@@ -149,7 +161,21 @@ export function building(mesh,poly,height,lod,roads) {
         const nx=clockwise?-dz:dz,nz=clockwise?dx:-dx;
         const light=.55+.65*Math.max(0,-nx*.55-nz*.84);
         const a=summit([x,z]),b=summit([X,Z]);
-        if(attic)mesh.quad(a,b,cap([X,Z]),cap([x,z]),'#566474',light);
+        if(attic || pitched)mesh.quad(a,b,cap([X,Z]),cap([x,z]),attic?'#566474':slate,.55+light*.45);
+        if(stepped){
+            const A=cap([x,z]),B=cap([X,Z]),u=[A[0],roof,A[2]],v=[B[0],roof,B[2]];
+            mesh.quad(a,b,v,u,'#a1a7aa');
+            mesh.quad(u,v,B,A,trim,light*.76);
+            if(lod===0 && len>5)for(let k=0;k<3;k++){
+                const y=A[1]-.38-k*.34;
+                const edge=(p,t)=>[p[0]+nx*.04,y+t,p[2]+nz*.04];
+                mesh.quad(edge(A,0),edge(B,0),edge(B,.17),edge(A,.17),'#435661',light);
+            }
+        }
+        const mx=(x+X)/2,mz=(z+Z)/2;
+        const near=lod===0 && len>=2?roads.nearest(mx,mz):null;
+        const front=near && near.d<=near.s.w*.5+16 && nx*(near.px-mx)+nz*(near.pz-mz)>=0;
+        const relief=front && taper===1 && kind!==0 && len>6 && near.d>near.s.w*.5+.7;
         const cols=Math.max(1,Math.round(len/pitch));
         const count=Math.max(Math.ceil(cols/cells),Math.min(cols,Math.ceil((grades[i].high-grades[i].low)/rise)));
         const pt=(f,y)=>{
@@ -186,9 +212,41 @@ export function building(mesh,poly,height,lod,roads) {
             const rows=stories+extra,blocks=Math.ceil(rows/cells);
             for(let j=0;j<blocks;j++){
                 const m=Math.round(j*rows/blocks),n=Math.round((j+1)*rows/blocks);
-                const y=sill+m*rise,Y=sill+n*rise;
-                const sample=panel(slot,Math.round(cols/count),n-m,rand);
-                mesh.quad(pt(l,y),pt(r,y),pt(r,Y),pt(l,Y),color,light,sample,j===0?.81:1);
+                let y=sill+m*rise;
+                const Y=sill+n*rise;
+                const bays=Math.round(cols/count),sample=panel(slot,bays,n-m,rand);
+                const first=Math.max(m,Math.ceil((grades[i].high+3.45-sill)/rise));
+                if(!relief || bays<2 || first>=n){
+                    mesh.quad(pt(l,y),pt(r,y),pt(r,Y),pt(l,Y),color,light,sample,j===0?.81:1);
+                    continue;
+                }
+                // Fold window bays at atlas cell boundaries. Group panes in
+                // pairs on wide elevations, with solid reveals between them.
+                let [u,v,U,V]=sample;
+                if(first>m){
+                    const baseY=sill+first*rise,V1=v+(V-v)*(first-m)/(n-m);
+                    mesh.quad(pt(l,y),pt(r,y),pt(r,baseY),pt(l,baseY),color,light,[u,v,U,V1],.81);
+                    y=baseY;v=V1;
+                }
+                const edge=(t,h,d)=>[x+(X-x)*(l+(r-l)*t)+nx*d,h,z+(Z-z)*(l+(r-l)*t)+nz*d];
+                const stride=bays>3?2:1,depth=kind===2?.32:.18+shape*.14;
+                for(let col=0;col<bays;col+=stride){
+                    const L=col/bays,R=Math.min(1,(col+stride)/bays);
+                    const d=(col/stride+k+id)%2?depth:0;
+                    const A=edge(L,y,d),B=edge(R,y,d),C=edge(R,Y,d),D=edge(L,Y,d);
+                    mesh.quad(A,B,C,D,color,light*(d?1:.91),[u+(U-u)*L,v,u+(U-u)*R,V],j===0?.81:1);
+                    if(!d)continue;
+                    mesh.quad(edge(L,y,0),A,D,edge(L,Y,0),trim,.71);
+                    mesh.quad(B,edge(R,y,0),edge(R,Y,0),C,trim,.56);
+                    if(j===0 || first>m)mesh.quad(edge(L,y,0),edge(R,y,0),B,A,trim,.43);
+                    if(j===blocks-1)mesh.quad(D,C,edge(R,Y,0),edge(L,Y,0),trim);
+                    for(let floor=first+1;floor<=Math.min(n,4);floor++){
+                        const level=sill+floor*rise;
+                        mesh.quad(edge(L,level-.14,d+.047),edge(R,level-.14,d+.047),
+                            edge(R,level,d+.047),edge(L,level,d+.047),trim,.87);
+                        mesh.quad(edge(L,level,d),edge(R,level,d),edge(R,level,d+.047),edge(L,level,d+.047),trim);
+                    }
+                }
             }
         }
         if(lod<2 && taper===1 && h>=16 && len>6){
@@ -206,12 +264,7 @@ export function building(mesh,poly,height,lod,roads) {
                 }
             }
         }
-        if(lod!==0 || len<2) continue;
-        const mx=(x+X)/2,mz=(z+Z)/2;
-        // Recesses and interior party walls need only the atlas. Reserve the
-        // small extrusions for walls facing a street within sight of a driver.
-        const near=roads.nearest(mx,mz);
-        if(!near || near.d>near.s.w*.5+16 || nx*(near.px-mx)+nz*(near.pz-mz)<0)continue;
+        if(!front)continue;
         if(taper===1)mesh.box(mx,roof-.32,mz,len,.46,.54,'#eee4d6',dx,dz);
         const half=Math.min(1.05,len*.5);
         const ground=wallGrade(mx-dx*half,mz-dz*half,mx+dx*half,mz+dz*half,height).high;
@@ -319,16 +372,24 @@ export function building(mesh,poly,height,lod,roads) {
                     mesh.box(mx+nx*.45,y,mz+nz*.45,3.1,.19,.95,'#fff2dc',dx,dz);
                 }
             }
-            mesh.box(mx+nx*.065,ground-.36,mz+nz*.065,2.33,3.37,.19,'#ded4c2',dx,dz);
-            mesh.box(mx+nx*.15,ground-.18,mz+nz*.15,1.9,2.99,.19,'#59443b',dx,dz);
-            mesh.box(mx+nx*.25,ground+1,mz+nz*.25,1.55,1.56,.05,'#293948',dx,dz);
+            const portal=(t,d,y,w,b,l,c)=>mesh.box(mx+dx*t+nx*d,ground+y,mz+dz*t+nz*d,w,b,l,c,dx,dz);
+            const face=.05;
+            portal(0,face,-.35,2.24,3.28,.13,'#433934');
+            portal(0,face+.08,.09,1.83,2.53,.08,shape>.5?'#304958':'#714d40');
+            for(const side of [-1,1]){
+                portal(1.09*side,face+.14,-.38,.26,3.34,.32,plinth);
+                portal(.45*side,face+.13,.83,.72,1.63,.036,'#243745');
+                portal(.12*side,face+.18,1.01,.04,.48,.06,'#dbb27d');
+            }
+            portal(0,face+.17,2.84,2.72,.22,.46,trim);
+            portal(0,face+.16,-.28,2.04,.36,.46,'#9b9487');
         }
     }
     const n=mesh.p.length/3;
     const faces=ShapeUtils.triangulateShape(points,[]);
-    for(const p of points)mesh.vertex(cap([p.x,p.y]),attic?'#6c7580':'#b4afa7');
+    for(const p of points)mesh.vertex(cap([p.x,p.y]),pitched?slate:attic?'#6c7580':'#b4afa7');
     for(const [a,b,c] of faces)mesh.idx.push(n+a,n+b,n+c);
-    if(lod===0 && h>6 && taper>.2 && !attic){
+    if(lod===0 && h>6 && regular && !attic && !pitched && !stepped){
         mesh.box(cx,roof,cz,2,1.15,2,'#9b9b97');
         mesh.box(cx,roof+1.15,cz,2.08,.12,2.08,'#d1cebd');
         if(h>20){

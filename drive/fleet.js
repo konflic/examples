@@ -27,7 +27,7 @@ export class Fleet extends T.Mesh {
         g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
         g.setIndex(new T.BufferAttribute(new Uint32Array(count),1).setUsage(T.DynamicDrawUsage));
     }
-    update(cars,height,view){
+    update(cars,height,view,around=0){
         const {box,frustum,eye,shadows}=view;
         const g=this.geometry,{position,color}=g.attributes;
         let count=0;
@@ -42,7 +42,9 @@ export class Fleet extends T.Mesh {
             const radius=r+a.width*.5, rise=Math.abs(grade)*r+Math.abs(camber)*a.width+.6;
             box.min.set(x-radius,y-rise,z-radius);
             box.max.set(x+radius,y+a.height+rise,z+radius);
-            if(!frustum.intersectsBox(box)||hidden(box,eye,shadows))continue;
+            // Cars just behind the driver can still cast a shadow or appear in glass.
+            if((x-eye.x)**2+(z-eye.z)**2>=around*around &&
+                (!frustum.intersectsBox(box)||hidden(box,eye,shadows)))continue;
             const signal=a.blink?(a.wait>1?2:a.turn):0;
             const state=signal*2+Number(a.braking);
             if(data.state!==state){

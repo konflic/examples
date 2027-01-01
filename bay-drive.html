@@ -14,7 +14,7 @@
     <div id="brand"><i></i><i></i><i></i>BAY<em>DRIVE</em></div>
     <nav>
         <button id="recover" aria-label="Reset car" title="Reset car (R)"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
-        <button id="audio" aria-label="Turn sound on" title="Sound (M)">
+        <button id="audio" aria-label="Turn sound on" title="Sound (V)">
             <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg>
         </button>
         <button id="customize" aria-label="Motor Works garages" title="Motor Works garages (T)">
@@ -23,14 +23,14 @@
         <button id="camera" aria-label="Change camera" title="Camera (C)">
             <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
-        <button id="pause" aria-label="Pause" title="Pause (P)">
+        <button id="pause" aria-label="Pause and settings" title="Pause and settings (P)">
             <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg>
         </button>
     </nav>
 </header>
 <section id="lap" hidden><span id="record"></span><span id="timer"></span></section>
 <section id="location">
-    <canvas id="map" width="420" height="420" aria-label="Nearby streets"></canvas>
+    <canvas id="map" width="420" height="420" role="button" tabindex="0" aria-label="Open city map" title="City map (M)"></canvas>
     <div><strong id="street"></strong><small id="cityLabel">SAN FRANCISCO, CA</small></div>
 </section>
 <section id="dial">
@@ -40,7 +40,7 @@
     <div id="unit">MPH</div>
     <div id="trip">0.0 MI</div>
 </section>
-<div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Space</kbd> Brake <b></b> <kbd>Shift</kbd> Handbrake <b></b> <kbd>R</kbd> Reset</div>
+<div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Space</kbd> Brake <b></b> <kbd>Shift</kbd> Handbrake <b></b> <kbd>R</kbd> Reset <b></b> <kbd>M</kbd> Map</div>
 <div id="notice" role="status"></div>
 <div id="touch">
     <button data-drive="left" aria-label="Left">◀</button><button data-drive="right" aria-label="Right">▶</button>
@@ -48,11 +48,28 @@
 </div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <dialog>
-    <section class="atlas"><canvas id="city" width="950" height="950" aria-label="San Francisco roads"></canvas><p>Pick a road to start a new drive</p></section>
-    <div><h1>Drive paused</h1>
-    <p>WASD or arrows to drive. Hold S or ↓ to reverse.</p>
-    <p>Space to brake · R to recover · C for camera · M for sound</p>
-    <p>To drift, turn at speed and briefly hold Shift or tap DRIFT. Release the handbrake and steer into the slide to straighten out.</p>
+    <section class="atlas">
+        <div class="mapTitle"><strong id="mapTitle">City map</strong><button id="mapResume">Back to drive <kbd>M</kbd></button></div>
+        <div class="mapSheet">
+            <canvas id="city" width="950" height="950" aria-label="San Francisco roads"></canvas>
+            <div class="mapTools">
+                <button id="mapOut" aria-label="Zoom out on map">−</button>
+                <output id="zoomLevel">1.0×</output>
+                <button id="mapIn" aria-label="Zoom in on map">+</button>
+                <button id="mapHome">My car</button>
+                <button id="mapAll">Full city</button>
+            </div>
+            <button id="mapExpand" title="Open larger map (M)" aria-label="Expand map"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+        </div>
+        <p>Scroll to zoom · Drag to pan · Pick a road to start a new drive</p>
+    </section>
+    <div class="settings"><h1>Drive paused</h1>
+    <p>WASD or arrows to drive · Space to brake · Shift to drift</p>
+    <p>R to recover · C for camera · M for map · V for sound</p>
+    <fieldset id="graphics"><legend>Graphics settings</legend>
+        <label><span>Real-time reflections<small>Car paint, windows and body kits</small></span><input type="checkbox" id="reflections" role="switch"></label>
+        <label><span>Dynamic shadows<small>Vehicle shadows and shade on your car</small></span><input type="checkbox" id="shadows" role="switch"></label>
+    </fieldset>
     <p id="workshopHint">For styling, park on the orange pad at Mission or Mission Bay and press T. Choose a tuning garage below to travel there.</p>
     <section class="destinations">
     <label>City

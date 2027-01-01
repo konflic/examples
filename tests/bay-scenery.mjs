@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {streetSign,stopSign} from '../drive/streetscape.js';
-import {Batch} from '../drive/architecture.js';
+import {Batch,building} from '../drive/architecture.js';
 import {blocksAccess,loadLayout,shopAt,snapFixture,streetLayout} from '../drive/layout.js';
 import {network,index} from '../drive/roads.js';
 import {circuits,addCircuits} from '../drive/circuits.js';
@@ -153,3 +153,24 @@ for(let seed=0;seed<512;seed++){
 }
 assert.equal(kinds.size,7);
 console.log('Crown clearance and distinct geometry checked for',forms.size,'forms in',kinds.size,'families');
+
+const streetFront={grid:new Map(),nearest:(x,z)=>({d:z+9,px:x,pz:-9,s:{w:10,type:3}})};
+let crowns=0,pitched=0,relief=0;
+for(let i=0;i<50;i++){
+    const x=i*31,h=i%2?12:65;
+    const footprint=[h,x,0,x+24,0,x+24,16,x,16];
+    for(const lod of [0,1,2]){
+        const mesh=new TestBatch();
+        mesh.walls=[];
+        building(mesh,footprint,height,lod,streetFront);
+        check(mesh);
+        assert(mesh.uv.every(Number.isFinite));
+        const top=Math.max(...mesh.p.filter((_,k)=>k%3===1));
+        if(lod===2 && top>h+4)h===12?pitched++:crowns++;
+        if(!lod)for(let k=0;k<mesh.p.length;k+=3){
+            if(mesh.p[k+2]<-.17 && mesh.p[k+1]>10 && mesh.p[k+1]<h+2 && mesh.uv[k/3*2]!==.97)relief++;
+        }
+    }
+}
+assert(pitched && crowns && relief);
+console.log('Stepped crowns, pitched roofs, window relief and all building detail levels passed');

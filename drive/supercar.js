@@ -51,7 +51,8 @@ export async function supercar(scene){
     const lens={glass_clear:.28,lens_clear:.16,lens_red:.35,glass:.84};
     for(const [name,geo] of Object.entries(groups)){
         if(name.startsWith('wheel'))continue;
-        const material=name==='wing'?model.paint:new T.MeshPhongMaterial({
+        const Paint=name==='paint' || name==='glass'?T.MeshPhongNodeMaterial:T.MeshPhongMaterial;
+        const material=name==='wing'?model.paint:new Paint({
             color:colors[name],shininess:name==='paint'?64:90,specular:name==='paint'?0x99969c:0x51545c,
             side:T.DoubleSide
         });
@@ -83,7 +84,7 @@ export function finishCars(models){
     plate.position.set(0,.612,2.273);
     plate.scale.set(.98,.621,1);plate.rotation.x=.187;
     gt.body.add(plate);
-    const shadow=coupe.shadow.clone();
+    const shadow=gt.shadow=coupe.shadow.clone();
     shadow.scale.set(1.09,1.04,1);gt.add(shadow);
 
     const faces=Array.from({length:6},(_,i)=>{
