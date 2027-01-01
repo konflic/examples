@@ -19,16 +19,15 @@ const tracks=new Tracks(), smoke=new TireSmoke();
 
 const el=id=>document.getElementById(id);
 let home=region.start;
-const params=new URLSearchParams(location.search);
 document.title='Bay Drive · '+region.name;
-el('loading').lastElementChild.textContent='Loading '+region.name+'…';
+el('loadStatus').textContent='Loading '+region.name+'…';
+el('retry').onclick=()=>location.reload();
 el('view').setAttribute('aria-label',region.name+' driving simulator');
 el('city').setAttribute('aria-label',region.name+' roads');
 for(const [id,place] of Object.entries(cities))el('region').add(new Option(place.name,id,false,id===cityId));
 el('region').onchange=e=>{
-    params.set('city',e.target.value);
     // Replace this session so Back does not retain a stack of loaded worlds.
-    location.replace('?'+params);
+    location.replace('?city='+encodeURIComponent(e.target.value));
 };
 if(!sanFrancisco){
     el('customize').hidden=true;
@@ -461,20 +460,46 @@ function frame(time){
     trackFrame();
 }
 function trackFrame(){
-    if(renderer.backend.isWebGPUBackend){
-        inFlight++;
-        renderer.backend.device.queue.onSubmittedWorkDone().finally(()=>inFlight--);
-    }
+    inFlight++;
+    const complete=()=>inFlight--;
+    renderer.backend.device.queue.onSubmittedWorkDone().then(complete,complete);
+}
+let stopped=false;
+function stopGame(message){
+    if(stopped)return;
+    stopped=true;loaded=false;
+    silence();
+    dialog.close();
+    window.removeEventListener('resize',resize);
+    world.worker?.terminate();
+    el('loadStatus').textContent=message;
+    el('retry').hidden=false;
+    el('loading').style.display='grid';
+    el('retry').focus();
 }
 async function start(){
-    renderer=new T.WebGPURenderer({canvas:el('view'),forceWebGL:params.has('webgl')});
+    if(!isSecureContext)return stopGame('WebGPU requires a secure connection. Open Bay Drive over HTTPS or on localhost.');
+    if(!navigator.gpu)return stopGame('Bay Drive requires WebGPU. Use a browser with WebGPU support and hardware acceleration enabled.');
+    // Three's WebGPURenderer installs an automatic fallback. Select the
+    // backend directly and use the same material library as WebGPURenderer.
+    renderer=new T.Renderer(new T.WebGPUBackend({canvas:el('view')}));
+    renderer.library=new T.StandardNodeLibrary();
     renderer.onDeviceLost=()=>{
-        if(renderer.backend.isWebGPUBackend){params.set('webgl','');location.replace('?'+params);}
-        else {el('loading').style.display='grid';el('loading').lastElementChild.textContent='Graphics device lost. Reload to restart.';}
+        stopGame('The WebGPU device disconnected. Retry to restart your drive.');
+        renderer.dispose().catch(console.error);
     };
-    const [,gt,sport]=await Promise.all([world.init(),supercar(world.scene),coupe(world.scene),renderer.init()]);
+    try {
+        await renderer.init();
+        // The canvas context is normally created lazily on the first frame.
+        renderer.getContext();
+    }catch(error){
+        console.error(error);
+        return stopGame('Could not start WebGPU. Check that hardware acceleration is enabled and your graphics driver is up to date.');
+    }
+    if(stopped)return;
+    const [,gt,sport]=await Promise.all([world.init(),supercar(world.scene),coupe(world.scene)]);
+    if(stopped)return;
     finishCars([gt,sport]);
-    el('backend').textContent=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';
     world.scene.add(tracks,smoke);
     if(!sanFrancisco){
         const presets=destinations(world.roads);
@@ -494,10 +519,11 @@ async function start(){
     const photos=world.photos.visit(car.x,car.z);
     world.stream(car);
     await photos;
+    if(stopped)return;
     controls();resize();window.addEventListener('resize',resize);
-    renderer.setAnimationLoop(frame);
+    await renderer.setAnimationLoop(frame);
 }
 start().catch(e=>{
     console.error(e);
-    el('loading').lastElementChild.textContent='Could not start. Use HTTP or HTTPS and enable WebGPU or WebGL 2. '+e.message;
+    stopGame('Could not start Bay Drive. '+e.message);
 });
