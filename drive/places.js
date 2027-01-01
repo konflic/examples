@@ -1,6 +1,7 @@
 import {loadLayout,shopAt} from './layout.js';
 import {parkedCar} from './vehicles.js';
-import {canopyScale,treeForm,growTree} from './trees.js';
+import {canopyScale,treeForm,growTree,woodTree,treeline,species} from './trees.js';
+import {cityId} from './cities.js';
 import {furniture} from './streetscape.js';
 import {reserved} from './garages.js';
 import {SIZE,key,index,random} from './roads.js';
@@ -214,6 +215,66 @@ function pocket(m,c,x,z,near,park,layout,height,sample,seed,shadow){
     return true;
 }
 
+// Plant in stands, using the existing land use and access masks. A whole
+// 32 m patch shares one visibility range within the tile's single draw.
+const {elm,pine,cypress,oak,gum}=species;
+const stands={
+    sf:[gum,pine,cypress,gum,oak],hongkong:[gum,elm,gum,oak],moscow:[pine,elm,pine,oak],
+    paris:[elm,oak,cypress,elm],dublin:[oak,elm,oak,pine]
+};
+export function groves({mesh:m,c,x,z,sample,height,lod,shadow,clear,layout,footprints}){
+    const kinds=stands[cityId]||stands.sf;
+    const open=(a,b)=>a<0 || b<0 || a>=SIZE || b>=SIZE || sample(a,b)===1;
+    for(let i=0;i<SIZE;i+=32)for(let j=0;j<SIZE;j+=32){
+        const seed=Math.imul(x+i,93817)^Math.imul(z+j,37783)^0xc3719;
+        const rng=random(seed),kind=kinds[Math.floor(rng()*kinds.length)];
+        m.finish();
+        for(let a=0;a<6;a++)for(let b=0;b<6;b++){
+            const u=i+(a+.2+rng()*.6)*32/6,v=j+(b+.2+rng()*.6)*32/6;
+            const X=x+u,Z=z+v,pick=rng(),type=sample(u,v);
+            if(type!==1 && type!==2)continue;
+            // Vary density continuously across tile seams. Leave lawns
+            // between stands and keep small vacant lots open.
+            const patch=.33*Math.sin(X/30+Z/44)+.26*Math.cos(X/14-Z/23);
+            if(pick>(type===2?.79:.54)+patch || !clear(X,Z))continue;
+            if(type===1 && !(open(u-7,v) && open(u+7,v) && open(u,v-7) && open(u,v+7)))continue;
+            const y=height(X,Z);
+            if(y<.48)continue;
+            const s=seed+Math.imul(a*6+b,4969);
+            const form=treeForm(s,7+pick*6+5*random(s)(),true,pick<.43?kind:undefined);
+            const scale=canopyScale(footprints,X,Z,form.r);
+            if(!scale)continue;
+            form.r*=scale;
+            const r=form.r,spacing=Math.max(1.35,r*.44);
+            if(layout.onRoad(X,Z,r+1) || !layout.clear(X,Z,r,spacing))continue;
+            layout.reserve(X,Z,spacing);
+            if(lod)treeline(m,X,y,Z,form);
+            else{
+                m.obstacles.push(X,Z,X,Z,.17);
+                woodTree(m,X,y,Z,form,pick<.48?1:0);
+            }
+            // Stain the soil beneath the canopy and tuck a few low
+            // fans of leaves beside shaded trunks. They have no collider.
+            c.fillStyle=type===1?'#5c80377a':'#476a365c';
+            c.beginPath();c.ellipse(X,Z,r,r*.93,s%6,0,Math.PI*2);c.fill();
+            shadow(X,Z,r*.64,r*.54,s%6,.2);
+            shadow(X+form.h*.18,Z+form.h*.26,r,r*.79,.98,.33);
+            if(!lod && pick<.21){
+                for(let k=0;k<6;k++){
+                    const angle=s+k*2.4,dx=Math.cos(angle),dz=Math.sin(angle);
+                    const d=(.54+form.r*.14)*(k%2?.71:1),h=d*(k%3?.48:.76);
+                    const start=m.p.length/3;
+                    m.vertex([X+dx*.17,y-.14,Z+dz*.17],'#375437');
+                    m.vertex([X+dx*d-dz*.29,y+h,Z+dz*d+dx*.29],'#80a144');
+                    m.vertex([X+dx*d+dz*.29,y+h*.68,Z+dz*d-dx*.29],'#547e39');
+                    m.idx.push(start,start+1,start+2);
+                }
+            }
+        }
+    }
+    m.finish();
+}
+
 export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,height,lod,shadow,cranes,layout}){
     const id=key(i,j),x=i*SIZE,z=j*SIZE;
     const grass=lod?null:new Uint8Array(SIZE*SIZE/8);
@@ -263,11 +324,12 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
             const r=form.r*scale;
             if(!scale || !layout.clear(X,Z,Math.max(1.45,r*.8)))continue;
             layout.reserve(X,Z,Math.max(1.45,r*.8));
-            m.obstacles.push(X,Z,X,Z,.16);
+            if(!lod)m.obstacles.push(X,Z,X,Z,.17);
             growTree(m,X,y,Z,form,scale,lod);
             shadow(X+form.h*.21,Z+form.h*.35,r,r*.79,.98,.38);
-        }else if(!lod && type!==5 && pick<(type===2 ? .91 : type===1 ? .65 : .36) && layout.clear(X,Z,1.8)){
+        }else if(type!==5 && pick<(type===2 ? .91 : type===1 ? .65 : .36) && layout.clear(X,Z,1.8)){
             layout.reserve(X,Z,1.8);
+            if(lod)continue;
             if(type===1 || type===2){
                 c.fillStyle=type===1?'#87965580':'#617d398c';
                 c.beginPath();c.ellipse(X,Z,2.4,1.83,seed%6,0,Math.PI*2);c.fill();
@@ -276,6 +338,7 @@ export function fillLand({mesh:m,c,i,j,roads,parks,blocks,footprints,streets,hei
             shadow(X+.2,Z+.27,1.67,.87,.21,.37);
         }
     }
+    groves({mesh:m,c,x,z,sample,height,lod,shadow,clear,layout,footprints});
     return grass;
 }
 

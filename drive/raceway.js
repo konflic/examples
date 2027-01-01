@@ -1,7 +1,7 @@
 import {Batch} from './architecture.js';
 import {random,clamp} from './roads.js';
 import {paddock,paddockAtlas} from './paddock.js';
-import {treeForm,growTree} from './trees.js';
+import {woodland} from './track-woods.js';
 
 const white='#fffdf1',red='#e43738',steel='#4d5d69';
 const ground=1.92,verge=5.2,wall=.19;
@@ -20,12 +20,26 @@ const palettes={
 
 function batches(){
     const tiles=new Map();
-    function at(x,z){
+    function at(x,z,tier=0){
         const id=Math.floor(x/320)*1000+Math.floor(z/320);
-        if(!tiles.has(id))tiles.set(id,new Batch());
-        return tiles.get(id);
+        if(!tiles.has(id)){
+            const mesh=new Batch();
+            mesh.bands=[mesh.idx,[],[]];
+            tiles.set(id,mesh);
+        }
+        // All three bands use the same vertex buffer and material.
+        const mesh=tiles.get(id);
+        mesh.idx=mesh.bands[tier];
+        return mesh;
     }
-    const pack=()=>Array.from(tiles.values(),b=>b.pack());
+    const pack=()=>Array.from(tiles.values(),b=>{
+        const [far,middle,close]=b.bands;
+        if(!middle.length && !close.length)return b.pack();
+        // Near foliage can occlude the trees behind it. Keep the road,
+        // track furniture and tall skyline in the always-drawn suffix.
+        b.idx=close.concat(middle,far);
+        return {...b.pack(),forestStarts:[close.length,close.length+middle.length]};
+    });
     return {at,pack};
 }
 
@@ -222,26 +236,12 @@ function landscape(track,venue,roads,batch,reserved,lawn){
         blocks.push({x,z,r});
     }
 
-    // Group roadside trees into groves and leave frequent open views.
-    const count=Math.floor(track.length*(urban?.28:.49));
-    const planted=new Set();
-    for(let i=0;i<count;i++){
-        const p=route[Math.floor(rng()*route.length)];
-        const side=rng()<.5?1:-1,d=side*(21+rng()**2*162),u=rng()*24-12;
-        const x=p.x-d*p.dz+u*p.dx,z=p.z+d*p.dx+u*p.dz;
-        const form=treeForm(i+73,7+rng()*12,true);
-        const tile=Math.floor(x/7)*10000+Math.floor(z/7);
-        if(planted.has(tile) || occupied(x,z,form.r) || reserved(x,z,form.r+1) ||
-            roads.nearest(x,z)?.d<venue.width/2+6+form.r)continue;
-        planted.add(tile);
-        const m=batch(x,z);
-        growTree(m,x,ground,z,form,1,Math.abs(d)>52 || i%3!==0);
-        const shade=t=>[x+form.r*(.35+Math.cos(t)),1.953,z+form.r*.74*Math.sin(t)];
-        for(let k=0;k<8;k+=2)m.quad([x,1.953,z],shade(k*Math.PI/4),shade((k+1)*Math.PI/4),
-            shade((k+2)*Math.PI/4),lawn,.59);
-        if(i%4===0){
-            for(const a of [-1,1])m.crown(x+a*form.r*.48,2.1,z,form.r*.68,1.3+rng(),form.base,rng);
-        }
+    const edge=venue.width/2+verge;
+    const plant=woodland(venue.id,batch,ground,lawn,rng,(x,z,r)=>
+        !occupied(x,z,r) && !reserved(x,z,r) && !(roads.nearest(x,z)?.d<edge+r));
+    for(const p of route){
+        plant(p,edge);
+        plant(p,-edge);
     }
     return backdrop.pack();
 }

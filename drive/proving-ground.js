@@ -2,7 +2,7 @@ import {Batch} from './architecture.js';
 import {stationNames} from './cities.js';
 import {knock} from './damage.js';
 import {cell,key,random} from './roads.js';
-import {growTree,treeForm} from './trees.js';
+import {woodland} from './track-woods.js';
 
 const ink='#152338',metal='#5c7080',silver='#a7bccb',white='#fffced',orange='#ff7028';
 const blue='#58e2ff',gold='#ffd651',mint='#55efbf';
@@ -464,10 +464,12 @@ function hills(){
         }
         last=row;
     }
-    for(let i=0;i<640;i++){
-        const x=rng()*740-370,z=rng()*1060-530;
-        if(Math.abs(x)<239&&Math.abs(z)<411)continue;
-        growTree(m,x,1.88,z,treeForm(i+281,10+rng()*13,true),1,true);
+    const plant=woodland('proving',()=>m,1.88,'#94ad62',rng,(x,z,r)=>
+        Math.abs(x)+r<400 && Math.abs(z)+r<560 &&
+        (Math.abs(x)>225+r || Math.abs(z)>365+r) && (Math.abs(x)>184+r || Math.abs(z)>393+r));
+    for(const side of [-1,1]){
+        for(let z=-348;z<360;z+=24)plant({x:0,z,dx:0,dz:1},side*220);
+        for(let x=-216;x<220;x+=24)plant({x,z:0,dx:1,dz:0},side*360);
     }
     return m.pack();
 }

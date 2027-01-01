@@ -8,7 +8,7 @@ import {network,index} from '../drive/roads.js';
 import {circuits,addCircuits} from '../drive/circuits.js';
 import {trackside} from '../drive/trackside.js';
 import {harbor} from '../drive/harbor.js';
-import {loadPlaces,busStops,sidewalk} from '../drive/places.js';
+import {loadPlaces,busStops,sidewalk,groves} from '../drive/places.js';
 
 const file=name=>JSON.parse(gunzipSync(readFileSync(new URL('../drive/'+name+'.bin',import.meta.url))));
 const [ways,buses,fixtures,shops]=file('places');
@@ -123,7 +123,7 @@ assert(bay(9683));
 console.log('Mapped fixtures, curb placement, traffic poles and service access passed');
 
 // Both tree populations use the same clearance envelope at either LOD.
-const {treeForm,growTree}=await import('../drive/trees.js');
+const {treeForm,growTree,woodTree,treeline}=await import('../drive/trees.js');
 const kinds=new Set(),forms=new Map();
 for(let seed=0;seed<4096;seed++){
     const style=treeForm(seed,7);
@@ -150,9 +150,45 @@ for(let seed=0;seed<512;seed++){
         for(let i=0;i<mesh.p.length;i+=3)
             assert(Math.hypot(mesh.p[i],mesh.p[i+2])<=form.r*scale+.001,form.kind+' exceeds crown clearance');
     }
+    for(const [draw,detail,budget] of [[woodTree,1,25],[woodTree,0,16],[treeline,0,7]]){
+        const compact=new TestBatch(),tree=treeForm(seed,12,true);
+        draw(compact,0,0,0,tree,detail);
+        check(compact);
+        assert(compact.p.length/3<=budget,'grove vertex budget');
+        for(let i=0;i<compact.p.length;i+=3)
+            assert(Math.hypot(compact.p[i],compact.p[i+2])<=tree.r+.001,'grove exceeds crown clearance');
+    }
 }
 assert.equal(kinds.size,7);
 console.log('Crown clearance and distinct geometry checked for',forms.size,'forms in',kinds.size,'families');
+
+// A mixed tile with a sports field, a lake, a service lane, a major
+// road, a building and an area reserved for fixtures. Only the trees
+// in the near mesh may create contacts. Both meshes must agree on sites.
+function planting(lod){
+    const mesh=new TestBatch(),sites=[],footprints=new Map();
+    const house=[15,9640,9660,9665,9660,9665,9680,9640,9680];
+    index(footprints,house,9640,9660,9665,9680,treeMargin);
+    const layout=streetLayout(60,60,blockRoads,footprints,(x,z,r)=>z+r>=9740);
+    const sample=(u,v)=>u<18?3:v<45?1:2;
+    const clear=(x,z)=>x<9690 || z>9640;
+    let ranges=0,last=0;
+    mesh.finish=()=>{if(mesh.p.length>last)ranges++;last=mesh.p.length;};
+    const c={beginPath(){},ellipse(x,z,r){sites.push([x,z,r]);},fill(){}};
+    groves({mesh,c,x:9600,z:9600,sample,height,lod,clear,layout,footprints,shadow(){}});
+    check(mesh);
+    assert(sites.length>130 && ranges<=25 && ranges>0,'trees should share spatial batches');
+    assert.equal(mesh.obstacles.length,lod?0:sites.length*5);
+    for(const [x,z,r] of sites){
+        assert(x>=9618 && z+r<9740 && clear(x,z));
+        assert(!blocksAccess(x,z,r) && !layout.onRoad(x,z,r+1));
+        assert(canopyScale(footprints,x,z,r)>.999);
+    }
+    return sites;
+}
+const planted=planting(0);
+assert.deepEqual(planted,planting(1));
+console.log(planted.length,'grove trees passed placement and LOD checks');
 
 const streetFront={grid:new Map(),nearest:(x,z)=>({d:z+9,px:x,pz:-9,s:{w:10,type:3}})};
 let crowns=0,pitched=0,relief=0;

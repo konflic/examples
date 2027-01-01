@@ -215,6 +215,10 @@ The loader follows the current street for up to four seconds of travel plus 32 m
 
 The worker records the exact bounds and index span of each building and street object. The renderer compacts visible indices without splitting the tile into per-object draws. It tests the current camera against up to 40 opaque wall silhouettes, keeping objects that cross any edge of the occluded region. Tapered towers cannot serve as rectangular occluders. Run `node tests/bay-streaming.mjs` for the boundary and route checks.
 
+City groves use the land-use mask and reserve room for roads, paths, water, buildings and street furniture. The tile worker batches the new trees in 32 m groups for visibility testing. Trunks in driving range have individual collisions. More distant trees use simpler crowns at the same planting locations. Run `node tests/bay-scenery.mjs` to check spacing, crown clearance and geometry budgets.
+
+The [circuit woods](track-woods.js) and proving ground use different mixes of trees, rocks and shrubs. Each circuit sector shares one index buffer across distances. Beyond 310 m from the sector boundary the renderer skips the detailed roadside growth. Beyond 640 m it keeps the tallest stands, track and structures. Changing distance adjusts the draw range without rebuilding geometry.
+
 
 ### Moving traffic
 

@@ -57,6 +57,13 @@ Object.assign(free,{x:16,v:12});
 let impact=false;
 for(let i=0;i<24;i++)if(drive(free,()=>false,field,flat,1/90))impact=true;
 assert(impact && free.v<0 && free.x<18);
+// The tile worker sends the trunk radius through a Float32Array.
+field.solids.set(key(0,-1),{walls:[],obstacles:new Float32Array([20,-10,20,-10,.17])});
+let material;
+field.onImpact=(x,z,v,dx,dz,kind)=>{material=kind;};
+Object.assign(free,{x:16,v:12});
+for(let i=0;i<24;i++)drive(free,()=>false,field,flat,1/90);
+assert.equal(material,'tree');
 const corner=spawn(field,0,-80,0);
 corner.v=19;
 for(let i=0;i<24;i++)drive(corner,k=>k==='right',field,flat,1/90);

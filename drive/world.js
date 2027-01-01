@@ -133,7 +133,9 @@ export class World {
         this.sky=new T.Mesh(new T.SphereGeometry(3600,32,20),
             new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false,depthWrite:false}));
         this.sky.rotation.y=.6;
-        this.sky.renderOrder=-10;
+        // Fill only the sky left visible through the canopy. Opaque
+        // scenery writes depth first, transparent effects follow the sky.
+        this.sky.renderOrder=10;
         this.scene.add(this.sky);
         asphalt.colorSpace=T.SRGBColorSpace;
         asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
@@ -186,6 +188,7 @@ export class World {
     addStructures(spans,pavement,garageMaterial){
         this.structures=spans.map(data=>{
             const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:data.pavement?pavement:this.walls);
+            if(data.forestStarts)mesh.userData.forestStarts=data.forestStarts;
             if(data.garage)mesh.userData={floor:data.floor,shell:data.shell,garage:data.garage};
             mesh.geometry.computeBoundingSphere();
             data.bind?.(mesh);
@@ -279,13 +282,22 @@ export class World {
         if(this.water)this.water.visible=!car.garage || car.level>=1;
         for(const m of this.structures){
             const {center,radius}=m.geometry.boundingSphere;
-            const {garage,floor,shell}=m.userData;
+            const {garage,floor,shell,forestStarts}=m.userData;
             if(garage && !shell){
                 const distance=Math.hypot(center.x-x,center.z-z);
                 m.visible=distance<400 && (floor>=0 || distance<85);
                 continue;
             }
-            m.visible=(center.x-x)**2+(center.z-z)**2<(radius+(this.reduced?960:1500))**2;
+            const d2=(center.x-x)**2+(center.z-z)**2;
+            m.visible=d2<(radius+(this.reduced?960:1500))**2;
+            if(m.visible && forestStarts){
+                // Cull whole layers in a single draw. Compare against
+                // the nearest edge of the sector to protect close bends.
+                const start=d2>(radius+640)**2?forestStarts[1]:d2>(radius+310)**2?forestStarts[0]:0;
+                const count=m.geometry.index.count-start;
+                m.visible=count>0;
+                m.geometry.setDrawRange(start,count);
+            }
         }
         this.sky.position.set(x,0,z);
         if(circuit || practice)return;

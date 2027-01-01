@@ -41,6 +41,22 @@ if(!id){
     assert(Math.hypot(start.x-finish.x,start.z-finish.z)<.001);
     assert(start.dx*finish.dx+start.dz*finish.dz>.999);
     checkGeometry(spans,roads,venue);
+    // The full sector, middle distance and skyline share one index
+    // buffer. Approaching again must restore every nearby triangle.
+    const wooded=spans.filter(s=>s.forestStarts);
+    assert(wooded.length>0);
+    for(const {forestStarts:[middle,far],index} of wooded){
+        assert(middle%3===0 && far%3===0 && middle<=far && far<=index.length);
+    }
+    const sector=wooded.find(s=>s.forestStarts[0]>0 && s.forestStarts[1]<s.index.length);
+    world.addStructures([sector]);
+    world.sky={position:{set(){}}};
+    const {geometry}=world.structures[0],{center,radius}=geometry.boundingSphere;
+    for(const [d,offset] of [[0,0],[400,sector.forestStarts[0]],[800,sector.forestStarts[1]],[0,0]]){
+        world.stream({x:center.x+radius+d,z:center.z});
+        assert.equal(geometry.drawRange.start,offset);
+        assert.equal(geometry.drawRange.count,sector.index.length-offset);
+    }
 
     const heading=p=>Math.atan2(p.dx,-p.dz);
     const car=spawn(roads,start.x,start.z,heading(start));

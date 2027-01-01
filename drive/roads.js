@@ -166,7 +166,7 @@ function contacts(car,roads,dt){
             if(closing<=0)continue;
             if(item)roads.knock?.(tile,item,-nx,-nz,Math.max(2,closing));
             if(closing>2 && closing>impact)
-                roads.onImpact?.(x+f*u,z+f*w,closing,-nx,-nz,item?.kind || (r===.17?'tree':'metal'));
+                roads.onImpact?.(x+f*u,z+f*w,closing,-nx,-nz,item?.kind || (Math.fround(r)===Math.fround(.17)?'tree':'metal'));
             impact=Math.max(impact,closing);
             const impulse=closing*(light ? .12 : other ? .78 : 1.13);
             vx+=nx*impulse;vz+=nz*impulse;
