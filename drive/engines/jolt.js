@@ -90,6 +90,21 @@ export async function create(){
     sys.AddConstraint(vehicle);
     sys.AddStepListener(new J.VehicleConstraintStepListener(vehicle));
     const ctrl=J.castObject(vehicle.GetController(),J.WheeledVehicleController);
+    // Default constraints can deliver full lateral force with a locked
+    // rear axle. Spend some of that capacity on braking or wheelspin.
+    // As the locked wheel slides sideways the impulse aligns with the
+    // slide, which also makes the tail catchable at a large slip angle.
+    const coupling=new J.WheeledVehicleControllerCallbacksJS();
+    let locked=false,powered=false;
+    coupling.OnTireMaxImpulseCallback=(index,ptr,load,longGrip,latGrip,slip,angle)=>{
+        if(index<2 || !(locked || powered))return;
+        const impulse=J.wrapPointer(ptr,J.TireMaxImpulseCallbackResult);
+        const recover=locked ? (angle-.25)/.45 : (angle-.16)/.24;
+        const bite=locked ? .05 : .15;
+        impulse.mLateralImpulse=load*latGrip*(bite+(1-bite)*Math.max(0,Math.min(1,recover)));
+        if(powered)impulse.mLongitudinalImpulse=load*longGrip*.85;
+    };
+    coupling.SetWheeledVehicleController(ctrl);
     const transmission=ctrl.GetTransmission(),engine=ctrl.GetEngine();
     const wheels=tires.map((_,i)=>vehicle.GetWheel(i));
     // Three internal steps prevent alternating tire impulses from slowly
@@ -123,7 +138,9 @@ export async function create(){
             body.SetAngularVelocity(angular);
             body.SetLinearVelocity(linear);
         },
-        tick({gas,steer,stop,hand,grip}){
+        tick({gas,steer,stop,hand,grip,slide}){
+            locked=hand;
+            powered=slide && gas>0 && !hand && !stop;
             const p=body.GetPosition();
             if(Math.abs(p.GetX())>200||Math.abs(p.GetZ())>200){
                 center.Set(0,p.GetY(),0);

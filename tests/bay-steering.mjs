@@ -154,6 +154,70 @@ function turnAndRelease(solve,sign){
     assert(Math.abs(car.angle-start)<7*Math.PI/180,'too much turn after release');
 }
 
+// Measure the angle of the velocity relative to the nose. A tight turn
+// with the rear still tracking, or a puff of smoke, should never pass.
+function slide(solve,sign,speed,tap,{grip=1,assist=true,catchAt=0}={}){
+    const car=Object.assign(spawn(pad,0,0,0),{solve,v:speed*mph,surfaceGrip:grip,cornerAssist:assist});
+    const run=new Run(3),turn=sign>0?'right':'left',opposite=sign>0?'left':'right';
+    const label=[speed,'mph',turn,tap?'tap':'power',grip,assist].join(' ');
+    let entry=Infinity,peak=0,duration=0;
+    for(let i=0;i<180;i++){
+        const key=(!catchAt || i<catchAt) ? turn : i<catchAt+36 ? opposite : null;
+        const input=k=>k==='gas'||k===key||(tap && i===14 && k==='handbrake');
+        const hit=drive(car,input,pad,()=>2,dt);
+        assert(!hit && car.v>4,label+' spin or impact');
+        run.step(car,input,hit);
+        const beta=-sign*Math.atan2(car.slip,car.v)*180/Math.PI;
+        peak=Math.max(peak,beta);
+        if(beta>10 && car.rearSlip*sign<-.1 && car.drifting && car.skid>.15){
+            entry=Math.min(entry,i+1);
+            duration++;
+        }
+    }
+    if(speed===20 && assist && !tap){
+        assert(peak<5 && !run.driftTicks,label+' unexpected low-speed drift');
+        return;
+    }
+    assert(entry<=(tap && speed>=30?65:95),label+' late entry '+entry);
+    assert(peak>(speed===20?13:22) && peak<50,label+' peak '+peak);
+    assert(duration>=(catchAt?35:speed===20?50:80),label+' short slide '+duration);
+    if(catchAt)assert(!car.drifting && Math.abs(car.slip)<1,label+' failed to countersteer');
+    for(let i=0;i<180;i++){
+        drive(car,release,pad,()=>2,dt);
+        run.step(car,release,false);
+    }
+    assert(!car.drifting && !car.manualSlide && Math.abs(car.yaw)<.06 && Math.abs(car.slip)<.2,label+' failed to recover');
+    assert.match(run.report(),/^Drift /);
+    // A collision can knock the car sideways for several ticks.
+    car.drifting=true;
+    run.step(car,release,true);
+    run.step(car,release,false);
+    assert.equal(run.driftTicks,0);
+    return [entry,duration,Math.round(peak)];
+}
+
+// Drive the actual skidpad entry. Coast into the bend, tap Space once
+// and unwind the steering. The approach must be clear of signposts.
+function coastTap(solve,sign,speed,tapAt){
+    const car=Object.assign(spawn(roads,...stations[3].spawn),{solve});
+    const turn=sign>0?'right':'left';
+    const run=new Run(3);
+    for(let i=0;i<500 && car.v<speed*mph;i++){
+        assert(!drive(car,k=>k==='gas',roads,height,dt));
+    }
+    assert(car.v>=speed*mph);
+    for(let i=0;i<250;i++){
+        const keys=k=>(i<42 && k===turn)||(i===tapAt && k==='handbrake');
+        const hit=drive(car,keys,roads,height,dt);
+        assert(!hit,'skidpad entry blocked '+[turn,speed,i,car.x,car.z]);
+        run.step(car,keys,hit);
+        if(car.drifting)assert(sign*car.slip<0,'tail should slide outward');
+    }
+    assert(run.peakAngle>13 && run.peakAngle<45 && run.driftTicks>8,
+        [turn,speed,tapAt,'coasting tap',run.peakAngle,run.driftTicks].join(' '));
+    assert(!car.drifting && Math.abs(car.slip)<.2 && car.v>2,'recover after coasting tap');
+}
+
 for(const id of Object.keys(engines)){
     const engine=await vehicle(id);
     try{
@@ -163,7 +227,21 @@ for(const id of Object.keys(engines)){
             assert(!tight.drifting,'clean low-speed turns should not register a drift');
         }
         assert(tight.angle<-Math.PI/2);
-        for(const sign of [-1,1])turnAndRelease(engine.solve,sign);
+        for(const sign of [-1,1]){
+            turnAndRelease(engine.solve,sign);
+            coastTap(engine.solve,sign,25,14);
+            coastTap(engine.solve,sign,30,0);
+            coastTap(engine.solve,sign,40,14);
+            for(const tap of [false,true]){
+                slide(engine.solve,sign,20,tap);
+                const result=slide(engine.solve,sign,30,tap);
+                if(sign===1)console.log(id,tap?'Space tap':'power','30 mph entry tick / duration ticks / peak °',...result);
+                slide(engine.solve,sign,30,tap,{grip:.55});
+                slide(engine.solve,sign,30,tap,{assist:false});
+                slide(engine.solve,sign,45,tap);
+            }
+            slide(engine.solve,sign,35,true,{catchAt:75});
+        }
         const held=Object.assign(spawn(roads,...stations[0].spawn),{solve:engine.solve});
         for(let i=0;i<180;i++)drive(held,k=>k==='gas'||k==='stop',roads,height,dt);
         assert(Math.abs(held.z-stations[0].spawn[1])<.05,'brake must hold the car at rest');
@@ -182,7 +260,8 @@ for(const id of Object.keys(engines)){
     assert(m.turn>0 && m.turn<.13 && m.reversal>.05 && m.reversal<.22);
     assert(m.dry>41 && m.dry<52 && m.wet>m.dry*1.35);
     assert(m.acceleration>4 && m.acceleration<7);
-    assert(m.assisted>8 && m.assisted<11 && m.manual>1.5*m.assisted,'20 mph corner space');
+    // With assist off, the rear can now rotate under power at 20 mph.
+    assert(m.assisted>8 && m.assisted<11 && m.manual>m.assisted+1 && m.manual<18,'20 mph corner space');
     assert(m.samples.length===163 && m.samples.every(Number.isFinite) && Math.abs(m.samples.at(-1))<.2);
     console.log(id,'0–60 mph (s), 70–0 mph dry/wet (m), 90° turn assist on/off (m), turn/reversal (ms)',
         m.acceleration.toFixed(2),m.dry.toFixed(1),m.wet.toFixed(1),m.assisted.toFixed(1),m.manual.toFixed(1),

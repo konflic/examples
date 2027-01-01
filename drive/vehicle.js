@@ -1,4 +1,4 @@
-import {axle,steering,cornerThrottle,drifting,resistance} from './dynamics.js';
+import {axle,steering,handbrake,cornerThrottle,drifting,resistance} from './dynamics.js';
 
 const limit=(v,m)=>Math.max(-m,Math.min(m,v));
 const unit=v=>Math.max(0,Math.min(1,v));
@@ -11,17 +11,17 @@ export function solver(engine){
     return (car,keys,grade,dt)=>{
         const {v,slip}=car,speed=Math.abs(v);
         const throttle=Number(keys('gas'))-Number(keys('reverse'));
-        const hand=keys('handbrake'),foot=keys('stop');
+        const hand=handbrake(car,keys,dt),foot=keys('stop');
         const lineLock=engine.poweredWheelspin && foot && throttle>0 && v>=-.15 && Math.hypot(v,slip)<.5 && !hand;
         const stop=foot || throttle*v<-.08;
         const power=(car.setup?.power??100)/100;
         const climb=unit((grade*throttle-.035)/.26)*unit((16-speed)/10);
         steering(car,keys,dt);
-        const powerScale=cornerThrottle(car,hand);
+        const powerScale=cornerThrottle(car,keys,dt);
         const gas=stop && !lineLock ? 0 : throttle*power*(1+.34*climb)*(throttle<0?.75*unit(10+v):powerScale);
         const surface=(car.offroad?.55:car.runoff?.82:1)*(car.surfaceGrip??1);
         const grip=surface*car.normal*(car.setup?.grip??100)/100;
-        const out=engine.step({gas,steer:car.lock,stop,hand,grip,v,u:slip,yaw:car.yaw,reset:previous!==car});
+        const out=engine.step({gas,steer:car.lock,stop,hand,slide:car.manualSlide,grip,v,u:slip,yaw:car.yaw,reset:previous!==car});
         if(!Number.isFinite(out.v+out.u+out.yaw+out.rim))throw Error('Invalid vehicle velocity');
         previous=car;
         // The game uses a common drag law, grade force and hill hold.
@@ -41,7 +41,6 @@ export function solver(engine){
         car.rollTarget=limit(ay*.005,.065);
         car.load+=(limit(ax*.018,.21)-car.load)*(1-Math.exp(-dt*9));
         car.braking=stop||hand;
-        car.handbrake=Number(hand);
         const vf=out.u+axle*out.yaw,vr=out.u-axle*out.yaw;
         car.frontSlip=Math.atan2(vf*Math.cos(car.lock)-car.v*Math.sin(car.lock),Math.max(speed,3));
         car.rearSlip=Math.atan2(vr,Math.max(speed,3));

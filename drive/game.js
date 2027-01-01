@@ -107,7 +107,8 @@ async function switchEngine(id){
             : 'Hold Shift + W at rest for a burnout';
         if(car){
             car.solve=next.solve;
-            car.pull=car.handbrake=car.wheelspin=car.skid=0;
+            car.powerHold=car.pull=car.coastPull=car.handbrake=car.wheelspin=car.skid=0;
+            car.leverDown=car.manualSlide=false;
             if(practice)drives.restart(undefined,dialog.open);
             notify(engines[id]+' physics');
         }
@@ -138,7 +139,7 @@ function openShop(){
 }
 let atlas,drives;
 function showMap(large){
-    held.clear();taps.clear();car.pull=0;silence();
+    held.clear();taps.clear();car.powerHold=car.pull=car.coastPull=0;car.leverDown=false;silence();
     dialog.classList.remove('picker');
     dialog.classList.toggle('mapOnly',large);
     dialog.querySelector('.settings h1').textContent='Drive paused';
@@ -253,7 +254,12 @@ async function controls(catalog){
     const actions={KeyT:openShop,KeyP:pause,KeyM:toggleMap,KeyV:sound,KeyC:camera,KeyR:reset};
     window.addEventListener('keydown',e=>{
         if(e.ctrlKey||e.altKey||e.metaKey||!loaded||switching||el('comparison').open)return;
-        if(e.target===el('testPhysics') && ['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Space'].includes(e.code))return;
+        if(e.target===quickEngine){
+            if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Space'].includes(e.code))return;
+            // Driving after dismissing the dropdown must give Space back
+            // to the handbrake even if the engine selection didn't change.
+            if(bindings[e.code])quickEngine.blur();
+        }
         if(practice && !dialog.open && /^Digit[1-4]$/.test(e.code)){
             if(!e.repeat)drives.restart(Number(e.code.slice(-1))-1);
             return;

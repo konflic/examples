@@ -7,13 +7,14 @@ const deg=180/Math.PI,mph=1/.44704;
 const tips=['Reach 60 mph with W. Hold Shift to measure braking distance.',
     'Try 25 mph. Pass the first cone on the right, then alternate.',
     'Try 40 mph. Follow the green line through both lane changes.',
-    'Follow the orange circle, then try the blue one at the same speed.'];
+    'At 30 mph, turn and tap Space. Keep W down to hold the slide.'];
 
 // Score the actual trajectory between fixed steps, including the side on
 // which each cone was passed. Driving around the slalom is not a clean run.
 export class Run {
     speed=0;side=0;lateral=0;z=275;time=0;distance=0;
     gate=0;missed=0;peaks=[0,0];
+    driftTicks=0;peakAngle=0;
     constructor(index){
         this.index=index;
         this.x=stations[index].spawn[0];
@@ -45,6 +46,20 @@ export class Run {
                 }
                 if(z<=(weave?0:74))this.done=true;
             }else{
+                // Keep the result through recovery. A hit can start its own
+                // slide, so wait for grip before timing another attempt.
+                if(hit){
+                    this.driftBlocked=true;
+                    this.driftTicks=0;
+                }else if(!car.drifting){
+                    this.driftBlocked=false;
+                    this.sliding=false;
+                }else if(!this.driftBlocked){
+                    if(!this.sliding)this.driftTicks=this.peakAngle=0;
+                    this.sliding=true;
+                    this.driftTicks++;
+                    this.peakAngle=Math.max(this.peakAngle,Math.atan2(Math.abs(slip),v)*deg);
+                }
                 for(const [i,center] of [145,-75].entries()){
                     if(Math.abs(Math.hypot(x-120,z-center)-40)<4 && !hit)
                         this.peaks[i]=Math.max(this.peaks[i],Math.abs(this.lateral));
@@ -63,7 +78,11 @@ export class Run {
         if(this.index<3 && this.gate){
             return (this.done?'Finish':'Run')+' · '+this.time.toFixed(2)+' s\nCones hit '+hits+' · Missed gates '+this.missed;
         }
-        if(this.peaks.some(Boolean))return 'Peak lateral grip on the 40 m line\nDry '+this.peaks[0].toFixed(2)+' g  ·  Wet '+this.peaks[1].toFixed(2)+' g';
+        if(this.driftTicks || this.peaks.some(Boolean)){
+            const slide=this.driftTicks?'Drift '+(this.driftTicks/90).toFixed(2)+' s  ·  Peak '+Math.round(this.peakAngle)+'°':'';
+            const grip=this.peaks.some(Boolean)?'Dry '+this.peaks[0].toFixed(2)+' g  ·  Wet '+this.peaks[1].toFixed(2)+' g':'';
+            return (slide || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Lift off or countersteer to recover.');
+        }
         return tips[this.index];
     }
 }

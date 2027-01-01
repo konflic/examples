@@ -15,7 +15,7 @@ export async function createEngine(id){
     let sin=0,cos=1;
     return {
         poweredWheelspin:id==='jolt',
-        step({gas=0,steer=0,stop=false,hand=false,grip=1,v,u,yaw,reset=false}={}){
+        step({gas=0,steer=0,stop=false,hand=false,slide=false,grip=1,v,u,yaw,reset=false}={}){
             if(reset){
                 sin=0;cos=1;
                 solver.reset(v??0);
@@ -24,7 +24,7 @@ export async function createEngine(id){
                 const side=(u??0)*right;
                 solver.sync(v*sin+side*cos,v*cos-side*sin,(yaw??0)*right);
             }
-            const {x,y,z,w,vx,vz,spin,rim,contacts}=solver.tick({gas,steer,stop,hand,grip,v,u,yaw});
+            const {x,y,z,w,vx,vz,spin,rim,contacts}=solver.tick({gas,steer,stop,hand,slide,grip,v,u,yaw});
             // Use the horizontal projection of the nose, not the pitched
             // body axes, so suspension travel cannot add speed or slip.
             const fx=2*(x*z+w*y),fz=1-2*(x*x+y*y),len=Math.hypot(fx,fz);

@@ -8,7 +8,9 @@ const ink='#152338',metal='#5c7080',silver='#a7bccb',white='#fffced',orange='#ff
 const blue='#58e2ff',gold='#ffd651',mint='#55efbf';
 const tau=2*Math.PI,wetZ=-75,dryZ=145,padX=120,padRadius=69;
 export const stations=stationNames.map((name,i)=>({
-    name,spawn:[[-180,-92,0,80][i],275,0],color:[orange,gold,mint,blue][i]
+    name,spawn:[[-180,-92,0,80][i],275,0],color:[orange,gold,mint,blue][i],
+    // Let the driver start a 25 mph slide clear of the skidpad gantry.
+    approach:i===3?14:30
 }));
 // Scoring and geometry reference the same longitudinal gates and offsets.
 export const slalom=Array.from({length:12},(_,i)=>[215-i*18,i%2?-1:1]);
@@ -207,8 +209,8 @@ function markers(m,roads,uv){
     return {fill,line,arrow,sign,solid,board};
 }
 
-function station(m,paint,{name,spawn:[x,z],color}){
-    const {fill,line,arrow,solid,sign}=paint,Z=z-30;
+function station(m,paint,{name,spawn:[x,z],color,approach}){
+    const {fill,line,arrow,solid,sign}=paint,Z=z-approach;
     for(const side of [-1,1]){
         const a=x+side*9;
         // A wide, protected portal. All posts have physical footprints.
@@ -224,9 +226,9 @@ function station(m,paint,{name,spawn:[x,z],color}){
         m.box(a,7.88,Z,1.24,.6,1.55,ink);
         fill(x+side*1.77,z,.17,5.8,white);
         fill(x+side*1.47,z-2.82,.7,.17,white,2.017);
-        fill(x+side*5.7,z-12,.16,39,white);
-        fill(x+side*6.22,z-12,.52,39,color);
-        for(let j=0;j<14;j++){
+        fill(x+side*5.7,Z/2+z/2+3,.16,approach+9,white);
+        fill(x+side*6.22,Z/2+z/2+3,.52,approach+9,color);
+        for(let j=0;j*2.7<approach+6;j++){
             const t=z+6-j*2.7;
             line(x+6.85*side,t,a-.54*side,t-1.6,.33,white);
         }
@@ -238,7 +240,7 @@ function station(m,paint,{name,spawn:[x,z],color}){
     sign(name,x,8.47,Z+.74,19.92,2.59);
     sign(name,x,8.47,Z-.74,19.92,2.59,-1);
     fill(x,z-5,11.2,.36,color);
-    for(let n=0;n<3;n++)arrow(x,z-10-n*2,0,color);
+    for(let n=0;n<3;n++)arrow(x,z-Math.min(10,approach-7)-n*2,0,color);
     for(let n=0;n<24;n++)for(let j=0;j<2;j++)
         fill(x+(n-11.5)*.45,Z+1+j*.45,.45,.45,(n+j)%2?white:ink);
     // Station pennants stand clear of all approaches and the return apron.
@@ -332,9 +334,11 @@ function skidpads({fill,line,arrow,board}){
         }
         fill(x,z,24,8,white,2.021,title);
         fill(x,z+7,12,4,white,2.021,'40 m');
-        board(x-28,z+69,title,7,2.29);
+        // Keep the entry and the runoff outside the 40 m line clear.
+        board(x-padRadius-5,z+62,title,7,2.29);
     }
-    for(let z=238;z>160;z-=5)line(80,z,80,z-2.4,.22,blue,2.023);
+    const {spawn:[entry,start],approach}=stations[3];
+    for(let z=start-approach-7;z>160;z-=5)line(entry,z,entry,z-2.4,.22,blue,2.023);
     // An open figure eight on the north apron. The crossing is painted
     // only, so it remains clear when practising linked slides.
     const point=t=>[114*Math.sin(t),-250+55*Math.sin(2*t)];
@@ -382,8 +386,8 @@ function buildings(m,paint){
     const {sign,solid,fill}=paint;
     // Control cabins are set back between the stations, with a matching
     // kerb and rail so drivers can see their footprint from any approach.
-    for(const {spawn:[x],color} of stations){
-        const a=x-23,z=242;
+    for(const {spawn:[x,start],color,approach} of stations){
+        const a=x-23,z=start-approach-3;
         fill(a,z,15.2,11.3,'#484854',2.006);
         fill(a,z,14,10,'#8e98a3');
         for(const s of [-1,1]){

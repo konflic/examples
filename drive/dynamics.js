@@ -10,18 +10,19 @@ const coupling=1400*radius**2/5.5;
 
 export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
-        cornerAssist:true,manualSlide:false,
+        cornerAssist:true,manualSlide:false,powerHold:0,leverDown:false,
         pitchTarget:0,rollTarget:0,heave:0,normal:1,suspension:null,
-        frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,pull:0,wheelspin:0,slipPower:0,
+        frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,pull:0,coastPull:0,wheelspin:0,slipPower:0,
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0}))};
 }
 
 // Keep full parking lock available at walking pace. At road speed the
 // steering angle needed for a given lateral acceleration falls with v².
 export const steeringLock=v=>.62/(1+.008*v*v);
+const steeringInput=keys=>Number(keys('right'))-Number(keys('left'));
 
 export function steering(car,keys,dt){
-    const direction=Number(keys('right'))-Number(keys('left'));
+    const direction=steeringInput(keys);
     const {v,slip}=car,speed=Math.abs(v);
     // At speed there is less rack travel to cover. Close it sooner and
     // recenter faster than turn-in. The cubic keeps small taps precise.
@@ -36,17 +37,49 @@ export function steering(car,keys,dt){
     // At low speed the centre of the car moves sideways in a normal
     // tight turn. Only countersteer when the rear is actually sliding.
     const align=Math.max(unit((v-8)/6),unit((Math.abs(car.rearSlip)-.03)/.08));
-    const assist=unit((Math.abs(beta)-.035)/.24)*unit((v-4)/6)*align;
+    const moving=v>0?Math.hypot(v,slip):0;
+    const assist=unit((Math.abs(beta)-.035)/.24)*unit((moving-3)/4)*align;
     const extra=.22*unit(8*car.load+Math.abs(car.wheelspin)/4+car.handbrake);
-    car.lock=limit(travel*(lock+extra*assist)+assist*beta*.94,.62);
+    // At large drift angles leave more steering travel to catch the
+    // tail. Countersteering by hand still gets the full lock range.
+    const catchSlide=travel*beta<0?unit((Math.abs(beta)-.27)/.26):0;
+    car.lock=limit(travel*(lock+extra*assist)*(1-.88*catchSlide)+assist*beta*.94,.62);
     return assist;
 }
 
-// A held keyboard accelerator asks for full torque even while the tires
-// are busy turning. Ease off progressively as the rack winds up. Keep
-// taps, hill starts, reverse and intentional handbrake slides independent.
-export function cornerThrottle(car,hand){
-    if(hand)car.manualSlide=true;
+// Even a tap between frames gets a full handbrake pull. Holding the key
+// extends the lock. A new press after release starts a fresh pull.
+export function handbrake(car,keys,dt){
+    const pressed=keys('handbrake');
+    if(pressed && !car.leverDown){
+        car.pull=.24;
+        // Off throttle, allow time for yaw to build before the rear
+        // tires grip again. A simultaneous turn and tap also needs the
+        // time it takes the steering rack to wind up.
+        const turn=steeringInput(keys);
+        const slow=unit((17-car.v)/6);
+        const windup=unit(1-2*turn*car.steer);
+        car.coastPull=turn && car.v>6 ? .14*slow+.13*windup : 0;
+    }
+    car.leverDown=pressed;
+    if(car.coastPull && (keys('gas') || keys('reverse') || keys('stop')))car.coastPull=0;
+    const engaged=pressed || car.pull>0 || car.coastPull>0;
+    if(car.pull>0)car.pull=Math.max(0,car.pull-dt);
+    else car.coastPull=Math.max(0,car.coastPull-dt);
+    car.handbrake=approach(car.handbrake,Number(engaged),24,dt);
+    return engaged;
+}
+
+// Keep assistance for brief corrections and slow turns. A sustained
+// full-throttle turn at speed, or a handbrake pull, requests a slide.
+export function cornerThrottle(car,keys,dt){
+    const turn=steeringInput(keys)*car.steer;
+    const powering=keys('gas') && !keys('stop') && !keys('reverse');
+    // At 25 mph, winding up the rack adds ~0.15 s to the hold time.
+    const hold=car.cornerAssist ? .31 : .1;
+    const committed=powering && turn>.85 && car.v>(car.cornerAssist ? 11 : 7);
+    car.powerHold=committed ? Math.min(hold,car.powerHold+dt) : 0;
+    if(car.handbrake>.1 || car.powerHold>=hold)car.manualSlide=true;
     else if(!car.drifting && car.handbrake<.1 && Math.abs(car.rearSlip)<.1)car.manualSlide=false;
     if(!car.cornerAssist || car.manualSlide || car.v<4)return 1;
     const demand=unit((Math.abs(car.steer)-.25)/.75);
@@ -75,13 +108,7 @@ export function integrate(car,keys,grade,dt){
     const {v,slip,yaw}=car,speed=Math.abs(v);
     const grip=(car.offroad ? .55 : car.runoff ? .82 : 1)*(car.surfaceGrip??1);
     const brake=keys('stop'),opposing=throttle*v<0;
-    // Even a one-tick key press gives the lever time to engage. Longer
-    // holds release immediately into the normal pressure decay.
-    if(keys('handbrake')){
-        if(!car.pull)car.pull=.24;
-        car.pull=Math.max(dt,car.pull-dt);
-    }else car.pull=Math.max(0,car.pull-dt);
-    car.handbrake=approach(car.handbrake,Number(car.pull>0),24,dt);
+    handbrake(car,keys,dt);
     const hand=car.handbrake;
     car.braking=brake||opposing||hand>.15;
     const assist=steering(car,keys,dt);
@@ -108,7 +135,7 @@ export function integrate(car,keys,grade,dt){
     // and let excess torque spin the rear wheels, even at walking pace.
     const climbing=unit((grade*throttle-.035)/.26)*unit((16-speed)/10);
     const torque=throttle<0 ? 4.7*unit(10+v) : 6.25*(car.setup?.power??100)/100;
-    const powerScale=cornerThrottle(car,keys('handbrake'));
+    const powerScale=cornerThrottle(car,keys,dt);
     const drive=braking ? 0 : throttle*torque*(burnout ? 1.36 : (1+.34*climbing)*powerScale);
     // Reverse unloads the driven axle more than a forward start.
     const bite=car.offroad ? 1+(throttle<0 ? .79 : .53)*climbing : 1;

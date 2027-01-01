@@ -6,12 +6,21 @@ Open the [proving ground](../../../bay-drive.html?city=proving) and click **Comp
 
 | Controller | 0–60 mph | 70–0 mph dry | 70–0 mph wet | 90° turn assist on | Assist off | Turn-in | Reversal |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Bay Drive | 5.39 s | 46.6 m | 81.8 m | 9.3 m | 15.6 m | 67 ms | 133 ms |
-| Jolt | 5.77 s | 45.5 m | 79.9 m | 10.1 m | 17.5 m | 56 ms | 111 ms |
-| Rapier | 5.39 s | 45.6 m | 73.4 m | 10.2 m | 26.9 m | 56 ms | 111 ms |
-| Cannon-es | 5.39 s | 45.5 m | 73.3 m | 9.9 m | 23.0 m | 44 ms | 111 ms |
+| Bay Drive | 5.39 s | 46.6 m | 81.8 m | 9.3 m | 16.1 m | 67 ms | 133 ms |
+| Jolt | 5.77 s | 45.5 m | 79.9 m | 10.1 m | 13.8 m | 56 ms | 111 ms |
+| Rapier | 5.39 s | 45.6 m | 73.4 m | 10.2 m | 11.7 m | 56 ms | 111 ms |
+| Cannon-es | 5.39 s | 45.5 m | 73.3 m | 9.9 m | 11.5 m | 44 ms | 111 ms |
 
 The 90° test starts at 20 mph on dry pavement and holds W + D. It measures the forward displacement of the car's center until the direction of travel has changed by 90°. This accounts for a car sliding sideways while its nose already points down the new street. Corner assist reduces throttle as steering angle and lateral acceleration rise. Try **P → Corner assist** to compare the two results. Both runs use the same steering geometry.
+
+The [drift test](../../../tests/bay-steering.mjs) starts at 30 mph on dry pavement with corner assist enabled. It holds W + D for two seconds and releases both keys. The second run adds a one-tick Space tap 0.16 s after turn-in. Entry times below start at turn-in and require more than 10° of outward sideslip with the rear axle sliding. The test also repeats in the opposite direction, on reduced grip and with assist disabled. A separate 35 mph run checks recovery under power with 0.4 s of opposite steering.
+
+| Controller | Power entry | Peak angle | With tap | Peak angle |
+| --- | ---: | ---: | ---: | ---: |
+| Bay Drive | 0.83 s | 33° | 0.54 s | 36° |
+| Jolt | 0.74 s | 33° | 0.59 s | 31° |
+| Rapier | 0.82 s | 33° | 0.52 s | 32° |
+| Cannon-es | 0.82 s | 32° | 0.52 s | 32° |
 
 A separate walking-speed check estimates the circle traced by the center of the outside front tire at full lock. The stock Bay Drive diameter fell from 12.48 m to 11.16 m. A 40 mph test holding W throughout a 400 ms right input and release reduced the extra heading change after release from 13.3° to 6.4°.
 

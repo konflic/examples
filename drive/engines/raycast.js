@@ -1,8 +1,19 @@
 // Both raycast controllers take drive force (N) and maximum brake impulse
 // (N s). Bound straight-line forces by the previous wheel contact load.
 export const dt=1/90;
-export function commands(rear,load,{gas,stop,hand,grip,v=0,u=0,yaw=0,steer}){
-    const mu=1.15*grip;
+export function commands(rear,load,{gas,stop,hand,grip,v=0,u=0,yaw=0,steer=0,slide=false}){
+    let mu=1.15*grip;
+
+    // The raycast solver retains full lateral authority even with its brake
+    // impulse clamped. Reserve grip for a locked or spinning rear axle in
+    // corners, restoring lateral grip on lift and as sideslip grows.
+    if(rear && v>0 && (hand || (slide && gas>0))){
+        const turning=Math.min(1,Math.abs(steer)*10+Math.abs(yaw)*2+Math.abs(u));
+        const angle=Math.abs(Math.atan2(u,v));
+        const fade=Math.min(1,Math.max(0,(angle-(hand ? .10 : .18))/.16));
+        const moving=Math.min(1,Math.max(0,(v-3)/3));
+        mu*=1-moving*turning*(hand ? .96 : .66)*(1-fade);
+    }
     const brake=rear ? hand || (stop && !gas) : stop;
     const force=Math.min(Math.max(0,load)*mu,brake?(rear?2800:5100):Math.abs(gas)*4375);
     if(stop && !gas && !hand && force>0){
