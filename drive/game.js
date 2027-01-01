@@ -1,4 +1,5 @@
-import {cities,cityId,region,sanFrancisco,destinations} from './cities.js';
+import {selector} from './selector.js';
+import {circuit,region,sanFrancisco,destinations} from './cities.js';
 import {supercar,poseWheel,finishCars} from './supercar.js';
 import {Tuning} from './tuning.js';
 import {circuits,timeLap,stopwatch} from './circuits.js';
@@ -27,15 +28,19 @@ el('loadStatus').textContent='Loading '+region.name+'…';
 el('retry').onclick=()=>location.reload();
 el('view').setAttribute('aria-label',region.name+' driving simulator');
 el('city').setAttribute('aria-label',region.name+' roads');
-for(const [id,place] of Object.entries(cities))el('region').add(new Option(place.name,id,false,id===cityId));
-el('region').onchange=e=>{
-    // Replace this session so Back does not retain a stack of loaded worlds.
-    location.replace('?city='+encodeURIComponent(e.target.value));
-};
 if(!sanFrancisco){
     el('customize').hidden=true;
     el('workshopHint').textContent=(region.left?'Drive on the left. ':'Drive on the right. ')+
         'Visit San Francisco for tuning garages and drift courses. Your saved car travels with you.';
+}
+if(circuit){
+    document.body.classList.add('circuit');
+    el('credit').href='drive/tools/circuits.LICENSE';
+    el('credit').textContent='Circuit data © Tomislav Bacinger';
+    el('mapAll').textContent='Full circuit';
+    el('map').setAttribute('aria-label','Open circuit map');
+    el('map').title='Circuit map (M)';
+    el('workshopHint').textContent='Accelerate to start the clock. Each crossing starts the next lap. Press R to return to the grid.';
 }
 const world=new World(), dialog=document.querySelector('dialog');
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
@@ -54,7 +59,7 @@ function notify(msg){
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
 }
 function openShop(){
-    if(dialog.open && dialog.classList.contains('mapOnly'))showMap(false);
+    if(dialog.open && (dialog.classList.contains('mapOnly') || dialog.classList.contains('picker')))showMap(false);
     if(!sanFrancisco){if(!dialog.open)pause();el('region').focus();return;}
     if(!loaded || tuning.active)return;
     if(!atWorkshop(car)){
@@ -72,12 +77,13 @@ function openShop(){
 let atlas,drives;
 function showMap(large){
     held.clear();taps.clear();car.pull=0;silence();
+    dialog.classList.remove('picker');
     dialog.classList.toggle('mapOnly',large);
     dialog.querySelector('h1').textContent='Drive paused';
     drives.open(large);
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
-    atlas.reset(large);
+    atlas.reset(large && !circuit);
     el(large?'mapResume':'resume').focus({preventScroll:true});
 }
 function pause(){
@@ -130,12 +136,13 @@ function relocate(x,z,angle,exact=false){
     car.setup=tuning.saved;
     if(exact)Object.assign(car,{x,z,angle});
     heading=car.angle;trip=0;tracks.clearTracks();smoke.clearSmoke();
-    world.traffic.cars.length=0;world.traffic.clock=0;world.traffic.time=0;
+    if(world.traffic){world.traffic.cars.length=0;world.traffic.clock=0;world.traffic.time=0;}
     dialog.close();
     loaded=false;el('loading').style.display='grid';
     world.stream(car);
 }
 function controls(catalog){
+    selector(dialog,pause);
     atlas=new Atlas(el('city'),world,[
         ...circuits.map((course,i)=>({x:course.spawn[0],z:course.spawn[1],label:String(i+1),go:()=>drives.routing?drives.pick(...course.entry[0],110):relocate(...course.spawn)})),
         ...garages.map(g=>({x:g.x,z:g.z,label:'P',go:()=>drives.routing?drives.pick(...entrance(g).slice(0,2),90):relocate(...entrance(g),true)}))
@@ -258,10 +265,10 @@ function minimap(){
 function hud(){
     el('enterShop').hidden=!atWorkshop(car);
     const mph=Math.hypot(car.v,car.slip)*2.23694,gear=Math.min(5,1+Math.floor(mph/20));
-    const rpm=Math.min(1,.11+(mph-20*(gear-1))*.038+(gear-1)*.025);
-    el('street').textContent=car.offroad?'Off road':car.road.name||region.name;
+    const rpm=Math.min(1,.11+(mph-20*(gear-1))*.038+(gear-1)*.025+Math.abs(car.wheelspin)*.034);
+    el('street').textContent=car.runoff?'Runoff':car.offroad?'Off road':car.road.name||region.name;
     const course=car.road.course;
-    el('cityLabel').textContent=course && !car.offroad ? Math.round(course.length)+' M · DRIFT COURSE' : region.label||region.name.toUpperCase();
+    el('cityLabel').textContent=circuit?region.country.toUpperCase()+' · '+(world.track.length/1000).toFixed(2)+' KM':course && !car.offroad ? Math.round(course.length)+' M · DRIFT COURSE' : region.label||region.name.toUpperCase();
     if(car.garage){
         el('cityLabel').textContent='PARKING  ·  '+(Number.isInteger(car.level)?floorName(car.level):
             floorName(Math.floor(car.level))+' ↔ '+floorName(Math.ceil(car.level)));
@@ -275,7 +282,7 @@ function hud(){
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
     if(mode===4)model.instruments(mph,rpm,car.v<-.05?'R':gear);
-    el('trip').textContent=car.drifting
+    el('trip').textContent=!car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
         ? 'DRIFT '+Math.round(Math.atan2(Math.abs(car.slip),car.v)*180/Math.PI)+'°'
         : (trip/1609.344).toFixed(1)+' MI';
     const c=tach;
@@ -392,7 +399,7 @@ function frame(time){
     const dt=Math.min(.16,(time-(last??time))/1000);
     last=time;
     if(!loaded){
-        if(world.tiles.get(key(cell(car.x),cell(car.z)))?.userData.lod!==0 || world.queue.some(j=>j.score<130))return;
+        if(!circuit && (world.tiles.get(key(cell(car.x),cell(car.z)))?.userData.lod!==0 || world.queue.some(j=>j.score<130)))return;
         loaded=true;el('loading').style.display='none';
     }
     if(tuning.active){
@@ -400,11 +407,11 @@ function frame(time){
         return;
     }
     if(dialog.open){sample=frames=0;return;}
-    world.transit.update(car,world.height,world.traffic.time,!!drives.race);
+    world.transit?.update(car,world.height,world.traffic.time,!!drives.race);
     elapsed+=dt;
     while(elapsed>=1/90){
-        if(!drives.race)world.traffic.step(car,1/90);
-        const hold=drives.trial && !drives.trial.elapsed && !pressed('gas') && !pressed('reverse');
+        if(!drives.race)world.traffic?.step(car,1/90);
+        const hold=drives.trial && !drives.trial.elapsed && !(drives.lap>1) && !pressed('gas') && !pressed('reverse');
         if(drive(car,hold?standingBrake:pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
         if(drives.race)drives.step(car,1/90);
         else timeLap(car,1/90);
@@ -435,7 +442,7 @@ function frame(time){
     const signature=[car.x,car.z,heading,car.v,car.lock.toFixed(4),car.pitch.toFixed(4),car.roll.toFixed(4),car.heave.toFixed(4),car.braking,mode,world.revision,innerWidth,innerHeight].join('/');
     // Ambient traffic keeps moving while the driver is parked. Limit idle
     // redraws without slowing the simulation or delaying camera changes.
-    if(previousFrame===signature && time-lastDraw<50)return;
+    if(previousFrame===signature && Math.abs(car.wheelspin)<1 && !smoke.visible && time-lastDraw<50)return;
     lastDraw=time;
     previousFrame=signature;
     if(mode===4)rearView(model,renderer,world,time);
@@ -444,7 +451,7 @@ function frame(time){
     for(const tile of world.tiles.values())if(tile.lights && tile.visibility.mesh.visible)
         updateLights(tile.lights,tile.visibility.mesh.geometry.attributes.color,world.traffic.time);
     const {reflections,shadows}=world.lighting.options;
-    world.fleet.update(world.traffic.cars,world.trafficHeight,world.visibility,reflections?62:shadows?32:0);
+    world.fleet?.update(world.traffic.cars,world.trafficHeight,world.visibility,reflections?62:shadows?32:0);
     smoke.update();
     world.debris.update();
     world.lighting.draw(renderer,model,time);
@@ -493,7 +500,10 @@ async function start(){
     if(stopped)return;
     finishCars([gt,sport]);
     world.scene.add(tracks,smoke);
-    if(!sanFrancisco){
+    if(circuit){
+        const p=world.track.point(0);
+        home=[p.x,p.z,Math.atan2(p.dx,-p.dz)];
+    }else if(!sanFrancisco){
         const presets=destinations(world.roads);
         home=presets[0].spawn;
         el('district').replaceChildren(new Option('Choose a starting point',''));
@@ -510,9 +520,9 @@ async function start(){
     });
     model=tuning.car;car.setup=tuning.saved;
     world.lighting=new CarLighting(world,[gt,sport]);
-    const photos=world.photos.visit(car.x,car.z);
+    const photos=world.photos?.visit(car.x,car.z);
     world.stream(car);
-    const [catalog]=await Promise.all([events(world.roads).catch(error=>{
+    const [catalog]=await Promise.all([circuit?[]:events(world.roads).catch(error=>{
         console.warn('Street time trials unavailable',error);
         return [];
     }),photos]);

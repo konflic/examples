@@ -3,14 +3,16 @@ const unit=x=>Math.min(1,Math.max(0,x));
 // Slip angles come from the tire force calculation. Front scrub is softer
 // than a sliding driven axle. A locked or spinning tire also slips lengthwise.
 export function tireMix(car){
-    const speed=Math.hypot(car.v,car.slip);
+    // At a standing burnout the chassis is still, but the road is moving
+    // briskly relative to the tread. Keep a locked, parked car silent.
+    const speed=Math.hypot(car.v,car.slip,car.wheelspin);
     const pace=unit(speed/42);
     const rolling=car.offroad?0:unit((speed-2)/5);
     const front=unit((Math.abs(car.frontSlip)-.095)/.24);
     const rear=unit((Math.abs(car.rearSlip)-.075)/.33);
-    const spin=unit((Math.abs(car.wheelspin)-.45)/8.55);
+    const spin=unit((Math.abs(car.wheelspin)-.6)/12);
     const lock=unit((car.handbrake-.09)/.8);
-    const slip=unit(Math.hypot(rear,spin*.8,lock,front*.62));
+    const slip=unit(Math.hypot(rear,spin,lock,front*.62));
     const level=rolling*(.28+.72*Math.sqrt(pace));
     return {
         scrub:level*Math.sqrt(slip)*.142,

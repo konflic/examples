@@ -1,6 +1,7 @@
 import {StreetPhotos} from './fronts.js';
 import {waterways} from './water.js';
-import {cityId,sanFrancisco} from './cities.js';
+import {racePath} from './road-path.js';
+import {cityId,sanFrancisco,circuit,region,rings} from './cities.js';
 import {groundDivisions,roadMeshHeight} from './road-contact.js';
 import {cabin} from './cabin.js';
 import {garageAtlas} from './garage-art.js';
@@ -10,7 +11,7 @@ import {structures} from './structures.js';
 import {addCircuits} from './circuits.js';
 import {Debris,knock} from './damage.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {SIZE,key,cell,index,terrain,surface,random} from './roads.js';
+import {SIZE,key,cell,index,network,terrain,surface,random} from './roads.js';
 import {goldenGate} from './bridge.js';
 import {Visibility,TileVisibility} from './visibility.js';
 import {aheadTiles} from './routes.js';
@@ -57,11 +58,11 @@ export class World {
     requested=new Map();
     readiness={seconds:0,ready:0};
     revision=0;
-    async init(){
+    loadCity(){
         const url=new URL('./tiles.js',import.meta.url);
         if(!sanFrancisco)url.searchParams.set('city',cityId);
         const worker=this.worker=new Worker(url,{type:'module'});
-        const ready=new Promise((resolve,reject)=>{
+        return new Promise((resolve,reject)=>{
             worker.onerror=e=>reject(Error(e.message));
             worker.onmessage=({data})=>{
                 if(data.error)reject(Error(data.error));
@@ -82,11 +83,27 @@ export class World {
                 }
             };
         });
+    }
+    async loadCircuit(){
+        const [{raceway},catalog]=await Promise.all([import('./raceway.js'),rings()]);
+        const venue=this.venue={...catalog.find(r=>r.id===cityId),...region};
+        const {name,path,width}=venue;
+        const roads=this.roads=network([[name,2,width,1,0,0,...path,...path.slice(0,2)]]);
+        this.track=racePath(roads,path);
+        this.rawHeight=this.height=()=>2;
+        this.drivingHeight=roads.height=profiles(roads,this.height);
+        this.wet=()=>false;
+        this.waterRings=[];
+        roads.transit=[];
+        return raceway(this.track,venue,roads);
+    }
+    async init(){
+        const ready=circuit?this.loadCircuit():this.loadCity();
         this.scene.fog=new T.FogExp2(0xc3deed,.00108);
         const loader=new T.TextureLoader();
-        const [sky,asphalt]=await Promise.all(['sky','asphalt'].map(name=>loader.loadAsync('drive/'+name+'.jpg')));
-        const walls=texture(atlas());
-        this.photos=new StreetPhotos(walls);
+        const [sky,asphalt,layout]=await Promise.all([loader.loadAsync('drive/sky.jpg'),loader.loadAsync('drive/asphalt.jpg'),ready]);
+        const walls=texture(layout?.canvas||atlas());
+        if(!circuit)this.photos=new StreetPhotos(walls);
         walls.anisotropy=4;
         this.walls=new T.MeshBasicMaterial({map:walls,vertexColors:true,side:T.DoubleSide});
         sky.colorSpace=T.SRGBColorSpace;
@@ -95,10 +112,24 @@ export class World {
         this.sky.rotation.y=.6;
         this.sky.renderOrder=-10;
         this.scene.add(this.sky);
+        asphalt.colorSpace=T.SRGBColorSpace;
+        asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
+        asphalt.anisotropy=4;
+        const pavement=new T.MeshBasicNodeMaterial({map:asphalt,vertexColors:true,side:T.DoubleSide});
+        this.paving=[pavement];
+        this.debris=new Debris();
+        this.scene.add(this.debris);
+        this.roads.onImpact=(x,z,speed,dx,dz,kind)=>{
+            if(Math.hypot(x-this.sky.position.x,z-this.sky.position.z)<110)
+                this.debris.emit(x,this.drivingHeight(x,z),z,dx,dz,kind,speed);
+        };
+        if(circuit){
+            this.addStructures(layout.spans,pavement);
+            return;
+        }
         const water=this.water=new T.Mesh(new T.PlaneGeometry(23000,23000),bayWater());
         water.rotation.x=-Math.PI/2;water.position.y=-.31;
         this.scene.add(water);
-        await ready;
         // The adjusted DEM is only sampled at mesh vertices. Use the same
         // triangles for driving, tire effects and traffic between vertices.
         const street=roadMeshHeight(this.height);
@@ -108,20 +139,10 @@ export class World {
         const garageMap=texture(garageAtlas());
         garageMap.anisotropy=4;
         const garageMaterial=new T.MeshBasicNodeMaterial({map:garageMap,vertexColors:true,side:T.DoubleSide});
-        asphalt.colorSpace=T.SRGBColorSpace;
-        asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
-        asphalt.anisotropy=4;
-        const pavement=new T.MeshBasicNodeMaterial({map:asphalt,vertexColors:true,side:T.DoubleSide});
-        this.paving=[pavement,garageMaterial];
+        this.paving.push(garageMaterial);
         const spans=structures(this.roads,street);
         if(bridge)spans.push(bridge.geometry,{...bridge.pavement,pavement:true});
-        this.structures=spans.map(data=>{
-            const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:data.pavement?pavement:this.walls);
-            if(data.garage)mesh.userData={floor:data.floor,shell:data.shell,garage:data.garage};
-            mesh.geometry.computeBoundingSphere();
-            this.scene.add(mesh);
-            return mesh;
-        });
+        this.addStructures(spans,pavement,garageMaterial);
         const stock=new Map();
         this.transit=new Transit(this.roads,(shape,route)=>{
             if(!stock.has(route))stock.set(route,geometry(shape));
@@ -130,12 +151,6 @@ export class World {
             return mesh;
         });
         this.traffic=new Traffic(this.roads);
-        this.debris=new Debris();
-        this.scene.add(this.debris);
-        this.roads.onImpact=(x,z,speed,dx,dz,kind)=>{
-            if(Math.hypot(x-this.sky.position.x,z-this.sky.position.z)<110)
-                this.debris.emit(x,this.drivingHeight(x,z),z,dx,dz,kind,speed);
-        };
         this.roads.knock=(tile,item,dx,dz,speed)=>knock(tile,item,dx,dz,speed,street);
         this.fleet=new Fleet(this.walls);
         this.scene.add(this.fleet);
@@ -144,6 +159,15 @@ export class World {
         const p=land.attributes.position;
         for(let i=0;i<p.count;i++)p.setY(i,this.rawHeight(p.getX(i),p.getZ(i))-75);
         this.scene.add(new T.Mesh(land,new T.MeshBasicMaterial({color:0x9ca884})));
+    }
+    addStructures(spans,pavement,garageMaterial){
+        this.structures=spans.map(data=>{
+            const mesh=new T.Mesh(geometry(data),data.garage?garageMaterial:data.pavement?pavement:this.walls);
+            if(data.garage)mesh.userData={floor:data.floor,shell:data.shell,garage:data.garage};
+            mesh.geometry.computeBoundingSphere();
+            this.scene.add(mesh);
+            return mesh;
+        });
     }
     setReducedDetail(){
         this.reduced=true;
@@ -227,8 +251,8 @@ export class World {
     }
     stream(car,dt=0){
         const {x,z,angle,v,steer,slip}=car;
-        this.photos.visit(x,z);
-        this.water.visible=!car.garage || car.level>=1;
+        this.photos?.visit(x,z);
+        if(this.water)this.water.visible=!car.garage || car.level>=1;
         for(const m of this.structures){
             const {center,radius}=m.geometry.boundingSphere;
             const {garage,floor,shell}=m.userData;
@@ -239,6 +263,8 @@ export class World {
             }
             m.visible=(center.x-x)**2+(center.z-z)**2<(radius+(this.reduced?960:1500))**2;
         }
+        this.sky.position.set(x,0,z);
+        if(circuit)return;
         if(Math.hypot(v,slip)>1){
             this.readiness.seconds+=dt;
             const dx=Math.sin(angle),dz=-Math.cos(angle);
@@ -246,7 +272,6 @@ export class World {
             if(this.tiles.get(key(cell(x),cell(z)))?.userData.lod===0 && this.tiles.get(next)?.userData.lod===0)
                 this.readiness.ready+=dt;
         }
-        this.sky.position.set(x,0,z);
         if(this.last && Math.hypot(x-this.last.x,z-this.last.z)<14 && Math.abs(angle-this.last.angle)<.26
             && Math.abs(v-this.last.v)<5 && Math.abs(steer-this.last.steer)<.65)return;
         this.last={x,z,angle,v,steer};

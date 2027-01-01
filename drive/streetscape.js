@@ -1,7 +1,7 @@
 import {sanFrancisco,region} from './cities.js';
 import {random} from './roads.js';
 
-const labels=!sanFrancisco?['STOP',...region.starts]:['STOP','California','Powell','Hyde','Taylor','Mason','Jones','Stockton','Grant','Pine',
+const labels=!sanFrancisco?['STOP',...region.starts||[]]:['STOP','California','Powell','Hyde','Taylor','Mason','Jones','Stockton','Grant','Pine',
     'Bush','Clay','Jackson','Washington','Sacramento','Montgomery','Van Ness','Columbus','Broadway','Market',
     'Mission','Valencia','Geary','Lombard','Franklin','Polk','Larkin','Leavenworth','Kearny','Battery',
     'Embarcadero','Bay','Sutter','Union','Fremont','Howard','Folsom','Pacific','Green','Haight'];

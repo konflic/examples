@@ -139,7 +139,7 @@ export class CarLighting {
             if(sphere.center.distanceTo(model.position)<sphere.radius+155)
                 this.add(m,shadow?this.blocker:this.paving.get(m.material)??m.material);
         }
-        if(world.fleet.visible)this.add(world.fleet,shadow?this.solid:world.walls);
+        if(world.fleet?.visible)this.add(world.fleet,shadow?this.solid:world.walls);
         for(const tram of world.roads.transit)if(Math.hypot(tram.x-x,tram.z-z)<(shadow?50:165)){
             tram.mesh.updateMatrixWorld();
             this.add(tram.mesh,shadow?this.solid:world.walls);
@@ -154,7 +154,7 @@ export class CarLighting {
             const sky=this.add(world.sky,world.sky.material);
             sky.matrix.scale(new T.Vector3(.06,.06,.06)).setPosition(this.probe.position);
             sky.renderOrder=-10;
-            if(world.water.visible){
+            if(world.water?.visible){
                 world.water.updateMatrixWorld();
                 this.add(world.water,world.water.material);
             }

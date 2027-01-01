@@ -3,7 +3,7 @@
 Bay Drive requires WebGPU. Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html) in a browser with hardware acceleration enabled.
 For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
 
-Press **P** and choose **City** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
+Choose **Circuits** on the driving screen, or press **P** and use **City or circuit** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
 
 All five maps include surface roads, elevated roads, tunnels and selected rail services. They use regional signs and building styles. Landmark shapes are approximate. Tuning garages, drift courses and custom suspension bridges are specific to San Francisco.
 
@@ -12,6 +12,16 @@ Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Eith
 Press **M** or click the minimap to pause and open the map around your car. Scroll over the map to zoom at the pointer or use the + and − buttons. Drag to pan. **My car** recenters the map, **Full city** fits the entire area and M returns to driving.
 
 With **Place waypoint** selected, click a road to plan a drive. Follow the cyan line and turn directions. The route follows shared road endpoints, observes mapped one-way directions and recalculates after a missed turn. **Clear route** removes it. The map in the pause menu defaults to **Fast travel**. Both maps have a selector in the upper left to change modes.
+
+## Racing circuits
+
+Click the **checkered flag** to see all ten layouts and five cities. Pick a circuit to drive straight from its starting grid with your saved car and no street traffic. Only the selected venue is built. Return to the same menu to switch tracks or resume city driving.
+
+[Monaco](../bay-drive.html?city=monaco) · [Monza](../bay-drive.html?city=monza) · [Silverstone](../bay-drive.html?city=silverstone) · [Montreal](../bay-drive.html?city=montreal) · [Spielberg](../bay-drive.html?city=spielberg) · [Spa](../bay-drive.html?city=spa) · [Hockenheim](../bay-drive.html?city=hockenheim) · [São Paulo](../bay-drive.html?city=interlagos) · [Melbourne](../bay-drive.html?city=melbourne) · [Baku](../bay-drive.html?city=baku)
+
+The clock starts when you move. Complete the loop in the indicated direction to save a personal best in this browser and immediately begin another lap. Press **M** for the full course, target and personal best. **R** returns you to the grid. The target is the fastest of three clean automated runs from a standing start with the game's stock car. Flying laps also count for personal records.
+
+The centerlines follow the reference lengths. Tight bends are smoothed, and very close parallel stretches are spaced apart for barriers and runoff. The driving surfaces are flat. The pits, grandstands, scenery and terrain beyond the barriers are stylized.
 
 ## Street time trials
 
@@ -29,7 +39,11 @@ The [WebGPU lighting pass](lighting.js) samples nearby streets, traffic and sky 
 
 Try a broad turn at 30–40 mph. Tap Space, H or the touch DRIFT button while steering. Release the handbrake and apply throttle to keep the rear sliding. Ease off the throttle and briefly steer toward the sliding rear wheels to recover. Unwind the steering as the car straightens. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
 
-[The handling model](dynamics.js) uses separate front and rear slip angles, longitudinal load transfer and a shared limit for acceleration, braking and lateral grip at each axle. Power goes to the rear wheels. The handbrake locks those wheels while the front wheels can still steer. A short tap engages it for about a quarter second. Steering self-aligns during a slide to help with digital inputs. The model approximates low-speed rolling and wheelspin. Four tire contact heights drive [damped springs](suspension.js) for vertical motion, pitch and roll. Compression and rebound vary available grip, with travel limits at the arches and bumpers. Run `node tests/bay-suspension.mjs` to check the response to a single-wheel bump, acceleration, braking and cornering. Each wheel has an independent rolling speed and the inner front wheel steers more sharply. With sound enabled (**V**), tire scrub builds into a squeal as the car slides. The mix follows speed, front and rear slip angles, rear wheel lock and wheelspin. It uses filtered noise and a crossfaded mono [tire sample](tire-slide.wav) generated with Sound, loaded on first unmute. Rear tire slip and wheelspin produce light faceted smoke while moving on pavement. Both tires share one draw call and a pool of 72 puffs that fade in under a second. On grass and open ground, rolling tires leave tracks that darken with slip and wheelspin. Asphalt skids and grass tracks share a fixed-size buffer and clear on a new drive. Low gear supplies extra torque uphill, and excess torque spins the driven wheels on loose slopes.
+For a standing burnout, stop on pavement and hold **Shift + W** together, or hold **STOP + GO** on touch. Release the brake to launch. At speed, Shift still slows the whole car. **Space** locks the rear wheels for a handbrake turn.
+
+[The handling model](dynamics.js) uses separate front and rear slip angles, longitudinal load transfer and a shared limit for acceleration, braking and lateral grip at each axle. Power goes to the rear wheels. The handbrake locks those wheels while the front wheels can still steer. A short tap engages it for about a quarter second. Steering self-aligns during a slide to help with digital inputs. Excess torque spins the driven axle when the tires run out of grip. As they hook up again, the spinning wheels transfer momentum back into the car. The rev counter and engine note follow the extra tread speed. See the [vehicle engine comparison](tools/vehicle-bench/README.md) for the test results and sources.
+
+Four tire contact heights drive [damped springs](suspension.js) for vertical motion, pitch and roll. Compression and rebound vary available grip, with travel limits at the arches and bumpers. Run `node tests/bay-suspension.mjs` to check the response to a single-wheel bump, acceleration, braking and cornering. Each wheel has an independent rolling speed and the inner front wheel steers more sharply. With sound enabled (**V**), tire scrub builds into a squeal as the car slides. The mix follows speed, front and rear slip angles, rear wheel lock and wheelspin. It uses filtered noise and a crossfaded mono [tire sample](tire-slide.wav) generated with Sound, loaded on first unmute. On pavement, sliding and wheelspin leave rubber and produce faceted smoke. Sustained friction builds a denser plume around both contact patches. The smoke uses a pool of 96 puffs and one draw call. Tire heating is a visual approximation. The tires do not wear out. On grass and open ground, rolling tires leave tracks that darken with slip and wheelspin. Asphalt skids and grass tracks share a fixed-size buffer and clear on a new drive. Low gear supplies extra torque uphill, and excess torque spins the driven wheels on loose slopes.
 
 ## Motor Works tuning garages
 
@@ -152,6 +166,8 @@ node drive/tools/street-races.mjs "$CITY" "$WORK/f1-circuits.geojson" "$WORK/$CI
 node drive/tools/drive-laps.mjs "$CITY" "$WORK/$CITY.candidates" "$OUT/races.json"
 ```
 
+For standalone circuits, run `node drive/tools/rings.mjs "$WORK/f1-circuits.geojson"` to rebuild the centerlines and time them. After a handling change, run `node drive/tools/rings.mjs` to re-time the existing circuits and `node drive/tools/drive-laps.mjs "$CITY"` for each city. This retains the route geometry and personal record keys.
+
 From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
 
 To rebuild the Velo R from [Tevy’s LOD0 mesh](https://tevy.dev/models/supercar/v2/lod0.glb), run the following from the repository root. Only the offline converter needs Meshoptimizer.
@@ -163,7 +179,7 @@ npm install --ignore-scripts --prefix "$WORK" meshoptimizer@0.25.0
 NODE_PATH="$WORK/node_modules" node drive/tools/supercar.mjs "$WORK/supercar.glb"
 ```
 
-Run `node tests/bay-drive.mjs` to check the packaged geography, starts, grade response, bridge, steering and collisions. Run `node tests/bay-drift.mjs` to check drift entry, recovery, braking, tire tracks and wheel animation.
+Run `node tests/bay-drive.mjs` to check the packaged geography, starts, grade response, bridge, steering and collisions. Run `node tests/bay-drift.mjs` to check drift entry, recovery, burnouts, braking, tire tracks and wheel animation. Run `node tests/bay-rings.mjs` to check circuit selection, track geometry, collision walls, lap gates and personal records.
 
 ### Streaming and visibility
 

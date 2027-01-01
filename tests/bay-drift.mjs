@@ -139,3 +139,55 @@ assert(marks.getW(16)>0 && marks.getW(20)===0);
 tracks.step({...grassCar,z:-6,offroad:false},flat,()=>true);
 assert.equal(tracks.cursor,3,'no rolling marks on asphalt');
 console.log('Grass tracks, wheelspin depth, individual tires and surface transitions passed');
+
+// Front brake hold, rear slip, frictional heating, then launch. Both cars
+// should lay exactly two stationary patches until the chassis moves.
+for(const model of [0,1]){
+    const c=carAt(0);
+    c.setup={model};
+    const x=c.x,z=c.z;
+    smoke.clearSmoke();tracks.clearTracks();
+    for(let i=0;i<180;i++){
+        run(c,1,'stop','gas');
+        smoke.step(c,flat,1/90);tracks.step(c,flat);
+    }
+    assert(c.x===x && c.z===z && c.v===0);
+    assert(c.wheels.slice(0,2).every(w=>!w.spin));
+    assert(c.wheels.slice(2).every(w=>Math.abs(w.spin)>.01));
+    assert(c.wheelspin>15 && c.slipPower>60 && tireMix(c).squeal>.15);
+    smoke.update();
+    assert(smoke.visible && smoke.heat>.8 && tracks.cursor===1);
+    const spin=c.wheelspin;
+    for(let i=0;i<180;i++){
+        run(c,1,'gas');
+        smoke.step(c,flat,1/90);tracks.step(c,flat);
+        if(i===2)assert(c.v>0 && c.wheelspin>0 && c.wheelspin<spin);
+    }
+    smoke.update();
+    assert(c.v>9 && c.wheelspin===0 && tireMix(c).squeal===0);
+    assert(!smoke.visible && tracks.cursor>1);
+}
+const parked=carAt(0);
+run(parked,90,'gas','handbrake');
+assert(!parked.v && !parked.wheelspin && !parked.slipPower);
+assert.equal(tireMix(parked).squeal,0);
+const ordinaryLaunch=carAt(0);
+let peak=0;
+for(let i=0;i<270;i++){
+    run(ordinaryLaunch,1,'gas');
+    peak=Math.max(peak,ordinaryLaunch.skid);
+}
+assert.equal(peak,0,'no marks on a clean dry launch');
+console.log('Line lock, tread speed, burnout smoke, tire patches and rolling recovery passed');
+
+// Use the actual keyboard rack and its steering assist. Sustaining a slide
+// should require throttle. A two-second lift should settle the car.
+for(const v of [15,18,25,30])for(const side of ['left','right']){
+    const c=carAt(v);
+    run(c,135,'gas',side);
+    assert(c.drifting && c.wheelspin>8 && c.slipPower>30);
+    assert(Math.abs(c.slip)>5 && c.v>12);
+    run(c,180);
+    assert(!c.drifting && Math.abs(c.slip)<.01 && Math.abs(c.yaw)<.01 && !c.wheelspin);
+}
+console.log('Powered breakaway and lift recovery at 15–30 m/s passed');

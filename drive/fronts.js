@@ -136,7 +136,7 @@ export const materials={
         ['dt1',3,[[218,32,241,44,241,85,218,76]],2.45,1.21]
     ]
 };
-const local=materials[cityId];
+const local=materials[cityId]||[];
 // Seven columns and six rows. The first 16 slots are procedural finishes.
 export const cells=6,unit=48,span=cells*unit;
 export const slotX=id=>id%7*span;

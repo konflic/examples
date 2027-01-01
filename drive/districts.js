@@ -56,7 +56,7 @@ const centers={
     ]
 };
 
-export const districts=centers[cityId].map(([name,x,z,photos])=>({name,x,z,photos:photos.split(' ')}));
+export const districts=(centers[cityId]||[]).map(([name,x,z,photos])=>({name,x,z,photos:photos.split(' ')}));
 
 export function districtAt(x,z){
     let best=Infinity,result;

@@ -13,6 +13,10 @@
 <header>
     <div id="brand"><i></i><i></i><i></i>BAY<em>DRIVE</em></div>
     <nav>
+        <button id="circuits" title="Choose a circuit or city" aria-label="Circuits and cities">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h16v12H4"/><path fill="currentColor" stroke="none" d="M4 4h4v4H4zM12 4h4v4h-4zM8 8h4v4H8zM16 8h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4z"/></svg>
+            <span>Circuits</span>
+        </button>
         <button id="recover" aria-label="Reset car" title="Reset car (R)"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
         <button id="audio" aria-label="Turn sound on" title="Sound (V)">
             <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg>
@@ -49,6 +53,12 @@
 </div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <dialog>
+    <div id="picker">
+        <div class="pickerTop"><h2>Racing circuits</h2><button id="closePicker" aria-label="Back to drive">×</button></div>
+        <div id="rings" class="choices"></div>
+        <h2>City drives</h2>
+        <div id="freeDrive" class="choices"></div>
+    </div>
     <section class="atlas">
         <div class="mapTitle"><strong id="mapTitle">City map</strong><button id="mapResume">Back to drive <kbd>M</kbd></button></div>
         <div class="mapSheet">
@@ -75,6 +85,7 @@
     </section>
     <div class="settings"><h1>Drive paused</h1>
     <p>WASD or arrows to drive · Shift to brake · Space to drift</p>
+    <p>Hold Shift + W at rest for a burnout</p>
     <p>R to recover · C for camera · M for map · V for sound</p>
     <fieldset id="graphics"><legend>Graphics settings</legend>
         <label><span>Real-time reflections<small>Car paint, windows and body kits</small></span><input type="checkbox" id="reflections" role="switch"></label>
@@ -82,8 +93,8 @@
     </fieldset>
     <p id="workshopHint">For styling, park on the orange pad at Mission or Mission Bay and press T. Choose a tuning garage below to travel there.</p>
     <section class="destinations">
-    <label>City
-        <select id="region" aria-label="City"></select>
+    <label>City or circuit
+        <select id="region" aria-label="City or circuit"></select>
     </label>
     <label>Start a new drive
         <select id="district">

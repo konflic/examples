@@ -219,7 +219,8 @@ export function drive(car,keys,roads,height,dt) {
     if(!roads.locate?.(car)){
         const near=roads.nearest(car.x,car.z,car);
         const paved=near && near.d<=near.s.w/2;
-        car.offroad=!paved;
+        car.runoff=!!roads.runoff && !paved && !!near && near.d<=near.s.w/2+roads.runoff;
+        car.offroad=!paved && !car.runoff;
         if(near){
             car.road=near.s;
             if(paved){car.safeX=near.px;car.safeZ=near.pz;}
@@ -235,23 +236,25 @@ export function drive(car,keys,roads,height,dt) {
     return hit;
 }
 
-// Retract the chase camera before it crosses a building façade.
+// Retract the chase camera before it crosses a façade or circuit fence.
 export function chaseDistance(roads,x,z,angle,distance){
     if(distance<=0)return distance;
     const dx=-Math.sin(angle),dz=Math.cos(angle);
     const X=x+distance*dx,Z=z+distance*dz;
+    function clip(x0,z0,x1,z1,margin){
+        const ax=x0-x,az=z0-z,u=x1-x0,v=z1-z0;
+        const det=dx*v-dz*u;
+        if(Math.abs(det)<.00001)return;
+        const d=(ax*v-az*u)/det,t=(ax*dz-az*dx)/det;
+        if(t>=0 && t<=1 && d>0)distance=Math.min(distance,d-margin);
+    }
     for(let i=cell(Math.min(x,X));i<=cell(Math.max(x,X));i++){
         for(let j=cell(Math.min(z,Z));j<=cell(Math.max(z,Z));j++){
-            const walls=roads.solids.get(key(i,j))?.walls;
+            const id=key(i,j);
+            if(roads.runoff)for(const b of roads.barriers.get(id)||[])clip(b.x,b.z,b.X,b.Z,b.r+.28);
+            const walls=roads.solids.get(id)?.walls;
             if(!walls)continue;
-            for(let k=0;k<walls.length;k+=5){
-                const ax=walls[k]-x,az=walls[k+1]-z;
-                const u=walls[k+2]-walls[k],v=walls[k+3]-walls[k+1];
-                const det=dx*v-dz*u;
-                if(Math.abs(det)<.00001)continue;
-                const d=(ax*v-az*u)/det,t=(ax*dz-az*dx)/det;
-                if(t>=0 && t<=1 && d>0)distance=Math.min(distance,d-.4);
-            }
+            for(let k=0;k<walls.length;k+=5)clip(walls[k],walls[k+1],walls[k+2],walls[k+3],.4);
         }
     }
     return Math.max(.5,distance);

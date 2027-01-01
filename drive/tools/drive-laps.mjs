@@ -4,7 +4,9 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 const [city,file,dest]=process.argv.slice(2);
 globalThis.location={search:'?city='+city};
-const {mapFolder}=await import('../cities.js');
+const {cities,mapFolder}=await import('../cities.js');
+if(!Object.hasOwn(cities,city) || !!file!==!!dest)
+    throw Error('Usage: node drive/tools/drive-laps.mjs CITY [CANDIDATES OUTPUT]');
 const {terrain,drive,surface,spawn,index}=await import('../roads.js');
 const {roadMeshHeight}=await import('../road-contact.js');
 const {structures}=await import('../structures.js');
@@ -21,7 +23,10 @@ addCircuits(roads,index);
 const ground=roadMeshHeight(apron(surface(data,roads)));
 const height=profiles(roads,ground);
 structures(roads,ground);
-const catalog=JSON.parse(readFileSync(file));
+// With just a city id, re-drive the shipped routes and retain the original
+// localStorage identifier for each event when the reference time changes.
+const outputFile=dest??new URL('../'+mapFolder+'races.json',import.meta.url);
+const catalog=JSON.parse(readFileSync(file??outputFile));
 function run(track,pace){
     const start=track.point(0),angle=Math.atan2(start.dx,-start.dz);
     const car=Object.assign(spawn(roads,start.x,start.z,angle),start,{angle});
@@ -65,7 +70,8 @@ function run(track,pace){
     return 'slow';
 }
 const output=[];
-for(const {name,length,candidates} of catalog){
+for(const entry of catalog){
+    const {name,length,candidates=[{path:entry.path,score:0}]}=entry;
     const fails={};
     const starts=output.map(r=>racePath(roads,r.path).point(0));
     for(const c of candidates)c.rank=score(c);
@@ -78,16 +84,23 @@ for(const {name,length,candidates} of catalog){
         const track=racePath(roads,path);
         if(!track)continue;
         const results=[.77,.87,.96].map(p=>run(track,p));
+        if(!file && !results.some(Number.isFinite)){
+            for(const pace of [.71,.81,.91,.66,.75,.84,.93,.62]){
+                results.push(run(track,pace));
+                if(Number.isFinite(results.at(-1)))break;
+            }
+        }
         const best=Math.min(...results.filter(Number.isFinite));
         if(!Number.isFinite(best)){
             for(const r of results)fails[r]=(fails[r]||0)+1;
             continue;
         }
         console.log(city,name,Math.round(track.length),best,results);
-        output.push({name,length,best,path});
+        const recordId=entry.recordId??entry.best;
+        output.push({name,length,best,path,recordId:recordId!==best?recordId:undefined});
         break;
     }
     if(output.at(-1)?.name!==name)console.log('FAIL',name,fails);
 }
 if(output.length!==10)throw Error('Missing clean time trials');
-writeFileSync(dest,JSON.stringify(output)+'\n');
+writeFileSync(outputFile,JSON.stringify(output)+'\n');

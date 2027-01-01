@@ -17,17 +17,21 @@ function turn(track,d){
     return '';
 }
 
+function event(name,key,track,best){
+    let pb=0;
+    try{pb=Number(localStorage.getItem(key));}catch{}
+    return {name,key,track,benchmark:best/1000,pb:Number.isFinite(pb) && pb>0?pb:0};
+}
+
 export async function events(roads){
     const res=await fetch('drive/'+mapFolder+'races.json');
     if(!res.ok)throw Error('Missing race catalog');
-    return (await res.json()).map(({name,best,path})=>{
+    return (await res.json()).map(({name,best,path,recordId=best})=>{
         const track=racePath(roads,path);
         // A map update may reach the browser before its matching catalog.
         if(!track)return null;
-        const key='bay-drive.lap.v1.'+cityId+'.'+name+'.'+best;
-        let pb=0;
-        try{pb=Number(localStorage.getItem(key));}catch{}
-        return {name,key,track,benchmark:best/1000,pb:Number.isFinite(pb) && pb>0?pb:0};
+        const key='bay-drive.lap.v1.'+cityId+'.'+name+'.'+recordId;
+        return event(name,key,track,best);
     }).filter(Boolean);
 }
 
@@ -38,7 +42,13 @@ export class Drives {
         this.roads=world.roads;
         this.guide=new Guide(world.roads);
         this.catalog=catalog;this.atlas=atlas;this.locate=locate;this.relocate=relocate;this.notify=notify;
-        world.scene.add(this.ribbon);
+        if(world.venue){
+            const {name,best}=world.venue;
+            this.race=event(name,'bay-drive.circuit.v1.'+cityId,world.track,best);
+            this.trial=new Trial(world.track);
+            this.lap=1;
+            this.course=true;
+        }else world.scene.add(this.ribbon);
         for(const [i,r] of catalog.entries()){
             el('race').add(new Option(r.name+' · '+distance(r.track.length),i));
         }
@@ -90,7 +100,9 @@ export class Drives {
         el('mapAction').classList.toggle('travel',!this.routing);
         el('mapAction').value=this.routing?'route':'travel';
         el('clearRoute').hidden=!this.guide.track;
-        el('mapHint').textContent=this.race?'Trial in progress · Press P to retry or end':
+        const r=this.race;
+        el('mapHint').textContent=this.course?'Target '+stopwatch(r.benchmark)+' · Your best '+(r.pb?stopwatch(r.pb):'—')+
+            (this.last?' · Last '+stopwatch(this.last):''):this.race?'Trial in progress · Press P to retry or end':
             this.routing?'Click a road to plot a route · Scroll to zoom · Drag to pan':
             'Click a road to start a new drive · Scroll to zoom · Drag to pan';
     }
@@ -111,7 +123,8 @@ export class Drives {
         const p=event.track.point(0);
         this.relocate(p.x,p.z,Math.atan2(p.dx,-p.dz),true);
         this.race=event;this.trial=new Trial(event.track);
-        this.notify('Go on throttle · Follow the orange line');
+        this.lap=1;this.last=null;
+        this.notify(this.course?'Back on the grid':'Go on throttle · Follow the orange line');
     }
     clear(){
         this.race=null;this.trial=null;this.guide.track=null;
@@ -127,7 +140,12 @@ export class Drives {
             race.pb=trial.elapsed;
             try{localStorage.setItem(race.key,String(race.pb));}catch{}
         }
-        this.notify(best?'Personal best!':'Lap complete');
+        if(this.course){
+            this.last=trial.elapsed;
+            this.lap++;
+            this.trial=new Trial(race.track);
+        }
+        this.notify((best?'Personal best!':'Lap complete')+' '+stopwatch(trial.elapsed));
     }
     render(car,world,time){
         const {guide,race,trial}=this;
@@ -136,13 +154,20 @@ export class Drives {
             if(message)this.notify(message);
         }
         const {track,distance:d}=trial||guide;
-        this.ribbon.show(trial?.finished?null:track,d,world.drivingHeight,!!trial);
+        if(!this.course)this.ribbon.show(trial?.finished?null:track,d,world.drivingHeight,!!trial);
         const status=el('routeInfo');
         status.hidden=!track;
         status.classList.toggle('trial',!!trial);
         if(trial){
             el('lap').hidden=false;
             el('timer').textContent=stopwatch(trial.elapsed);
+            if(this.course){
+                el('record').textContent='LAP '+this.lap+' · '+(race.pb?'BEST '+stopwatch(race.pb):'TARGET '+stopwatch(race.benchmark));
+                status.textContent=trial.missed?'Return to the course · R to restart':
+                    !trial.elapsed?'Accelerate to start · R to restart':
+                    distance(track.length-d)+' left'+(this.last?' · Last '+stopwatch(this.last):'');
+                return;
+            }
             el('record').textContent=(trial.finished?'FINISH · ':'')+'TARGET '+stopwatch(race.benchmark);
             status.textContent=trial.finished?(trial.elapsed<race.benchmark?'Target beaten!':'Lap complete')+' · R to retry · P for menu':
                 trial.missed?'Return to the orange line · R to restart':

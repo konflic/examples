@@ -106,7 +106,7 @@ export function rearView(car,renderer,world,time){
     car.getWorldQuaternion(camera.quaternion);
     camera.rotateY(Math.PI);camera.rotateX(-.06);
     world.visibility.update(camera,world.tiles);
-    world.fleet.update(world.traffic.cars,world.trafficHeight,world.visibility);
+    world.fleet?.update(world.traffic.cars,world.trafficHeight,world.visibility);
     car.visible=false;
     renderer.setRenderTarget(target);
     renderer.render(world.scene,camera);

@@ -27,22 +27,27 @@ export class Tracks extends T.Mesh {
     }
     step(car,height,grassAt){
         const grass=car.offroad;
-        if((!grass && car.skid<.12) || (grass && !grassAt)){this.prev=null;return;}
+        const burn=!grass && Math.abs(car.wheelspin)>4 && Math.hypot(car.v,car.slip)<1;
+        if((!grass && !burn && car.skid<.12) || (grass && !grassAt)){this.prev=null;return;}
         const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
         const x=car.x-dx*axle,z=car.z-dz*axle;
         const prev=this.prev;
-        if(prev && Math.hypot(x-prev.x,z-prev.z)<.34)return;
+        if(prev && (!burn || prev.burn) && Math.hypot(x-prev.x,z-prev.z)<.34)return;
         // Each tire checks its own surface at a verge or crossing.
         const mark=side=>grassAt(x-dz*side*halfTrack,z+dx*side*halfTrack);
         const left=!grass || mark(-1),right=!grass || mark(1);
         if(!left && !right){this.prev=null;return;}
         const slip=Math.min(1,Math.max(car.skid,Math.abs(car.wheelspin)/7));
-        const alpha=grass ? .39+.39*slip : car.skid*.62;
-        this.prev={x,z,dx,dz,grass,left,right,alpha};
-        if(!prev || prev.grass!==grass)return;
+        const alpha=grass ? .39+.39*slip : burn ? .82 : car.skid*.62;
+        this.prev={x,z,dx,dz,grass,left,right,alpha,burn};
+        if(!burn && (!prev || prev.grass!==grass))return;
+        // A spinning tire can lay rubber without moving. Stamp a single
+        // contact patch, keeping its centre as the start of the exit marks.
+        const start=burn ? {...this.prev,x:x-.18*dx,z:z-.18*dz} : prev;
+        const end=burn ? {...this.prev,x:x+.18*dx,z:z+.18*dz} : this.prev;
         const {position,color}=this.geometry.attributes;
         let i=this.cursor%capacity*8;
-        for(const side of [-1,1])for(const point of [prev,this.prev]){
+        for(const side of [-1,1])for(const point of [start,end]){
             for(const edge of [-.115,.115]){
                 const d=side*halfTrack+edge;
                 const px=point.x-point.dz*d,pz=point.z+point.dx*d;

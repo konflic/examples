@@ -19,11 +19,34 @@ export const cities={
         facades:[0,1,3,3,3,5,5,7,11,13,13,15],
         starts:["O'Connell Street Upper","O'Connell Street Lower",'Dame Street','North Wall Quay','Merrion Square South','Baggot Street Lower','Clontarf Road','Phoenix Park','Chesterfield Avenue']}
 };
+export const venues={
+    monaco:{name:'Monaco',country:'Monaco',tint:'#d53945'},
+    monza:{name:'Monza',country:'Italy',tint:'#00875b'},
+    silverstone:{name:'Silverstone',country:'United Kingdom',tint:'#1764b2'},
+    montreal:{name:'Montreal',country:'Canada',tint:'#d73242'},
+    spielberg:{name:'Spielberg',country:'Austria',tint:'#2951aa'},
+    spa:{name:'Spa Francorchamps',country:'Belgium',tint:'#d88518'},
+    hockenheim:{name:'Hockenheim',country:'Germany',tint:'#087b92'},
+    interlagos:{name:'São Paulo',country:'Brazil',tint:'#218541'},
+    melbourne:{name:'Melbourne',country:'Australia',tint:'#1669a2'},
+    baku:{name:'Baku',country:'Azerbaijan',tint:'#00899a'}
+};
 const requested=new URLSearchParams(globalThis.location?.search).get('city');
-export const cityId=Object.hasOwn(cities,requested)?requested:'sf';
-export const region=cities[cityId],sanFrancisco=cityId==='sf';
+export const circuit=Object.hasOwn(venues,requested);
+export const cityId=circuit || Object.hasOwn(cities,requested)?requested:'sf';
+export const region=circuit?venues[cityId]:cities[cityId],sanFrancisco=cityId==='sf';
 export const hand=region.left?-1:1;
-export const mapFolder=sanFrancisco?'':'maps/'+region.folder+'/';
+export const mapFolder=sanFrancisco||circuit?'':'maps/'+region.folder+'/';
+
+let catalog;
+export async function rings(){
+    if(!catalog){
+        const res=await fetch('drive/rings.json');
+        if(!res.ok)throw Error('Missing racing circuits');
+        catalog=await res.json();
+    }
+    return catalog;
+}
 
 // Pick a straight approach with room for the starting car. Recompute from
 // the active extract so updated street geometry cannot strand a preset.

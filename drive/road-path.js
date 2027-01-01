@@ -62,14 +62,18 @@ export class Trial {
         if(this.finished)return;
         if(!this.elapsed && Math.abs(car.v)<.01)return;
         this.elapsed+=dt;
-        const {length,nearest}=this.track;
+        const {length,nearest,runoff}=this.track;
+        const finish=this.track.legs.at(-1);
+        const halfWidth=finish.s.w/2+(runoff||1);
         const {gap,d}=nearest(car,this.distance-15,this.distance+16);
-        this.missed=gap>12 || Math.abs(d-this.distance)>14;
+        this.missed=gap>(runoff?halfWidth:12) || Math.abs(d-this.distance)>14;
         if(this.missed)return;
         // Never grant progress past a missed turn, even on parallel streets.
         this.distance=Math.max(this.distance,d);
-        const finish=this.track.legs.at(-1);
-        if(d>=length-.01 && gap<finish.s.w/2+1 && !car.offroad &&
-            car.v*(Math.sin(car.angle)*finish.dx-Math.cos(car.angle)*finish.dz)>0)this.finished=true;
+        if(d<length-.01 || gap>=halfWidth || car.offroad)return;
+        // Test actual travel across the gate, including sideways velocity.
+        const sn=Math.sin(car.angle),cs=Math.cos(car.angle);
+        const forward=sn*finish.dx-cs*finish.dz,right=cs*finish.dx+sn*finish.dz;
+        if(car.v*forward+(car.slip||0)*right>0)this.finished=true;
     }
 }
