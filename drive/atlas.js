@@ -146,13 +146,14 @@ export class Atlas {
             c.strokeStyle=tint;c.lineWidth=Math.max([.75,1.65,2.4][i]/scale,[6,11,12][i]);
             c.stroke(paths[i]);
         }
+        this.overlay?.(c,scale);
         c.restore();
         c.textAlign='center';c.textBaseline='middle';
         const car=this.locate();
         if(v.zoom>=5){
             const used=new Set();
             const boxes=[...this.pins,car].map(p=>[(p.x-x)*scale,(p.z-z)*scale,23,23]);
-            boxes.push([width/2,width-31,145,27],[width-25,25,25,25]);
+            boxes.push([width/2,width-31,145,27],[width-25,25,25,25],[115,23,115,23]);
             c.font='600 11px Arial';c.lineJoin='round';c.lineWidth=3.5;
             c.strokeStyle=ink;c.fillStyle='#ebf5f8';
             const labels=[...nearby].filter(s=>s.name && s.len*scale>=27);

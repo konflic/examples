@@ -5,11 +5,19 @@ For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repositor
 
 Press **P** and choose **City** to switch between [San Francisco](../bay-drive.html?city=sf), [Hong Kong](../bay-drive.html?city=hongkong), [Moscow](../bay-drive.html?city=moscow), [Paris](../bay-drive.html?city=paris) and [Dublin](../bay-drive.html?city=dublin). Each map covers a central area about 16.4 km square. Changing city loads only that city's map and starts a fresh trip with your saved car. Drive on the left in Dublin and Hong Kong. All five maps use mph.
 
-The four additional maps include surface roads, elevated roads and selected tram routes. They use regional signs and building styles. Landmark shapes are approximate. Tuning garages, drift courses, modeled tunnel interiors and custom suspension bridges are specific to San Francisco.
+All five maps include surface roads, elevated roads, tunnels and selected rail services. They use regional signs and building styles. Landmark shapes are approximate. Tuning garages, drift courses and custom suspension bridges are specific to San Francisco.
 
-Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space operates the foot brake. Shift or H pulls the handbrake. R returns the car to the last safe street, C cycles camera views, V toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, starting points and a clickable citywide road map. The orange arrow shows the car’s heading. Selecting a location resets the trip.
+Drive with WASD or the arrow keys. Hold S or Down to slow down and reverse. Space operates the foot brake. Shift or H pulls the handbrake. R returns the car to the last safe street, C cycles camera views, V toggles sound and P pauses. Touch devices have on-screen controls. The pause menu shows the active renderer, starting points and a clickable citywide road map. The orange arrow shows the car’s heading. Fast travel resets the trip.
 
 Press **M** or click the minimap to pause and open the map around your car. Scroll over the map to zoom at the pointer or use the + and − buttons. Drag to pan. **My car** recenters the map, **Full city** fits the entire area and M returns to driving.
+
+With **Place waypoint** selected, click a road to plan a drive. Follow the cyan line and turn directions. The route follows shared road endpoints, observes mapped one-way directions and recalculates after a missed turn. **Clear route** removes it. The map in the pause menu defaults to **Fast travel**. Both maps have a selector in the upper left to change modes.
+
+## Street time trials
+
+Press **P**, choose a circuit under **Street time trials** and check its orange preview, target and personal best. Press **Race** to start a timed lap. Accelerate to start the clock and follow the orange line through the turns to the chequered finish. If you miss a turn, return to where you left the line. Press **R** to retry or **P → End trial** to resume free driving. Moving traffic and rail services pause during the event. Parked cars stay in place.
+
+Each city has ten different street loops inspired by Monaco, Monza, Silverstone, Montreal, Spielberg, Spa-Francorchamps, Hockenheim, São Paulo, Melbourne and Baku. The loops use local intersections and may run against normal traffic during the closure. Their distances are within 14.5% of the reference lengths. Each target is the fastest clean time from a set of automated stock-car runs with the game’s driving model. Personal bests are saved per event in this browser.
 
 ## Graphics settings
 
@@ -35,7 +43,7 @@ Run `node tests/bay-tuning.mjs` to check catalog variations, wheel sizes, body c
 
 ## Drift courses
 
-The three fictional circuits sit on the San Francisco map. Enter from the street, use the numbered map pins or select a course in the pause menu. The access lanes share the city's terrain and physics. Traffic stays on city streets.
+The three fictional circuits sit on the San Francisco map. Enter from the street, use the numbered map pins in Fast travel mode or select a course in the pause menu. The access lanes share the city's terrain and physics. Traffic stays on city streets.
 
 | Map pin | Circuit | Length | Access |
 | --- | --- | --- | --- |
@@ -47,9 +55,11 @@ Follow the arrows across the checkered line to start the clock. Drive through th
 
 ## Bridges, tunnels and parking
 
-Press P and choose **Roads and parking**. The I-280 viaduct and Bay Bridge starts put you on elevated roads. The Broadway, Stockton and MacArthur starts put you inside the tunnels. Green EXIT arrows mark freeway branches. Guardrails follow the exposed deck edges, with openings where another road meets the deck. Other mapped bridge sections use a height profile that blends into the surrounding streets. The game uses a single four-lane Bay Bridge deck, a two-way Yerba Buena Tunnel and a fictional turnaround over the bay before the eastern edge of the playable map. Bridge heights, ramps, pillars and tunnel profiles are approximations. The second Broadway bore, tagged as under construction in the extract, is open in the game.
+The [road importer](tools/bores.py) checks for connected tunnel ways and crossings without junctions. [Road profiles](grades.js) adapt approaches to unbranched stretches of street and adjust the deck and tunnel elevations at crossings. Some tight approaches cannot fit full vertical clearance between nearby junctions. Run `node tests/bay-grades.mjs` to audit the five cities, exercise tunnel entries and verify race loops and navigation.
 
-Blue P markers on the city map take you to the Mission or Mission Bay garage. You can also enter from 19th Street or Nelson Rising Lane. Each fictional garage has two basement floors, a street floor and two upper floors including the open roof. Green signs lead up and orange signs lead down. Take the other ramp at the end of the aisle to keep climbing or descending. Both ramps work in either direction. The display shows your current floor. Use R to return to the street.
+In San Francisco, press P and choose **Roads and parking**. The I-280 viaduct and Bay Bridge starts put you on elevated roads. The Broadway, Stockton and MacArthur starts put you inside the tunnels. Green EXIT arrows mark freeway branches. Guardrails follow the exposed deck edges, with openings where another road meets the deck. Other mapped bridge sections use a height profile that blends into the surrounding streets. The game uses a single four-lane Bay Bridge deck, a two-way Yerba Buena Tunnel and a fictional turnaround over the bay before the eastern edge of the playable map. Bridge heights, ramps, pillars and tunnel profiles are approximations. The second Broadway bore, tagged as under construction in the extract, is open in the game.
+
+In Fast travel mode, blue P markers on the city map take you to the Mission or Mission Bay garage. You can also enter from 19th Street or Nelson Rising Lane. Each fictional garage has two basement floors, a street floor and two upper floors including the open roof. Green signs lead up and orange signs lead down. Take the other ramp at the end of the aisle to keep climbing or descending. Both ramps work in either direction. The display shows your current floor. Use R to return to the street.
 
 Under **Rail crossings**, try 16th Street for Caltrain or Market Street for streetcars. Yellow marks on the minimap show nearby rail vehicles. Cable cars, streetcars, light rail and commuter trains shuttle along selected mapped tracks. Their appearance, stops and timing are illustrative. They have right of way. Traffic tries to yield and the player can collide with them.
 
@@ -83,6 +93,7 @@ Run `node tests/bay-sites.mjs` to check candidate curb groups for clearance. Run
 
 ## Data and assets
 
+- Race routes use local OpenStreetMap roads and adapt the outlines and distances in [Tomislav Bacinger’s circuit data](https://github.com/bacinger/f1-circuits) under the [MIT license](tools/circuits.LICENSE). The routes are fictional and unofficial. The city-based route coordinates share the map databases’ ODbL terms.
 - [Additional map databases](maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from BBBike extracts of [Dublin](https://download.bbbike.org/osm/bbbike/Dublin/), [Moscow](https://download.bbbike.org/osm/bbbike/Moscow/), [Paris](https://download.bbbike.org/osm/bbbike/Paris/) and the [Geofabrik Hong Kong extract](https://download.geofabrik.de/asia/china/hong-kong/). These databases are distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 - [City database](city.bin), [secondary map features](places.bin), [bridge, tunnel and rail data](levels.bin) and [road-adjusted terrain](height.bin) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from [BBBike SanFrancisco](https://download.bbbike.org/osm/bbbike/SanFrancisco/) on 2026-12-31. The derivative databases are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The transformation is in [city.py](tools/city.py).
@@ -114,6 +125,7 @@ for x in 653 654 655 656; do
 done
 python3 "$ROOT/drive/tools/city.py" "$ROOT/drive"
 python3 "$ROOT/drive/tools/places.py" "$ROOT/drive"
+python3 "$ROOT/drive/tools/bores.py" SanFrancisco sf.pbf
 ```
 
 For the additional cities, run the following in a separate data directory. [regions.py](tools/regions.py) defines each projection, fetches elevation tiles and assembles river outlines including islands. The staged build releases the map reader before trimming footprints.
@@ -127,10 +139,18 @@ python3 "$ROOT/drive/tools/regions.py"
 for place in Dublin HongKong Moscow Paris; do
     python3 "$ROOT/drive/tools/city.py" "$ROOT/drive/maps/$place" "$place" --stage
     python3 "$ROOT/drive/tools/clearance.py" "$ROOT/drive/maps/$place" "$place-footprints.json"
+    python3 "$ROOT/drive/tools/bores.py" "$place" "$place.pbf"
 done
 ```
 
-The live extract changes over time. [places.py](tools/places.py) writes gzip-compressed JSON with tagged ways and bus stops in whole metres, except for rail paths at decimetre precision. The levels file contains bridge layers keyed by street index, tunnel polylines and rail routes. Rebuild it alongside the city file. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
+The live extract changes over time. [places.py](tools/places.py) writes gzip-compressed JSON with tagged ways and bus stops in whole metres, except for rail paths at decimetre precision. The levels file contains bridge layers keyed by street index, original tunnel polylines, rail routes, connected underground ways and inferred crossings. Rebuild it alongside the city file. The city file is gzip-compressed JSON with arrays of streets, buildings, parks and trees. Street positions are decimeters. Polygon coordinates are quarter meters. The terrain file is a gzipped row-major array of signed little-endian 16-bit differences in decimeters, 2049 × 2049 at 8 m spacing.
+
+Rebuild street races after changing the maps. Save [f1-circuits.geojson](https://raw.githubusercontent.com/bacinger/f1-circuits/master/f1-circuits.geojson) outside the repository. For each of `sf`, `hongkong`, `moscow`, `paris` and `dublin`, run the two commands below from the repository root. Set `OUT` to the city folder containing `levels.bin`. The route builder simplifies and rotates each outline and searches for a closed street path through nearby intersections. The benchmark driver attempts three paces per candidate and rejects failed runs. It runs the 90 Hz vehicle simulation with terrain, parking and structural barriers, without streaming decorative scenery.
+
+```sh
+node drive/tools/street-races.mjs "$CITY" "$WORK/f1-circuits.geojson" "$WORK/$CITY.candidates"
+node drive/tools/drive-laps.mjs "$CITY" "$WORK/$CITY.candidates" "$OUT/races.json"
+```
 
 From the repository root run `blender -b --factory-startup --python drive/tools/car.py` for the coupe. For the props use Python with usd-core and Blender on PATH. Download both `simready_usd/payloads/geometries.usd` files from the NVIDIA dataset revision `c87614185fef57102b9c9dc1d44b5fa7a2a5d844`, from `construction_trafficCone_doubleBand_b01` and `cleaning_trashCan_rainCover_a01` respectively. Pass those two paths in that order to `python3 drive/tools/props.py`.
 

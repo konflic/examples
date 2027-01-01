@@ -113,3 +113,27 @@ dialog.mapOnly[open]{display:block;padding:18px;width:min(96vw,calc(100dvh - 114
 .mapOnly .atlas p{margin:10px 0 0}
 @media(max-height:650px){dialog.mapOnly[open]{padding:10px;width:min(96vw,calc(100dvh - 80px))}.mapOnly .atlas p{display:none}.mapTitle strong{font-size:23px}}
 @media(max-width:410px){.mapTools{gap:3px}.mapTools button{padding:0 7px}}
+
+.mapRoute{position:absolute;top:10px;left:10px;display:flex;gap:6px}
+.mapRoute button,.trials button{font-size:12px}
+#mapAction{color:#5ce8ff}
+#mapAction.travel{color:#ffac73}
+#routeInfo{position:fixed;top:calc(var(--gap) + 52px);left:50%;transform:translateX(-50%);background:#102336ec;color:#78edff;border-radius:8px;font:bold 14px Arial;padding:9px 14px;max-width:85vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1}
+#routeInfo.trial{color:#ffc795}
+.trials{border-top:1px solid #ffffff24;margin-top:12px;padding-top:12px;text-align:left}
+.trials label{font-weight:bold;font-size:12px;letter-spacing:.07em;color:#ffad75;text-transform:uppercase}
+.trials div{display:flex;align-items:center;gap:6px;margin-top:7px}
+.trials select{min-width:0;margin:0;height:37px;font-size:14px}
+#raceGo{background:var(--accent);color:#152034}
+#raceGo:disabled{opacity:.55;cursor:default}
+#raceInfo{margin:6px 0 0;font-size:12px}
+.mapOnly .trials{display:none}
+dialog.mapOnly[open]{width:min(96vw,calc(100dvh - 128px),1120px)}
+.mapOnly #mapHint{display:block;font-size:12px}
+@media(max-height:650px){dialog.mapOnly[open]{width:min(96vw,calc(100dvh - 112px))}}
+@media(max-width:720px){#routeInfo.trial{top:105px}#routeInfo{font-size:12px}}
+@media(max-width:390px){.trials select{font-size:12px;padding:0 6px}}
+
+.atlas [hidden]{display:none}
+.trials button{white-space:nowrap}
+.mapRoute select{width:auto;margin:0;height:34px;background:#102336ee;font-size:12px;font-weight:bold}

@@ -84,7 +84,7 @@ export class Transit {
             return {path,cars,run,duration,phase:(i*.318+.21)%1};
         });
     }
-    update(car,height,time){
+    update(car,height,time,closed=false){
         this.visible.length=0;
         for(const {path,cars,run,duration,phase} of this.lines){
             const clock=(time+phase*duration*2)%(2*(duration+4));
@@ -95,7 +95,7 @@ export class Transit {
             for(const a of cars){
                 const t=travel+a.offset,[x,z]=path.at(t);
                 const m=a.mesh;
-                m.visible=(x-car.x)**2+(z-car.z)**2<750**2;
+                m.visible=!closed && (x-car.x)**2+(z-car.z)**2<750**2;
                 if(!m.visible)continue;
                 const d=a.length*.36,[u,v]=path.at(t-d),[U,V]=path.at(t+d);
                 const angle=Math.atan2(V-v,U-u),dx=Math.cos(angle),dz=Math.sin(angle);

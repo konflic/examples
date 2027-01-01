@@ -1,3 +1,4 @@
+import {approaches,extendDecks,separate,sinkTunnels} from './grades.js';
 import {sanFrancisco} from './cities.js';
 import {bayCrossing} from './bay-crossing.js';
 import {clamp,key,cell,index,network} from './roads.js';
@@ -23,12 +24,14 @@ export function profiles(roads,ground){
         for(let i=0;i<=n;i++){
             const t=i*s.step,x=i===n?s.X:s.x+s.dx*t,z=i===n?s.Z:s.z+s.dz*t;
             const p=node(x,z,s.layer);
+            if(s.bore)p.bore=true;
+            else p.deck=true;
             if(s.bay){
                 const u=t/s.len;
                 p.y=27+(landing-27)*u+19*Math.sin(Math.PI*u);
                 p.fixed=true;
             }
-            if(s.tunnel){
+            if(s.tunnel && !s.bore){
                 const d=s.from+t;
                 const dip=s.name==='Yerba Buena Tunnel'?0:Math.min(10,d*.15,(s.total-d)*.15);
                 p.y=s.first+(s.last-s.first)*d/s.total-dip;
@@ -50,6 +53,7 @@ export function profiles(roads,ground){
     for(const p of nodes.values())if(p.links.length===1 && !p.fixed){
         p.fixed=true;p.y=p.base;
     }
+    sinkTunnels(nodes);
     // Propagate grades from surface connections across splits and merges.
     for(let i=0;i<32;i++){
         for(const [a,b,d] of edges){
@@ -61,6 +65,7 @@ export function profiles(roads,ground){
             n.y+=.21*(avg-n.y);
         }
     }
+    separate(roads,nodes,ground);
     for(const s of deck){
         // Blend the whole road cross-section into the rendered terrain at
         // landings. Using just the center sample leaves steps on hillsides.
@@ -102,11 +107,19 @@ export function profiles(roads,ground){
     };
 }
 
-export function prepare(streets,[bridges,tunnels,rail],ground){
+export function prepare(streets,[bridges,tunnels,rail,links=[],extra={}],ground){
     streets=streets.slice();
     const tags={...bridges};
     tunnels=tunnels.slice();
     if(sanFrancisco)bayCrossing(streets,tags,tunnels);
+    links=links.slice();
+    for(const [i,level] of Object.entries(extra)){
+        if(level>0)tags[i]=level;
+        else {links.push(streets[i]);streets[i]=[];}
+    }
+    extendDecks(streets,tags);
+    const original=streets.length+tunnels.length;
+    tunnels.push(...approaches(streets,tags,links));
     for(const line of tunnels)tags[streets.push(line)-1]=-1;
     const roads=network(streets,tags);
     roads.rail=rail;
@@ -125,13 +138,15 @@ export function prepare(streets,[bridges,tunnels,rail],ground){
         }
         return false;
     };
-    for(let i=streets.length-tunnels.length;i<streets.length;i++){
-        const parts=roads.all.filter(s=>s.street===i);
+    const bores=tunnels.map(()=>[]),offset=streets.length-tunnels.length;
+    for(const s of roads.all)if(s.layer<0)bores[s.street-offset].push(s);
+    for(const parts of bores){
+        if(!parts.length)continue;
         const first=ground(parts[0].x,parts[0].z),last=ground(parts.at(-1).X,parts.at(-1).Z);
         const total=parts.reduce((sum,s)=>sum+s.len,0);
         let start=0;
         for(const s of parts){
-            Object.assign(s,{first,last,total,from:start,tunnel:true});
+            Object.assign(s,{first,last,total,from:start,tunnel:true,bore:s.street>=original});
             start+=s.len;
         }
     }
@@ -150,7 +165,9 @@ export function boundaries(roads,car,segment){
 // Cut the terrain only around the portals. Streets crossing the buried
 // part of a bore keep their original surface and their own traffic.
 export function cutPortals(c,streets,ground){
-    c.save();c.globalCompositeOperation='destination-out';
+    // Decoration and shadow passes may leave a translucent fill style.
+    // Always erase with a fully opaque brush, including at the tile seams.
+    c.save();c.globalAlpha=1;c.fillStyle='#000';c.globalCompositeOperation='destination-out';
     for(const s of streets)if(s.tunnel || s.bay){
         c.save();c.translate(s.x,s.z);c.rotate(Math.atan2(s.dz,s.dx));
         if(s.bay){
@@ -169,8 +186,8 @@ export function cutPortals(c,streets,ground){
                     const d=(j+.5)*size,t=i*s.step+d,y=s.elevation(t);
                     for(let k=0;k<count;k++){
                         const b=(k+.5)*w-s.w/2;
-                        if(ground(p.x+s.dx*d-s.dz*b,p.z+s.dz*d+s.dx*b)>y+5.88)continue;
-                        c.fillRect(t-size/2-.14,b-w/2-.04,size+.28,w+.08);
+                        if(ground(p.x+s.dx*d-s.dz*b,p.z+s.dz*d+s.dx*b)>y+6.05)continue;
+                        c.fillRect(t-size/2-.14,b-w/2-.12,size+.28,w+.24);
                     }
                 }
             }

@@ -29,6 +29,7 @@
     </nav>
 </header>
 <section id="lap" hidden><span id="record"></span><span id="timer"></span></section>
+<div id="routeInfo" hidden></div>
 <section id="location">
     <canvas id="map" width="420" height="420" role="button" tabindex="0" aria-label="Open city map" title="City map (M)"></canvas>
     <div><strong id="street"></strong><small id="cityLabel">SAN FRANCISCO, CA</small></div>
@@ -51,6 +52,9 @@
     <section class="atlas">
         <div class="mapTitle"><strong id="mapTitle">City map</strong><button id="mapResume">Back to drive <kbd>M</kbd></button></div>
         <div class="mapSheet">
+            <div class="mapRoute">
+                <select id="mapAction" aria-label="Map click action"><option value="route">Place waypoint</option><option value="travel">Fast travel</option></select><button id="clearRoute" hidden>Clear route</button>
+            </div>
             <canvas id="city" width="950" height="950" aria-label="San Francisco roads"></canvas>
             <div class="mapTools">
                 <button id="mapOut" aria-label="Zoom out on map">−</button>
@@ -61,7 +65,13 @@
             </div>
             <button id="mapExpand" title="Open larger map (M)" aria-label="Expand map"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
         </div>
-        <p>Scroll to zoom · Drag to pan · Pick a road to start a new drive</p>
+        <p id="mapHint" role="status">Scroll to zoom · Drag to pan</p>
+        <div class="trials">
+            <label for="race">Street time trials</label>
+            <div><select id="race"><option value="">Preview a circuit…</option></select>
+            <button id="raceGo" disabled>Race</button><button id="raceQuit" hidden>End trial</button></div>
+            <p id="raceInfo">One timed lap · Closed streets · Standing start</p>
+        </div>
     </section>
     <div class="settings"><h1>Drive paused</h1>
     <p>WASD or arrows to drive · Space to brake · Shift to drift</p>

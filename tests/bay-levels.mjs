@@ -4,7 +4,7 @@ import {gunzipSync} from 'node:zlib';
 import {playerContact,roadMeshHeight} from '../drive/road-contact.js';
 import {Euler,Vector3} from '../vendor/three-0.187.0/three.core.js';
 import {surface,terrain,drive,spawn} from '../drive/roads.js';
-import {profiles,prepare} from '../drive/levels.js';
+import {profiles,prepare,cutPortals} from '../drive/levels.js';
 import {apron,garages,entrance} from '../drive/garages.js';
 import {structures} from '../drive/structures.js';
 import {lane,exits} from '../drive/routes.js';
@@ -115,7 +115,21 @@ for(const g of garages){
     }
     console.log(g.name,'entry, exit and all ramps in both directions passed');
 }
-for(const s of roads.all)if(s.tunnel && !s.from){
+// Even a tile that finishes with a translucent tree shadow must remove
+// every terrain pixel across the ramp. No stripes inside the tunnel.
+let cuts=0;
+const brush={globalAlpha:.35,fillStyle:'rgba(0,0,0,.2)',save(){},restore(){},translate(){},rotate(){},
+    fillRect(){
+        assert.equal(this.globalCompositeOperation,'destination-out');
+        assert.equal(this.fillStyle,'#000');
+        assert.equal(this.globalAlpha,1);
+        cuts++;
+    }};
+cutPortals(brush,roads.all.filter(s=>s.bore),street);
+assert(cuts>100);
+// Original straight bores are driven end to end. Curved underground roads
+// have separate grade and entrance checks in bay-grades.mjs.
+for(const s of roads.all)if(s.tunnel && !s.bore && !s.from){
     const a=spawn(roads,s.x+s.dx*2,s.z+s.dz*2,Math.atan2(s.dx,-s.dz));
     const x=a.x,z=a.z;
     run(a,Math.floor((s.total/14+1.5)*90));

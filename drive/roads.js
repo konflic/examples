@@ -103,6 +103,7 @@ export function network(streets,tags={}) {
                 // Stay on a deck through crossings, but release at its end.
                 const end=t===0 || t===s.len;
                 score+=gap*gap*4-(car.road?.layer && !end?100:0);
+                if(end && car.road===s && d<.01)score-=.02;
                 if(!car.road?.layer && gap>.75)continue;
             }
             if(score<best){

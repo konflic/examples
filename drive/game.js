@@ -15,6 +15,7 @@ import {rearView} from './cabin.js';
 import {TireAudio} from './tire-audio.js';
 import {TireSmoke} from './smoke.js';
 import {Atlas,carArrow} from './atlas.js';
+import {Drives,events} from './events.js';
 import {CarLighting} from './lighting.js';
 
 const tracks=new Tracks(), smoke=new TireSmoke();
@@ -44,6 +45,7 @@ const held=new Map(),taps=new Set();
 const bindings={KeyW:'gas',ArrowUp:'gas',KeyS:'reverse',ArrowDown:'reverse',
     KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'stop',
     ShiftLeft:'handbrake',ShiftRight:'handbrake',KeyH:'handbrake'};
+const standingBrake=k=>k==='stop';
 const pressed=k=>taps.has(k)||[...held.values()].includes(k);
 
 function notify(msg){
@@ -67,19 +69,20 @@ function openShop(){
     world.lighting.apply(true);
     tuning.enter();resize();
 }
-let atlas;
+let atlas,drives;
 function showMap(large){
     held.clear();taps.clear();car.pull=0;silence();
     dialog.classList.toggle('mapOnly',large);
     dialog.querySelector('h1').textContent='Drive paused';
-    document.querySelector('.atlas p').textContent='Scroll to zoom · Drag to pan · Pick a road to start a new drive';
+    drives.open(large);
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
     atlas.reset(large);
     el(large?'mapResume':'resume').focus({preventScroll:true});
 }
 function pause(){
-    if(dialog.open)dialog.close();
+    if(dialog.open && dialog.classList.contains('mapOnly'))showMap(false);
+    else if(dialog.open)dialog.close();
     else showMap(false);
 }
 function toggleMap(){
@@ -113,6 +116,7 @@ function sound(){
     el('audio').setAttribute('aria-label',muted?'Turn sound on':'Mute sound');
 }
 function reset(){
+    if(drives.race)return drives.start(drives.race);
     car=spawn(world.roads,car.safeX,car.safeZ,car.angle);
     car.setup=tuning.saved;
     heading=car.angle;
@@ -120,6 +124,7 @@ function reset(){
     notify('Back on the road');
 }
 function relocate(x,z,angle,exact=false){
+    drives.clear();held.clear();taps.clear();
     silence();
     car=spawn(world.roads,x,z,angle);
     car.setup=tuning.saved;
@@ -130,21 +135,12 @@ function relocate(x,z,angle,exact=false){
     loaded=false;el('loading').style.display='grid';
     world.stream(car);
 }
-function pickRoad(x,z,tolerance){
-    let best=tolerance*tolerance,spot;
-    for(const s of world.roads.all){
-        const t=Math.max(0,Math.min(s.len,(x-s.x)*s.dx+(z-s.z)*s.dz));
-        const X=s.x+s.dx*t,Z=s.z+s.dz*t,d=(X-x)**2+(Z-z)**2;
-        if(d<best){best=d;spot=[X,Z,Math.atan2(s.dx,-s.dz)];}
-    }
-    if(spot)relocate(...spot);
-    else document.querySelector('.atlas p').textContent='Choose a spot closer to a street';
-}
-function controls(){
+function controls(catalog){
     atlas=new Atlas(el('city'),world,[
-        ...circuits.map((course,i)=>({x:course.spawn[0],z:course.spawn[1],label:String(i+1),go:()=>relocate(...course.spawn)})),
-        ...garages.map(g=>({x:g.x,z:g.z,label:'P',go:()=>relocate(...entrance(g),true)}))
-    ],()=>car,pickRoad);
+        ...circuits.map((course,i)=>({x:course.spawn[0],z:course.spawn[1],label:String(i+1),go:()=>drives.routing?drives.pick(...course.entry[0],110):relocate(...course.spawn)})),
+        ...garages.map(g=>({x:g.x,z:g.z,label:'P',go:()=>drives.routing?drives.pick(...entrance(g).slice(0,2),90):relocate(...entrance(g),true)}))
+    ],()=>car,(...args)=>drives.pick(...args));
+    drives=new Drives(world,catalog,atlas,()=>car,relocate,notify);
     el('mapTitle').textContent=region.name;
     el('mapResume').onclick=el('mapExpand').onclick=toggleMap;
     el('map').onclick=()=>{if(loaded){el('map').blur();toggleMap();}};
@@ -168,7 +164,7 @@ function controls(){
         if(e.ctrlKey||e.altKey||e.metaKey||!loaded)return;
         if(tuning.active){tuning.keydown(e);return;}
         if(dialog.open && !['KeyP','KeyT','KeyM'].includes(e.code))return;
-        if(dialog.open && e.target.tagName==='SELECT' && e.code!=='KeyP')return;
+        if(dialog.open && e.target.tagName==='SELECT' && !['KeyP','KeyM'].includes(e.code))return;
         if(!bindings[e.code]&&!actions[e.code])return;
         e.preventDefault();
         if(e.repeat)return;
@@ -251,6 +247,7 @@ function minimap(){
         c.beginPath();c.moveTo(a.x-r*a.dx,a.z-r*a.dz);
         c.lineTo(a.x+r*a.dx,a.z+r*a.dz);c.stroke();
     }
+    drives.mini(c);
     c.restore();
     c.beginPath();c.arc(0,0,100,0,Math.PI*2);c.strokeStyle='#ffffffbb';c.lineWidth=1.6;c.stroke();
     carArrow(c,0,0,0,15);
@@ -403,12 +400,14 @@ function frame(time){
         return;
     }
     if(dialog.open){sample=frames=0;return;}
-    world.transit.update(car,world.height,world.traffic.time);
+    world.transit.update(car,world.height,world.traffic.time,!!drives.race);
     elapsed+=dt;
     while(elapsed>=1/90){
-        world.traffic.step(car,1/90);
-        if(drive(car,pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
-        timeLap(car,1/90);
+        if(!drives.race)world.traffic.step(car,1/90);
+        const hold=drives.trial && !drives.trial.elapsed && !pressed('gas') && !pressed('reverse');
+        if(drive(car,hold?standingBrake:pressed,world.roads,world.drivingHeight,1/90))notify('Impact');
+        if(drives.race)drives.step(car,1/90);
+        else timeLap(car,1/90);
         tracks.step(car,world.drivingHeight,world.grassAt);
         smoke.step(car,world.drivingHeight,1/90);
         world.debris.step(1/90);
@@ -428,7 +427,7 @@ function frame(time){
         tile.moving=tile.moving.filter(move=>move(dt));
     world.stream(car,dt);
     position(dt);
-    if(time>=nextHud){hud();nextHud=time+50;}
+    if(time>=nextHud){hud();drives.render(car,world,time);nextHud=time+50;}
     // Bound queue latency when the GPU cannot keep up with the display.
     if(inFlight>=2)return;
     if(Math.abs(car.v)>1)adaptResolution(time);
@@ -513,9 +512,12 @@ async function start(){
     world.lighting=new CarLighting(world,[gt,sport]);
     const photos=world.photos.visit(car.x,car.z);
     world.stream(car);
-    await photos;
+    const [catalog]=await Promise.all([events(world.roads).catch(error=>{
+        console.warn('Street time trials unavailable',error);
+        return [];
+    }),photos]);
     if(stopped)return;
-    controls();resize();window.addEventListener('resize',resize);
+    controls(catalog);resize();window.addEventListener('resize',resize);
     await renderer.setAnimationLoop(frame);
 }
 start().catch(e=>{

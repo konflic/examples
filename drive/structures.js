@@ -14,11 +14,11 @@ function sign(m,id,x,y,z,dx,dz,w){
 // edge at the same height. A nearby endpoint or the next bend doesn't count.
 function connected(roads,s,x,y,z){
     for(const o of roads.grid.get(key(cell(x),cell(z)))||[]){
-        if(o.street===s.street || !o.layer || o.tunnel)continue;
+        if(o.street===s.street || !o.layer)continue;
         const t=(x-o.x)*o.dx+(z-o.z)*o.dz;
         if(t<0 || t>o.len)continue;
         const side=(z-o.z)*o.dx-(x-o.x)*o.dz;
-        if(Math.abs(side)<o.w/2 && Math.abs(y-o.elevation(t,side))<.8)return true;
+        if(Math.abs(side)<o.w/2 && Math.abs(y-o.elevation(t,side))<(o.tunnel!==s.tunnel?2.3:.8))return true;
     }
     return false;
 }
@@ -48,7 +48,7 @@ function span(m,asphalt,roads,s,i,ground){
     const landing=!tunnel && Math.min(p.y-p.base,q.y-q.base)<3;
     // Miter the two ends of a bend so no triangular gaps open at the rail.
     function join(a,other,sign){
-        if(a.links.length!==2 || a.fixed)return 0;
+        if(a.links.length!==2 || a.fixed && !a.bore)return 0;
         const v=a.links.find(node=>node!==other);
         if(!v)return 0;
         const x=(v.x-a.x)*sign,z=(v.z-a.z)*sign;
@@ -95,7 +95,7 @@ function span(m,asphalt,roads,s,i,ground){
         strip(-r,r,5.6,'#565460');
         strip(-r,r,6,'#aca79b');
         const t=s.from+i*step;
-        if(t===0 || t+step>s.total-.01){
+        if(t===0 && (!s.bore || p.portal) || t+step>s.total-.01 && (!s.bore || q.portal)){
             const start=t===0,a=start?0:step,k=start?1:-1;
             m.quad(dot(a,-r,5.6),dot(a,r,5.6),dot(a,r,7.3),dot(a,-r,7.3),concrete);
             for(const side of [-1,1]){
@@ -112,11 +112,11 @@ function span(m,asphalt,roads,s,i,ground){
         face(b,-.72,0,'#938c85');
         // Clip the paint, physical collider and visible rail together in
         // short intervals, then emit one contiguous piece per exposed edge.
-        const count=tunnel?1:Math.ceil(step/1.5);
+        const count=Math.ceil(step/1.5);
         let from=null;
         for(let j=0;j<=count;j++){
             const t=step*j/count;
-            const open=j===count || (!tunnel && connected(roads,s,...dot(t+step/(2*count),b+side*.18,0)));
+            const open=j===count || ((!tunnel || s.bore) && connected(roads,s,...dot(t+step/(2*count),b+side*.18,0)));
             if(!open){from??=t;continue;}
             if(from===null)continue;
             const left=from;from=null;
