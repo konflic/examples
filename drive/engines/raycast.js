@@ -3,7 +3,7 @@
 export const dt=1/90;
 const unit=x=>Math.min(1,Math.max(0,x));
 const motorForce=4375; // N per driven wheel
-export function commands(rear,load,{gas,stop,hand,grip,v=0,u=0,yaw=0,steer=0,slide=false}){
+export function commands(rear,load,{gas,stop,hand,grip,v=0,u=0,yaw=0,steer=0,slide=false,transfer=false}){
     let mu=1.15*grip,driveDemand=0;
 
     // The raycast solver retains full lateral authority even with its brake
@@ -12,19 +12,22 @@ export function commands(rear,load,{gas,stop,hand,grip,v=0,u=0,yaw=0,steer=0,sli
     if(rear && v>0 && (hand || (slide && gas>0))){
         const turning=Math.min(1,Math.abs(steer)*10+Math.abs(yaw)*2+Math.abs(u));
         const angle=Math.abs(Math.atan2(u,v));
-        const fade=unit(hand ? (angle-.1)/.16 : (angle-.28)/.31);
+        const fade=transfer ? 0 : unit(hand ? (angle-.1)/.16 : (angle-.28)/.31);
         const moving=unit((v-3)/3);
         const corner=moving*turning*(1-fade);
         if(hand)mu*=1-.96*corner;
         else{
-            const sliding=unit((angle-.16)/.12);
+            // While switching sides the rear tires are still driven even
+            // as the slip angle passes through zero. Give drive priority
+            // over scrub for that interval, capped by motor and contact load.
+            const sliding=transfer ? 1 : unit((angle-.16)/.12);
             mu*=1-(.66-.18*sliding)*corner;
             // Both controllers scale the combined impulse to the wheel's
             // grip limit. Once sliding, request drive in proportion to the
             // lateral impulse so tire scrub can't crowd out all propulsion.
             if(sliding && corner && load*mu>0){
                 const sideImpulse=.2*1400*Math.abs(u-1.39*yaw);
-                const ratio=gas*Math.min(1.14*corner*sliding,motorForce/(load*mu));
+                const ratio=gas*Math.min((transfer?1.8:1.14)*corner*sliding,motorForce/(load*mu));
                 driveDemand=sideImpulse*ratio/dt;
             }
         }

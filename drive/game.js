@@ -47,7 +47,7 @@ if(practice){
     el('mapAll').textContent='Full course';
     el('map').setAttribute('aria-label','Open proving ground map');
     el('map').title='Proving ground map (M)';
-    el('workshopHint').textContent='Press 1–4 to change stations. R restarts your run. Compare runs the same tests with each physics engine.';
+    el('workshopHint').textContent='Press 1–5 to change stations. R restarts your run. Compare runs the same tests with each physics engine.';
 }
 const world=new World(), dialog=el('pauseMenu'), assist=el('cornerAssist');
 let controller={id:'bay'},switching=false;
@@ -110,6 +110,7 @@ async function switchEngine(id){
             car.driftTrim=car.powerHold=car.pull=car.coastPull=0;
             car.handbrake=car.wheelspin=car.skid=0;
             car.leverDown=car.manualSlide=false;
+            car.transfer=null;
             if(practice)drives.restart(undefined,dialog.open);
             notify(engines[id]+' physics');
         }
@@ -140,7 +141,8 @@ function openShop(){
 }
 let atlas,drives;
 function showMap(large){
-    held.clear();taps.clear();car.powerHold=car.pull=car.coastPull=0;car.leverDown=false;silence();
+    held.clear();taps.clear();car.powerHold=car.pull=car.coastPull=0;
+    car.leverDown=false;car.transfer=null;silence();
     dialog.classList.remove('picker');
     dialog.classList.toggle('mapOnly',large);
     dialog.querySelector('.settings h1').textContent='Drive paused';
@@ -261,7 +263,7 @@ async function controls(catalog){
             // to the handbrake even if the engine selection didn't change.
             if(bindings[e.code])quickEngine.blur();
         }
-        if(practice && !dialog.open && /^Digit[1-4]$/.test(e.code)){
+        if(practice && !dialog.open && /^Digit[1-5]$/.test(e.code)){
             if(!e.repeat)drives.restart(Number(e.code.slice(-1))-1);
             return;
         }
@@ -370,7 +372,8 @@ function hud(){
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
     if(mode===4)model.instruments(mph,rpm,car.v<-.05?'R':gear);
-    el('trip').textContent=!car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
+    el('trip').textContent=car.transfer ? (car.transfer.dir>0?'SWITCH →':'← SWITCH')
+        : !car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
         ? 'DRIFT '+Math.round(Math.atan2(Math.abs(car.slip),car.v)*180/Math.PI)+'°'
         : (trip/1609.344).toFixed(1)+' MI';
     const c=tach;

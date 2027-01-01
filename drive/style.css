@@ -177,16 +177,17 @@ dialog.picker[open]{display:block;width:min(1020px,96vw);padding:clamp(16px,2.4v
 .engineSwitch button[aria-disabled=true]{cursor:progress}
 .engineSwitch button[aria-busy=true]{background:#533624;color:#ffac73}
 #physicsStatus:not(:empty),#pickerPhysicsStatus:not(:empty){display:block;font:13px Arial;color:#ffac73;margin-top:8px}
-#practiceMenu{margin-top:clamp(14px,2.8vh,30px);align-items:center}
-#practiceMenu button{height:clamp(48px,7.8vh,74px);flex-direction:row;gap:8px;padding:0 clamp(8px,1.2vw,16px)}
+#practiceMenu{margin-top:clamp(14px,2.8vh,30px);align-items:center;grid-template-columns:max-content repeat(5,minmax(0,1fr))}
+#practiceMenu button{height:clamp(48px,7.8vh,74px);flex-direction:row;gap:6px;padding:0 clamp(7px,.8vw,10px)}
+#practiceMenu strong{font-size:clamp(16px,1.55vw,19px);white-space:nowrap}
 #practiceMenu span{font:18px Barlow;color:var(--course);font-variant-numeric:tabular-nums}
 #practiceMenu svg{width:24%;height:28px;margin:0 0 0 auto;stroke:var(--course);stroke-width:3.4}
 .picker #picker h2{font-size:clamp(23px,3vw,32px)}
-.picker #practiceMenu button{gap:6px;padding:0 10px}
-.picker #practiceMenu strong{font-size:clamp(16px,1.8vw,19px)}
+.picker #practiceMenu button{gap:5px;padding:0 7px}
+.picker #practiceMenu strong{font-size:16px}
 .picker #practiceMenu svg{width:21%}
 [data-station="1"]{--course:#ff924e}
-[data-station="2"]{--course:#ffd651}
+[data-station="2"],[data-station="5"]{--course:#ffd651}
 [data-station="3"]{--course:#55efbf}
 [data-station="4"]{--course:#58e2ff}
 #testPhysics{padding:0 10px;width:132px;background:#1e344b;color:white;height:38px;margin:0;font:600 14px Arial}
@@ -217,7 +218,8 @@ dialog.picker[open]{display:block;width:min(1020px,96vw);padding:clamp(16px,2.4v
 #testGrip{color:#ff9959}
 #testGrip.wet{color:#73dfff}
 #testResult{white-space:pre-line;font:14px/1.45 Arial;min-height:41px;margin-top:5px}
-#stations{left:50%;bottom:var(--gap);transform:translateX(-50%);padding:5px;gap:4px}
+/* Centre the controls in the gap between the map and the 25% wider dial. */
+#stations{left:calc(50% - var(--size)*.125);bottom:var(--gap);transform:translateX(-50%);padding:5px;gap:4px}
 #stations:not([hidden]){display:flex}
 #stations button{background:transparent;height:39px;border-color:transparent;padding:0 10px;white-space:nowrap;font-size:13px}
 #stations button:hover{background:#375675}
@@ -242,12 +244,15 @@ dialog.picker[open]{display:block;width:min(1020px,96vw);padding:clamp(16px,2.4v
     #comparison td,#comparison th{padding:5px 4px}
     #response{margin:12px 0 8px;max-height:27vh}
 }
+@media(max-width:1320px){
+    #stations button{gap:4px;padding:0 clamp(2px,2.5vw - 24px,9px);font-size:12px}
+    #stations kbd{min-width:19px}
+}
 @media(max-width:1050px){
     .landing #welcome{gap:12px}
     #welcome h1{font-size:11px;letter-spacing:.06em}
     .engineSwitch button{padding:0 9px}
-    #practiceMenu button{gap:6px;padding:0 8px}
+    #practiceMenu button{gap:5px;padding:0 7px}
     #practiceMenu span{font-size:16px}
-    #stations button{gap:4px;padding:0 5px;font-size:12px}
     #telemetry{top:calc(var(--gap) + 48px)}
 }

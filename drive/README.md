@@ -29,6 +29,7 @@ Choose any **Proving ground** station directly on the opening screen or in **Loc
 | **2** | [Slalom](../bay-drive.html?city=proving&station=2) | Enter at 25 mph, pass the first cone on the right, then alternate. Check your time, hits and missed gates. |
 | **3** | [Lane change](../bay-drive.html?city=proving&station=3) | Follow the green line at 40 mph. Compare how easily you can straighten the car after each steering reversal. |
 | **4** | [Skidpads](../bay-drive.html?city=proving&station=4) | Follow each 40 m radius line at the same speed. Compare lateral acceleration and when the car runs wide. The blue surface uses 55% grip. The panel retains the duration and peak angle of your last drift until the next slide, impact or reset. |
+| **5** | [Figure eight](../bay-drive.html?city=proving&station=5) | Follow the yellow dashes around both loops at about 30 mph. Switch the drift just before the crossing. The panel compares your speed at the tap with your speed as the opposite slide takes hold. |
 
 **Compare** runs all four engines with identical timed inputs and stock tuning in separate simulations. The 90° turn column shows how much forward space the car uses with your current Corner assist setting. You can also see acceleration, braking distances and a chart of how quickly the car rotates after you steer, reverse and release. Click an engine name in the table to drive it. See [measurements and test methods](tools/vehicle-bench/README.md) for the controls and limitations.
 
@@ -57,6 +58,8 @@ The [WebGPU lighting pass](lighting.js) samples nearby streets, traffic and sky 
 ## Sliding and recovery
 
 At 30–40 mph, steer into a bend and **tap Space** or **H** once. As the rear swings out, hold **W** and countersteer. For a right turn, start with **D** and switch to **A** when the drift display reaches about 20°. For a left turn, start with **A** and switch to **D**. The skidpad panel shows which keys to hold.
+
+To **switch sides**, keep **W** down during the drift and tap **Space** or **H** again. The arrow shows the next turn. Once the rear swings across, swap your countersteer from **A** to **D** or vice versa. A tap keeps the rear wheels driven. Holding the key down engages the handbrake. Lifting off or braking cancels the switch.
 
 Countersteering widens your line. Ease off the steering key to tighten it. Briefly lift and reapply **W** to adjust speed. To exit the drift, release both keys and let the car straighten. For a power slide without the handbrake, hold **W + A** or **W + D** above 25 mph. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
 

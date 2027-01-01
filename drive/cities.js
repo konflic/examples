@@ -31,7 +31,7 @@ export const venues={
     melbourne:{name:'Melbourne',country:'Australia',tint:'#1669a2'},
     baku:{name:'Baku',country:'Azerbaijan',tint:'#00899a'}
 };
-export const stationNames=['Brake strip','Slalom','Lane change','Skidpads'];
+export const stationNames=['Brake strip','Slalom','Lane change','Skidpads','Figure eight'];
 const query=new URLSearchParams(globalThis.location?.search),requested=query.get('city');
 export const practice=requested==='proving';
 const station=Number(query.get('station'));

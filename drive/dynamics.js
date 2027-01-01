@@ -10,7 +10,7 @@ const coupling=1400*radius**2/5.5;
 
 export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
-        cornerAssist:true,manualSlide:false,powerHold:0,leverDown:false,driftTrim:0,
+        cornerAssist:true,manualSlide:false,powerHold:0,leverDown:false,driftTrim:0,transfer:null,
         pitchTarget:0,rollTarget:0,heave:0,normal:1,suspension:null,
         frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,pull:0,coastPull:0,wheelspin:0,slipPower:0,
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0}))};
@@ -45,7 +45,14 @@ export function steering(car,keys,dt){
     const sliding=car.manualSlide && car.drifting && !keys('stop') && !keys('reverse') && !car.leverDown;
     if(!sliding)car.driftTrim=0;
     else car.driftTrim=keys('gas') ? .38 : Math.max(0,car.driftTrim-dt);
-    if(car.driftTrim || (sliding && direction*beta>0)){
+    if(car.transfer){
+        // Aim across the front axle's direction of travel until the rear
+        // breaks away on the new side. Unwind earlier on the wet pad.
+        const {dir}=car.transfer;
+        const front=Math.atan2(slip+axle*car.yaw,v);
+        const damping=.09/Math.max(.5,car.surfaceGrip??1);
+        car.lock=limit(front+limit(.18*dir-damping*car.yaw,.06),.62);
+    }else if(car.driftTrim || (sliding && direction*beta>0)){
         const inside=-Math.sign(beta);
         const counter=Math.max(0,-inside*travel);
         // Keep turning at low speed. Unwind progressively above 28° of
@@ -65,11 +72,22 @@ export function steering(car,keys,dt){
     return assist;
 }
 
-// Even a tap between frames gets a full handbrake pull. Holding the key
-// extends the lock. A new press after release starts a fresh pull.
+// A second tap in a powered drift changes direction. Keep driving the
+// rear wheels through zero slip. Holding the lever still locks them.
 export function handbrake(car,keys,dt){
     const pressed=keys('handbrake');
-    if(pressed && !car.leverDown){
+    const tap=pressed && !car.leverDown;
+    const powering=keys('gas') && !keys('stop') && !keys('reverse');
+    if(tap && car.drifting && car.manualSlide && powering && car.v>6 && car.handbrake<.1 && !car.transfer){
+        car.transfer={dir:Math.sign(car.slip),time:0,held:0};
+    }
+    if(car.transfer){
+        const transfer=car.transfer;
+        transfer.time+=dt;
+        transfer.held=pressed ? transfer.held+dt : 0;
+        const caught=car.drifting && transfer.dir*car.slip<0;
+        if(caught || !powering || car.v<5 || transfer.time>1.5 || transfer.held>.24)car.transfer=null;
+    }else if(tap){
         car.pull=.24;
         // Off throttle, allow time for yaw to build before the rear
         // tires grip again. A simultaneous turn and tap also needs the
@@ -81,7 +99,7 @@ export function handbrake(car,keys,dt){
     }
     car.leverDown=pressed;
     if(car.coastPull && (keys('gas') || keys('reverse') || keys('stop')))car.coastPull=0;
-    const engaged=pressed || car.pull>0 || car.coastPull>0;
+    const engaged=(pressed && !car.transfer) || car.pull>0 || car.coastPull>0;
     if(car.pull>0)car.pull=Math.max(0,car.pull-dt);
     else car.coastPull=Math.max(0,car.coastPull-dt);
     car.handbrake=approach(car.handbrake,Number(engaged),24,dt);
@@ -97,7 +115,7 @@ export function cornerThrottle(car,keys,dt){
     const hold=car.cornerAssist ? .31 : .1;
     const committed=powering && turn>.85 && car.v>(car.cornerAssist ? 11 : 7);
     car.powerHold=committed ? Math.min(hold,car.powerHold+dt) : 0;
-    if(car.handbrake>.1 || car.powerHold>=hold)car.manualSlide=true;
+    if(car.transfer || car.handbrake>.1 || car.powerHold>=hold)car.manualSlide=true;
     else if(!car.drifting && car.handbrake<.1 && Math.abs(car.rearSlip)<.1)car.manualSlide=false;
     if(!car.cornerAssist || car.manualSlide || car.v<4)return 1;
     const demand=unit((Math.abs(car.steer)-.25)/.75);

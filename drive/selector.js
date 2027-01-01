@@ -41,7 +41,8 @@ const diagrams=[
     'M3 9H47M3 17H47M47 4V22M54 4V22',
     'M2 13Q7-6 13 13T24 13T35 13T46 13T57 13',
     'M3 21H11C18 21 17 5 24 5H35C42 5 41 21 48 21H56',
-    'M27 13a11 11 0 1 1-22 0a11 11 0 1 1 22 0M54 13a11 11 0 1 1-22 0a11 11 0 1 1 22 0'
+    'M27 13a11 11 0 1 1-22 0a11 11 0 1 1 22 0M54 13a11 11 0 1 1-22 0a11 11 0 1 1 22 0',
+    'M29.5 13C42 27 57 27 57 13S42-1 29.5 13S2 27 2 13S17-1 29.5 13Z'
 ];
 function station(name,index,dialog,goStation){
     const button=document.createElement('button'),number=document.createElement('span');

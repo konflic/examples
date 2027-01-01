@@ -89,7 +89,12 @@ export class World {
         if(practice){
             const {stations,wetPad,provingGround}=await import('./proving-ground.js');
             this.stations=stations;
-            const roads=this.roads=network(stations.map(({name,spawn:[x]})=>[name,2,12,1,0,0,x*10,3500,x*10,-3500]));
+            // Spawn aligns to the nearest centreline. End the straight guides
+            // before the north apron so they cannot override the crossing tangent.
+            const roads=this.roads=network(stations.map(({name,spawn:[x,z,heading]})=>{
+                const length=heading?10:400;
+                return [name,2,12,1,0,0,x*10,z*10,(x+length*Math.sin(heading))*10,(z-length*Math.cos(heading))*10];
+            }));
             this.rawHeight=this.height=()=>2;
             this.drivingHeight=roads.height=profiles(roads,this.height);
             roads.locate=car=>{

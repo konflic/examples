@@ -237,6 +237,33 @@ function holdDrift(solve,sign,{speed=35,grip=1,feather=false,inside=false,coast=
     return heading;
 }
 
+// After a steady slide on wet pavement, tap, lift or hold the lever.
+// Only a powered tap should link two drifts.
+function wetSwitch(solve,action){
+    const car=Object.assign(spawn(pad,0,0,0),{solve,v:35*mph,surfaceGrip:.55});
+    const step=keys=>drive(car,keys,pad,()=>2,dt);
+    for(let i=0;i<270;i++)
+        step(k=>k==='gas'||k===(i<75?'right':'left')||(k==='handbrake' && i===14));
+    assert(car.drifting && car.slip<0);
+    const entry=Math.hypot(car.v,car.slip);
+    for(let i=0;i<135;i++){
+        step(k=>k==='left'||(k==='gas' && (action!=='lift'||i<10))||
+            (k==='handbrake' && (action==='hold'||i<9)));
+        if(i===0)assert(car.transfer && !car.braking);
+        if(i===30 && action!=='tap'){
+            assert(!car.transfer);
+            assert.equal(car.braking,action==='hold');
+            return;
+        }
+        if(car.drifting && car.slip>0){
+            assert.equal(action,'tap');
+            assert(Math.hypot(car.v,car.slip)>=entry && car.yaw<0 && !car.braking);
+            return;
+        }
+    }
+    assert.fail('wet switch timed out');
+}
+
 // Drive the actual skidpad entry. Coast into the bend, tap Space once
 // and unwind the steering. The approach must be clear of signposts.
 function coastTap(solve,sign,speed,tapAt){
@@ -289,6 +316,7 @@ for(const id of Object.keys(engines)){
             holdDrift(engine.solve,sign,{speed:30,feather:true});
             holdDrift(engine.solve,sign,{speed:40,grip:.55});
         }
+        for(const action of ['tap','lift','hold'])wetSwitch(engine.solve,action);
         const held=Object.assign(spawn(roads,...stations[0].spawn),{solve:engine.solve});
         for(let i=0;i<180;i++)drive(held,k=>k==='gas'||k==='stop',roads,height,dt);
         assert(Math.abs(held.z-stations[0].spawn[1])<.05,'brake must hold the car at rest');

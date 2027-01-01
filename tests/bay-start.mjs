@@ -62,10 +62,12 @@ for(const button of elements.freeDrive.children){
 for(const button of elements.rings.children)button.onclick();
 const ids=[...Object.keys(cities),...catalog.map(v=>v.id)];
 assert.deepEqual(visits,ids.map(id=>'?city='+id));
-assert.equal(elements.practiceMenu.children.length,4);
+assert.equal(elements.practiceMenu.children.length,5);
+assert.equal(stationNames[4],'Figure eight');
 for(const [i,button] of elements.practiceMenu.children.entries()){
     assert.equal(button['data-station'],String(i+1));
     assert.equal(button.children[1].textContent,stationNames[i]);
+    assert.match(button.children[2].children[0].d,/^M/);
     button.onclick();
     assert.equal(visits.at(-1),'?city=proving&station='+(i+1));
     location.search=visits.at(-1);
@@ -73,7 +75,7 @@ for(const [i,button] of elements.practiceMenu.children.entries()){
     assert.equal(route.practice,true);
     assert.equal(route.initialStation,i);
 }
-for(const suffix of ['','&station=','&station=0','&station=5','&station=-1','&station=2.5','&station=abc']){
+for(const suffix of ['','&station=','&station=0','&station=6','&station=-1','&station=2.5','&station=abc']){
     location.search='?city=proving'+suffix;
     const route=await import('../drive/cities.js'+location.search);
     assert.equal(route.initialStation,0,'Invalid or missing station should use the brake strip');

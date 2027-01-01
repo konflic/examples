@@ -1,23 +1,24 @@
 import {comparison} from './compare.js';
 import {initialStation} from './cities.js';
-import {stations,slalom,gates,guideX} from './proving-ground.js';
+import {stations,slalom,gates,guideX,eightPoint} from './proving-ground.js';
 
 const el=id=>document.getElementById(id);
 const deg=180/Math.PI,mph=1/.44704;
 const tips=['Reach 60 mph with W. Hold Shift to measure braking distance.',
     'Try 25 mph. Pass the first cone on the right, then alternate.',
     'Try 40 mph. Follow the green line through both lane changes.',
-    'At 35 mph, turn and tap Space.\nHold W and steer the other way.'];
+    'At 35 mph, turn and tap Space.\nHold W and steer the other way.',
+    'Turn and tap Space to drift.\nHold W and tap again to switch.'];
 
 // Score the actual trajectory between fixed steps, including the side on
 // which each cone was passed. Driving around the slalom is not a clean run.
 export class Run {
-    speed=0;side=0;lateral=0;z=275;time=0;distance=0;
+    speed=0;side=0;lateral=0;time=0;distance=0;
     gate=0;missed=0;peaks=[0,0];
     driftTicks=0;peakAngle=0;
     constructor(index){
         this.index=index;
-        this.x=stations[index].spawn[0];
+        [this.x,this.z]=stations[index].spawn;
     }
     step(car,keys,hit){
         const {x,z,slip,v,yaw}=car,speed=Math.hypot(v,slip);
@@ -46,21 +47,31 @@ export class Run {
                 }
                 if(z<=(weave?0:74))this.done=true;
             }else{
-                // Keep the result through recovery. A hit can start its own
-                // slide, so wait for grip before timing another attempt.
+                // Link the two slides through neutral, but count only ticks
+                // with real slip. Measure speed just before the tap and
+                // when the rear tires break loose in the other direction.
+                if(car.transfer && this.sliding && !hit){
+                    this.switching??={dir:car.transfer.dir,entry:this.speed};
+                    if(car.drifting && slip*this.switching.dir<0){
+                        this.link={entry:this.switching.entry,exit:speed};
+                        this.switching=null;
+                    }
+                }else this.switching=null;
                 if(hit){
                     this.driftBlocked=true;
+                    this.sliding=false;
+                    this.link=null;
                     this.driftTicks=0;
                 }else if(!car.drifting){
                     this.driftBlocked=false;
-                    this.sliding=false;
+                    if(!this.switching)this.sliding=false;
                 }else if(!this.driftBlocked){
                     if(!this.sliding)this.driftTicks=this.peakAngle=0;
                     this.sliding=true;
                     this.driftTicks++;
                     this.peakAngle=Math.max(this.peakAngle,Math.atan2(Math.abs(slip),v)*deg);
                 }
-                for(const [i,center] of [145,-75].entries()){
+                if(this.index===3)for(const [i,center] of [145,-75].entries()){
                     if(Math.abs(Math.hypot(x-120,z-center)-40)<4 && !hit)
                         this.peaks[i]=Math.max(this.peaks[i],Math.abs(this.lateral));
                 }
@@ -81,11 +92,15 @@ export class Run {
         if(this.driftTicks || this.peaks.some(Boolean)){
             const slide=this.driftTicks?'Drift '+(this.driftTicks/90).toFixed(2)+' s  ·  Peak '+Math.round(this.peakAngle)+'°':'';
             const grip=this.peaks.some(Boolean)?'Dry '+this.peaks[0].toFixed(2)+' g  ·  Wet '+this.peaks[1].toFixed(2)+' g':'';
+            const result=this.index===4 && this.link
+                ? 'Last switch  '+Math.round(this.link.entry*mph)+' → '+Math.round(this.link.exit*mph)+' mph'
+                : slide;
+            if(this.switching)return slide+'\nSwitching '+(this.switching.dir>0?'right':'left')+'  ·  Hold W';
             if(this.driftTicks && this.sliding){
                 const counter=this.side<0?'A':'D';
-                return slide+'\nHold W + '+counter+'  ·  Lift off to exit';
+                return result+'\nHold W + '+counter+'  ·  Space to switch';
             }
-            return (slide || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Turn and tap Space to try again.');
+            return (result || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Turn and tap Space to try again.');
         }
         return tips[this.index];
     }
@@ -94,8 +109,8 @@ export class Run {
 function diagram(c){
     c.fillStyle='#192e43';c.fillRect(-220,-360,440,720);
     c.lineWidth=3;c.strokeStyle='#607183';c.strokeRect(-220,-360,440,720);
-    for(const [i,{spawn:[x],color}] of stations.entries()){
-        const end=[-325,0,74,145][i];
+    for(const [i,end] of [-325,0,74,145].entries()){
+        const {spawn:[x],color}=stations[i];
         c.strokeStyle=color;c.lineWidth=5;c.beginPath();
         c.moveTo(x,275);
         for(let z=270;z>=end;z-=2)c.lineTo(guideX(i,z),z);
@@ -105,11 +120,8 @@ function diagram(c){
         c.strokeStyle=stations[i?3:0].color;
         c.beginPath();c.arc(120,z,40,0,Math.PI*2);c.stroke();
     }
-    c.strokeStyle='#deb658';c.beginPath();
-    for(let i=0;i<=100;i++){
-        const a=i/100*2*Math.PI;
-        c.lineTo(114*Math.sin(a),-250+55*Math.sin(a*2));
-    }
+    c.strokeStyle=stations[4].color;c.beginPath();
+    for(let i=0;i<=100;i++)c.lineTo(...eightPoint(i/100*2*Math.PI));
     c.stroke();
 }
 

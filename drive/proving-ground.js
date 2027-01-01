@@ -7,11 +7,22 @@ import {growTree,treeForm} from './trees.js';
 const ink='#152338',metal='#5c7080',silver='#a7bccb',white='#fffced',orange='#ff7028';
 const blue='#58e2ff',gold='#ffd651',mint='#55efbf';
 const tau=2*Math.PI,wetZ=-75,dryZ=145,padX=120,padRadius=69;
-export const stations=stationNames.map((name,i)=>({
-    name,spawn:[[-180,-92,0,80][i],275,0],color:[orange,gold,mint,blue][i],
+const eightX=114,eightZ=55;
+export const eightHalfWidth=5.5;
+const eightHeading=t=>Math.atan2(eightX*Math.cos(t),-2*eightZ*Math.cos(2*t));
+export function eightPoint(t,offset=0){
+    const heading=eightHeading(t);
+    return [eightX*Math.sin(t)+offset*Math.cos(heading),-250+eightZ*Math.sin(2*t)+offset*Math.sin(heading)];
+}
+const lanes=[-180,-92,0,80].map((x,i)=>({
+    name:stationNames[i],spawn:[x,275,0],color:[orange,gold,mint,blue][i],
     // Let the driver start a 25 mph slide clear of the skidpad gantry.
     approach:i===3?14:30
 }));
+// The figure eight starts on the crossing, clear of gantries and cabins.
+export const stations=[...lanes,{
+    name:stationNames[4],spawn:[...eightPoint(0),eightHeading(0)],color:gold
+}];
 // Scoring and geometry reference the same longitudinal gates and offsets.
 export const slalom=Array.from({length:12},(_,i)=>[215-i*18,i%2?-1:1]);
 export const gates=[[215,0],[207.5,0],[200,0],[170,3.5],[157.5,3.5],[145,3.5],
@@ -44,7 +55,7 @@ function signs(){
         c.save();c.translate(x,y);
         fill(0,0,w,h,color);paint(w,h);c.restore();
     }
-    for(const [i,{name,color}] of stations.entries()){
+    for(const [i,{name,color}] of lanes.entries()){
         panel(name,0,i*196,1400,188,ink,()=>{
             fill(0,0,244,188,color);
             text('0'+(i+1),116,100,203,158,ink);
@@ -341,18 +352,13 @@ function skidpads({fill,line,arrow,board}){
     for(let z=start-approach-7;z>160;z-=5)line(entry,z,entry,z-2.4,.22,blue,2.023);
     // An open figure eight on the north apron. The crossing is painted
     // only, so it remains clear when practising linked slides.
-    const point=t=>[114*Math.sin(t),-250+55*Math.sin(2*t)];
     for(let j=0;j<360;j++){
         const a=j*tau/360,b=(j+1)*tau/360;
-        const outer=(t,s)=>{
-            const [x,z]=point(t),dx=114*Math.cos(t),dz=110*Math.cos(2*t),k=s*5.5/Math.hypot(dx,dz);
-            return [x-dz*k,z+dx*k];
-        };
-        if(j%180>=5 && j%180<175)for(const s of [-1,1]){
+        if(j%180>=5 && j%180<175)for(const offset of [-eightHalfWidth,eightHalfWidth]){
             const edge=Math.abs(j%180-90)<47;
-            line(...outer(a,s),...outer(b,s),edge?.85:.32,edge&&j%6<3?orange:white);
+            line(...eightPoint(a,offset),...eightPoint(b,offset),edge?.85:.32,edge&&j%6<3?orange:white);
         }
-        if(j%3!==0)line(...point(a),...point(b),.31,gold);
+        if(j%3!==0)line(...eightPoint(a),...eightPoint(b),.31,gold);
     }
     for(const side of [-1,1])board(36*side,-176,'8',3,2);
 }
@@ -386,7 +392,7 @@ function buildings(m,paint){
     const {sign,solid,fill}=paint;
     // Control cabins are set back between the stations, with a matching
     // kerb and rail so drivers can see their footprint from any approach.
-    for(const {spawn:[x,start],color,approach} of stations){
+    for(const {spawn:[x,start],color,approach} of lanes){
         const a=x-23,z=start-approach-3;
         fill(a,z,15.2,11.3,'#484854',2.006);
         fill(a,z,14,10,'#8e98a3');
@@ -470,7 +476,7 @@ export function provingGround(roads){
     const {canvas,uv}=signs(),m=new Batch(),paint=markers(m,roads,uv),props=cones(roads);
     perimeter(m,paint);
     buildings(m,paint);
-    for(const site of stations)station(m,paint,site);
+    for(const site of lanes)station(m,paint,site);
     runway(paint);
     handling(paint,props.cone);
     skidpads(paint);
