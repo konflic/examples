@@ -1,5 +1,6 @@
 import {comparison} from './compare.js';
 import {initialStation} from './cities.js';
+import {readyToSwitch} from './dynamics.js';
 import {stations,slalom,gates,guideX,eightPoint} from './proving-ground.js';
 
 const el=id=>document.getElementById(id);
@@ -8,7 +9,7 @@ const tips=['Reach 60 mph with W. Hold Shift to measure braking distance.',
     'Try 25 mph. Pass the first cone on the right, then alternate.',
     'Try 40 mph. Follow the green line through both lane changes.',
     'At 35 mph, turn and tap Space.\nHold W and steer the other way.',
-    'Turn and tap Space to drift.\nHold W and tap again to switch.'];
+    'At 30 mph, hold W + A into the bend.\nCountersteer and feather W.'];
 
 // Score the actual trajectory between fixed steps, including the side on
 // which each cone was passed. Driving around the slalom is not a clean run.
@@ -48,8 +49,9 @@ export class Run {
                 if(z<=(weave?0:74))this.done=true;
             }else{
                 // Link the two slides through neutral, but count only ticks
-                // with real slip. Measure speed just before the tap and
+                // with real slip. Measure speed when the switch starts and
                 // when the rear tires break loose in the other direction.
+                this.ready=readyToSwitch(car);
                 if(car.transfer && this.sliding && !hit){
                     this.switching??={dir:car.transfer.dir,entry:this.speed};
                     if(car.drifting && slip*this.switching.dir<0){
@@ -93,12 +95,13 @@ export class Run {
             const slide=this.driftTicks?'Drift '+(this.driftTicks/90).toFixed(2)+' s  ·  Peak '+Math.round(this.peakAngle)+'°':'';
             const grip=this.peaks.some(Boolean)?'Dry '+this.peaks[0].toFixed(2)+' g  ·  Wet '+this.peaks[1].toFixed(2)+' g':'';
             const result=this.index===4 && this.link
-                ? 'Last switch  '+Math.round(this.link.entry*mph)+' → '+Math.round(this.link.exit*mph)+' mph'
+                ? slide+'\nLast switch  '+Math.round(this.link.entry*mph)+' → '+Math.round(this.link.exit*mph)+' mph'
                 : slide;
             if(this.switching)return slide+'\nSwitching '+(this.switching.dir>0?'right':'left')+'  ·  Hold W';
+            if(this.ready)return result+'\nPress W now to switch '+(this.side>0?'right':'left');
             if(this.driftTicks && this.sliding){
                 const counter=this.side<0?'A':'D';
-                return result+'\nHold W + '+counter+'  ·  Space to switch';
+                return result+'\nHold W + '+counter+'  ·  Lift W briefly to switch';
             }
             return (result || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Turn and tap Space to try again.');
         }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {axle,halfTrack,dynamics,steering,steeringLock,integrate} from '../drive/dynamics.js';
+import {axle,halfTrack,dynamics,steering,steeringLock,integrate,readyToSwitch} from '../drive/dynamics.js';
 
 const dt=1/90,mph=.44704;
 const right=k=>k==='right',release=()=>false;
@@ -237,14 +237,24 @@ function holdDrift(solve,sign,{speed=35,grip=1,feather=false,inside=false,coast=
     return heading;
 }
 
-// After a steady slide on wet pavement, tap, lift or hold the lever.
-// Only a powered tap should link two drifts.
+// Check both a lever tap and a timed countersteer with the throttle.
 function wetSwitch(solve,action){
     const car=Object.assign(spawn(pad,0,0,0),{solve,v:35*mph,surfaceGrip:.55});
     const step=keys=>drive(car,keys,pad,()=>2,dt);
     for(let i=0;i<270;i++)
         step(k=>k==='gas'||k===(i<75?'right':'left')||(k==='handbrake' && i===14));
     assert(car.drifting && car.slip<0);
+    if(typeof action==='number'){
+        for(let i=0;i<action;i++)step(k=>k==='left');
+        const link=action>=18 && action<=40;
+        assert.equal(readyToSwitch(car),link);
+        step(k=>k==='left'||k==='gas');
+        assert.equal(!!car.transfer?.flick,link);
+        if(!link)return;
+        for(let i=0;i<135 && car.transfer;i++)step(k=>k==='left'||k==='gas');
+        assert(car.drifting && car.slip>0 && car.yaw<0 && !car.braking,'wet throttle switch');
+        return;
+    }
     const entry=Math.hypot(car.v,car.slip);
     for(let i=0;i<135;i++){
         step(k=>k==='left'||(k==='gas' && (action!=='lift'||i<10))||
@@ -316,7 +326,7 @@ for(const id of Object.keys(engines)){
             holdDrift(engine.solve,sign,{speed:30,feather:true});
             holdDrift(engine.solve,sign,{speed:40,grip:.55});
         }
-        for(const action of ['tap','lift','hold'])wetSwitch(engine.solve,action);
+        for(const action of ['tap','lift','hold',14,18,27,40,48])wetSwitch(engine.solve,action);
         const held=Object.assign(spawn(roads,...stations[0].spawn),{solve:engine.solve});
         for(let i=0;i<180;i++)drive(held,k=>k==='gas'||k==='stop',roads,height,dt);
         assert(Math.abs(held.z-stations[0].spawn[1])<.05,'brake must hold the car at rest');

@@ -10,7 +10,7 @@ import {garages,entrance,floorName,atWorkshop} from './garages.js';
 import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
 import {Tracks} from './tracks.js';
-import {radius} from './dynamics.js';
+import {radius,readyToSwitch} from './dynamics.js';
 import {playerContact} from './road-contact.js';
 
 import {rearView} from './cabin.js';
@@ -111,6 +111,8 @@ async function switchEngine(id){
             car.handbrake=car.wheelspin=car.skid=0;
             car.leverDown=car.manualSlide=false;
             car.transfer=null;
+            car.driftPower=1;
+            car.driftWidth=car.counterLift=0;
             if(practice)drives.restart(undefined,dialog.open);
             notify(engines[id]+' physics');
         }
@@ -142,7 +144,7 @@ function openShop(){
 let atlas,drives;
 function showMap(large){
     held.clear();taps.clear();car.powerHold=car.pull=car.coastPull=0;
-    car.leverDown=false;car.transfer=null;silence();
+    car.leverDown=false;car.transfer=null;car.counterLift=0;silence();
     dialog.classList.remove('picker');
     dialog.classList.toggle('mapOnly',large);
     dialog.querySelector('.settings h1').textContent='Drive paused';
@@ -373,6 +375,7 @@ function hud(){
     el('gear').textContent=car.v<-.05?'R':gear;
     if(mode===4)model.instruments(mph,rpm,car.v<-.05?'R':gear);
     el('trip').textContent=car.transfer ? (car.transfer.dir>0?'SWITCH →':'← SWITCH')
+        : readyToSwitch(car) ? (car.slip>0?'W → RIGHT':'LEFT ← W')
         : !car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
         ? 'DRIFT '+Math.round(Math.atan2(Math.abs(car.slip),car.v)*180/Math.PI)+'°'
         : (trip/1609.344).toFixed(1)+' MI';

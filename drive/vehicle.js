@@ -21,7 +21,8 @@ export function solver(engine){
         const gas=stop && !lineLock ? 0 : throttle*power*(1+.34*climb)*(throttle<0?.75*unit(10+v):powerScale);
         const surface=(car.offroad?.55:car.runoff?.82:1)*(car.surfaceGrip??1);
         const grip=surface*car.normal*(car.setup?.grip??100)/100;
-        const out=engine.step({gas,steer:car.lock,stop,hand,slide:car.manualSlide,transfer:!!car.transfer,grip,v,u:slip,yaw:car.yaw,reset:previous!==car});
+        const out=engine.step({gas,steer:car.lock,stop,hand,
+            driftWidth:car.driftWidth,slide:car.manualSlide,transfer:!!car.transfer,grip,v,u:slip,yaw:car.yaw,reset:previous!==car});
         if(!Number.isFinite(out.v+out.u+out.yaw+out.rim))throw Error('Invalid vehicle velocity');
         previous=car;
         // The game uses a common drag law, grade force and hill hold.

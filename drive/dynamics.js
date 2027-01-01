@@ -10,7 +10,8 @@ const coupling=1400*radius**2/5.5;
 
 export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
-        cornerAssist:true,manualSlide:false,powerHold:0,leverDown:false,driftTrim:0,transfer:null,
+        cornerAssist:true,manualSlide:false,powerHold:0,leverDown:false,driftTrim:0,
+        driftWidth:0,driftPower:1,counterLift:0,transfer:null,
         pitchTarget:0,rollTarget:0,heave:0,normal:1,suspension:null,
         frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,pull:0,coastPull:0,wheelspin:0,slipPower:0,
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0}))};
@@ -19,6 +20,7 @@ export function dynamics(){
 // Keep full parking lock available at walking pace. At road speed the
 // steering angle needed for a given lateral acceleration falls with v².
 export const steeringLock=v=>.62/(1+.008*v*v);
+const feather=car=>unit((.75-car.driftPower)/.43)*unit((.55-car.counterLift)/.1);
 const steeringInput=keys=>Number(keys('right'))-Number(keys('left'));
 
 export function steering(car,keys,dt){
@@ -42,16 +44,28 @@ export function steering(car,keys,dt){
     // During deliberate oversteer, full keyboard lock would add to the
     // rack's own correction and swing the car into the opposite turn.
     // Steer relative to the direction of travel while the rear is loose.
+    car.driftWidth=0;
     const sliding=car.manualSlide && car.drifting && !keys('stop') && !keys('reverse') && !car.leverDown;
+    // Feathering the throttle opens the line. Sustained power gradually
+    // loads up the rear tires again for a tighter, higher-angle slide.
+    car.driftPower=sliding ? unit(car.driftPower+(keys('gas')?dt:-dt*5)) : 1;
     if(!sliding)car.driftTrim=0;
     else car.driftTrim=keys('gas') ? .38 : Math.max(0,car.driftTrim-dt);
     if(car.transfer){
         // Aim across the front axle's direction of travel until the rear
         // breaks away on the new side. Unwind earlier on the wet pad.
-        const {dir}=car.transfer;
+        const {dir,flick}=car.transfer;
         const front=Math.atan2(slip+axle*car.yaw,v);
-        const damping=.09/Math.max(.5,car.surfaceGrip??1);
-        car.lock=limit(front+limit(.18*dir-damping*car.yaw,.06),.62);
+        const grip=Math.max(.5,car.surfaceGrip??1);
+        const damping=.09/grip;
+        // A throttle reversal starts with the rear unloaded. Use a
+        // smaller steering correction than a powered handbrake tap.
+        if(flick){
+            car.driftWidth=.95;
+            car.driftPower=0;
+        }
+        const aim=flick ? .10+.05*(1-grip) : .18;
+        car.lock=limit(front+limit(aim*dir-damping*car.yaw,.06),.62);
     }else if(car.driftTrim || (sliding && direction*beta>0)){
         const inside=-Math.sign(beta);
         const counter=Math.max(0,-inside*travel);
@@ -59,7 +73,13 @@ export function steering(car,keys,dt){
         // sideslip and as yaw builds, leaving room for manual corrections.
         const slow=.11*counter*unit((13-v)/6);
         const unwind=.5*Math.abs(beta)+.12*unit((Math.abs(beta)-.49)/.2);
-        const trim=inside*(.44+slow-unwind)+.09*travel-.1*car.yaw;
+        // Reduce side force only for shallow slides. Restore it as yaw
+        // builds so the rear can catch before a spin.
+        const width=counter*feather(car);
+        car.driftWidth=width*unit((.51-Math.abs(beta)-.13*Math.max(0,inside*car.yaw))/.16);
+        const tight=inside*(.44+slow-unwind)+.09*travel-.1*car.yaw;
+        const ease=inside*(.16-.6*Math.abs(beta))-.14*car.yaw;
+        const trim=tight+(ease-tight)*width;
         // Torque cuts immediately on lift. Preserve steering over a brief
         // throttle tap, then ease back towards rolling with the slide.
         const power=unit(car.driftTrim/.25);
@@ -72,14 +92,22 @@ export function steering(car,keys,dt){
     return assist;
 }
 
-// A second tap in a powered drift changes direction. Keep driving the
-// rear wheels through zero slip. Holding the lever still locks them.
+// A short lift while countersteering unloads the rear. Get back on
+// power to link the opposite slide. Shorter lifts still feather the
+// throttle, and releasing both keys settles the car.
+export const readyToSwitch=car=>car.counterLift>=.2-1e-6 && car.counterLift<=.45;
+
 export function handbrake(car,keys,dt){
     const pressed=keys('handbrake');
     const tap=pressed && !car.leverDown;
-    const powering=keys('gas') && !keys('stop') && !keys('reverse');
-    if(tap && car.drifting && car.manualSlide && powering && car.v>6 && car.handbrake<.1 && !car.transfer){
-        car.transfer={dir:Math.sign(car.slip),time:0,held:0};
+    const braking=keys('stop') || keys('reverse');
+    const powering=keys('gas') && !braking;
+    const canLink=car.drifting && car.manualSlide && car.v>6 && car.handbrake<.1 && !car.transfer;
+    const counter=canLink && !pressed && !braking && steeringInput(keys)*car.slip>0;
+    const flick=counter && readyToSwitch(car);
+    car.counterLift=counter && !powering && (car.driftTrim || car.counterLift) ? car.counterLift+dt : 0;
+    if((tap || flick) && canLink && powering){
+        car.transfer={dir:Math.sign(car.slip),time:0,held:0,flick};
     }
     if(car.transfer){
         const transfer=car.transfer;
@@ -181,7 +209,7 @@ export function integrate(car,keys,grade,dt){
     const slide=unit((Math.abs(rearSlip)-.095)/.31);
     const spinning=unit(Math.abs(car.wheelspin)/9);
     const gripLoss=.12*spinning*(1-climbing);
-    const budget=traction*(.94-gripLoss)*Math.sqrt(1-.68*slide);
+    const budget=traction*(.94-gripLoss)*Math.sqrt(1-.68*slide)*(1-.66*car.driftWidth);
     // Solve the impulse needed to roll without slipping. If the combined
     // demand is too high, the surplus torque accelerates the rear wheels.
     // When grip returns their angular momentum pushes the car forward.
@@ -198,7 +226,8 @@ export function integrate(car,keys,grade,dt){
     const frontX=burnout ? -Math.min(frontCap,power+speed/dt) : -Math.sign(v)*frontBrake;
     const rearX=power-Math.sign(v)*Math.max(braking*capacity-frontBrake,rearCap*hand*.98);
     const frontY=-Math.tanh(frontSlip*13)*Math.sqrt(Math.max(0,frontCap**2-frontX**2));
-    const rearY=-Math.tanh(rearSlip*15)*Math.sqrt(Math.max(0,rearCap**2-(rearX/bite)**2))*(1-.82*hand)*(1-.4*spinning);
+    const lateralGrip=(1-.82*hand)*(1-.4*spinning)*(1-.97*car.driftWidth)*(1-.20*feather(car));
+    const rearY=-Math.tanh(rearSlip*15)*Math.sqrt(Math.max(0,rearCap**2-(rearX/bite)**2))*lateralGrip;
     const side=frontY*cs+frontX*sn;
     const longitudinal=rearX+frontX*cs-frontY*sn;
     car.load=approach(car.load,limit(longitudinal*.018,.21),9,dt);

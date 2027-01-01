@@ -95,14 +95,17 @@ export async function create(){
     // As the locked wheel slides sideways the impulse aligns with the
     // slide, which also makes the tail catchable at a large slip angle.
     const coupling=new J.WheeledVehicleControllerCallbacksJS();
-    let locked=false,powered=false;
+    let locked=false,powered=false,width=0;
     coupling.OnTireMaxImpulseCallback=(index,ptr,load,longGrip,latGrip,slip,angle)=>{
-        if(index<2 || !(locked || powered))return;
+        if(index<2 || !(locked || powered || width))return;
         const impulse=J.wrapPointer(ptr,J.TireMaxImpulseCallbackResult);
         const recover=locked ? (angle-.25)/.45 : (angle-.16)/.24;
         const bite=locked ? .05 : .15;
-        impulse.mLateralImpulse=load*latGrip*(bite+(1-bite)*Math.max(0,Math.min(1,recover)));
-        if(powered)impulse.mLongitudinalImpulse=load*longGrip*.85;
+        // Keep some drive available as the rear slides out on the wider
+        // line. The lateral limit also covers the short lift between turns.
+        const lateral=bite+(1-bite)*Math.max(0,Math.min(1,recover));
+        impulse.mLateralImpulse=load*latGrip*(lateral+(.03-lateral)*width);
+        if(powered)impulse.mLongitudinalImpulse=load*longGrip*(.85-.54*width);
     };
     coupling.SetWheeledVehicleController(ctrl);
     const transmission=ctrl.GetTransmission(),engine=ctrl.GetEngine();
@@ -138,8 +141,9 @@ export async function create(){
             body.SetAngularVelocity(angular);
             body.SetLinearVelocity(linear);
         },
-        tick({gas,steer,stop,hand,grip,slide}){
+        tick({gas,steer,stop,hand,grip,slide,driftWidth}){
             locked=hand;
+            width=driftWidth;
             powered=slide && gas>0 && !hand && !stop;
             const p=body.GetPosition();
             if(Math.abs(p.GetX())>200||Math.abs(p.GetZ())>200){

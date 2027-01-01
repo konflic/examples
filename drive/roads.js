@@ -231,7 +231,11 @@ export function drive(car,keys,roads,height,dt) {
     const grade=(height(car.x+dx*2,car.z+dz*2,car)-height(car.x-dx*2,car.z-dz*2,car))/4;
     (car.solve??integrate)(car,keys,grade,dt);
     const hit=contacts(car,roads,dt);
-    if(hit)car.transfer=null;
+    if(hit){
+        car.transfer=null;
+        car.counterLift=0;
+        car.driftPower=1;
+    }
     suspend(car,height,dt);
     rollWheels(car,dt);
     return hit;
