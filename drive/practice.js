@@ -7,7 +7,7 @@ const deg=180/Math.PI,mph=1/.44704;
 const tips=['Reach 60 mph with W. Hold Shift to measure braking distance.',
     'Try 25 mph. Pass the first cone on the right, then alternate.',
     'Try 40 mph. Follow the green line through both lane changes.',
-    'At 30 mph, turn and tap Space. Keep W down to hold the slide.'];
+    'At 35 mph, turn and tap Space.\nHold W and steer the other way.'];
 
 // Score the actual trajectory between fixed steps, including the side on
 // which each cone was passed. Driving around the slalom is not a clean run.
@@ -81,7 +81,11 @@ export class Run {
         if(this.driftTicks || this.peaks.some(Boolean)){
             const slide=this.driftTicks?'Drift '+(this.driftTicks/90).toFixed(2)+' s  ·  Peak '+Math.round(this.peakAngle)+'°':'';
             const grip=this.peaks.some(Boolean)?'Dry '+this.peaks[0].toFixed(2)+' g  ·  Wet '+this.peaks[1].toFixed(2)+' g':'';
-            return (slide || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Lift off or countersteer to recover.');
+            if(this.driftTicks && this.sliding){
+                const counter=this.side<0?'A':'D';
+                return slide+'\nHold W + '+counter+'  ·  Lift off to exit';
+            }
+            return (slide || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Turn and tap Space to try again.');
         }
         return tips[this.index];
     }

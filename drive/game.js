@@ -107,7 +107,8 @@ async function switchEngine(id){
             : 'Hold Shift + W at rest for a burnout';
         if(car){
             car.solve=next.solve;
-            car.powerHold=car.pull=car.coastPull=car.handbrake=car.wheelspin=car.skid=0;
+            car.driftTrim=car.powerHold=car.pull=car.coastPull=0;
+            car.handbrake=car.wheelspin=car.skid=0;
             car.leverDown=car.manualSlide=false;
             if(practice)drives.restart(undefined,dialog.open);
             notify(engines[id]+' physics');

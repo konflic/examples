@@ -10,7 +10,7 @@ const coupling=1400*radius**2/5.5;
 
 export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
-        cornerAssist:true,manualSlide:false,powerHold:0,leverDown:false,
+        cornerAssist:true,manualSlide:false,powerHold:0,leverDown:false,driftTrim:0,
         pitchTarget:0,rollTarget:0,heave:0,normal:1,suspension:null,
         frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,pull:0,coastPull:0,wheelspin:0,slipPower:0,
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0}))};
@@ -39,11 +39,29 @@ export function steering(car,keys,dt){
     const align=Math.max(unit((v-8)/6),unit((Math.abs(car.rearSlip)-.03)/.08));
     const moving=v>0?Math.hypot(v,slip):0;
     const assist=unit((Math.abs(beta)-.035)/.24)*unit((moving-3)/4)*align;
-    const extra=.22*unit(8*car.load+Math.abs(car.wheelspin)/4+car.handbrake);
-    // At large drift angles leave more steering travel to catch the
-    // tail. Countersteering by hand still gets the full lock range.
-    const catchSlide=travel*beta<0?unit((Math.abs(beta)-.27)/.26):0;
-    car.lock=limit(travel*(lock+extra*assist)*(1-.88*catchSlide)+assist*beta*.94,.62);
+    // During deliberate oversteer, full keyboard lock would add to the
+    // rack's own correction and swing the car into the opposite turn.
+    // Steer relative to the direction of travel while the rear is loose.
+    const sliding=car.manualSlide && car.drifting && !keys('stop') && !keys('reverse') && !car.leverDown;
+    if(!sliding)car.driftTrim=0;
+    else car.driftTrim=keys('gas') ? .38 : Math.max(0,car.driftTrim-dt);
+    if(car.driftTrim || (sliding && direction*beta>0)){
+        const inside=-Math.sign(beta);
+        const counter=Math.max(0,-inside*travel);
+        // Keep turning at low speed. Unwind progressively above 28° of
+        // sideslip and as yaw builds, leaving room for manual corrections.
+        const slow=.11*counter*unit((13-v)/6);
+        const unwind=.5*Math.abs(beta)+.12*unit((Math.abs(beta)-.49)/.2);
+        const trim=inside*(.44+slow-unwind)+.09*travel-.1*car.yaw;
+        // Torque cuts immediately on lift. Preserve steering over a brief
+        // throttle tap, then ease back towards rolling with the slide.
+        const power=unit(car.driftTrim/.25);
+        car.lock=limit(beta+power*trim+(1-power)*travel*.035,.62);
+    }else{
+        const extra=.22*unit(8*car.load+Math.abs(car.wheelspin)/4+car.handbrake);
+        const catchSlide=travel*beta<0?unit((Math.abs(beta)-.27)/.26):0;
+        car.lock=limit(travel*(lock+extra*assist)*(1-.88*catchSlide)+assist*beta*.94,.62);
+    }
     return assist;
 }
 

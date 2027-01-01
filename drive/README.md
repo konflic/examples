@@ -56,7 +56,9 @@ The [WebGPU lighting pass](lighting.js) samples nearby streets, traffic and sky 
 
 ## Sliding and recovery
 
-At 25–40 mph, start turning and **tap Space** or **H**. You can do this while coasting. Hold **W** to sustain the slide or to help the rear break loose at about 20 mph. For a power slide without the handbrake, hold **W + A** or **W + D** above 25 mph. To recover, lift off or briefly steer the other way, then unwind the steering as the car straightens. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
+At 30–40 mph, steer into a bend and **tap Space** or **H** once. As the rear swings out, hold **W** and countersteer. For a right turn, start with **D** and switch to **A** when the drift display reaches about 20°. For a left turn, start with **A** and switch to **D**. The skidpad panel shows which keys to hold.
+
+Countersteering widens your line. Ease off the steering key to tighten it. Briefly lift and reapply **W** to adjust speed. To exit the drift, release both keys and let the car straighten. For a power slide without the handbrake, hold **W + A** or **W + D** above 25 mph. The trip display shows the angle between the nose and the travel direction during a drift. Press C three times from the chase view to watch the wheels from the rear quarter.
 
 For a standing burnout with **Bay Drive** or **Jolt**, stop on pavement and hold **Shift + W** together. Release the brake to launch. At speed, Shift still slows the whole car. **Space** locks the rear wheels for a handbrake turn. Rapier and Cannon-es estimate wheel rotation from travel, so their wheels do not spin up at a standstill.
 

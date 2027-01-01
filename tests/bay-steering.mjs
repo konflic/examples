@@ -163,7 +163,9 @@ function slide(solve,sign,speed,tap,{grip=1,assist=true,catchAt=0}={}){
     let entry=Infinity,peak=0,duration=0;
     for(let i=0;i<180;i++){
         const key=(!catchAt || i<catchAt) ? turn : i<catchAt+36 ? opposite : null;
-        const input=k=>k==='gas'||k===key||(tap && i===14 && k==='handbrake');
+        // Catch the slide by lifting while countersteering. With the
+        // accelerator still down, the same correction should sustain it.
+        const input=k=>(k==='gas' && (!catchAt || i<catchAt))||k===key||(tap && i===14 && k==='handbrake');
         const hit=drive(car,input,pad,()=>2,dt);
         assert(!hit && car.v>4,label+' spin or impact');
         run.step(car,input,hit);
@@ -194,6 +196,45 @@ function slide(solve,sign,speed,tap,{grip=1,assist=true,catchAt=0}={}){
     run.step(car,release,false);
     assert.equal(run.driftTicks,0);
     return [entry,duration,Math.round(peak)];
+}
+
+// One Space tap followed by eight seconds of countersteering. Measure
+// actual motion so a persistent HUD indicator or a spin cannot pass.
+function holdDrift(solve,sign,{speed=35,grip=1,feather=false,inside=false,coast=false}={}){
+    const car=Object.assign(spawn(pad,0,0,0),{solve,v:speed*mph,surfaceGrip:grip});
+    const turn=sign>0?'right':'left',counter=sign>0?'left':'right';
+    const label=[turn,speed,grip,feather?'feather':coast?'coast':inside?'inside':'steady'].join(' ');
+    for(let i=0;i<75;i++){
+        drive(car,k=>(k==='gas' && (!coast || i>=60))||k===turn||(i===14 && k==='handbrake'),pad,()=>2,dt);
+    }
+    assert(car.drifting,label+' did not break traction');
+    const run=new Run(3);
+    run.step(car,release,false);
+    assert(run.report().includes(sign>0?'W + A':'W + D'),label+' countersteering hint');
+    const start=car.angle;
+    let sideways=0,steering=0,opposite=0,distance=0,heading=0;
+    const ticks=inside?360:720;
+    for(let i=0;i<ticks;i++){
+        // Lift for 0.16 s once a second and vary the steering as the car loads up.
+        const gas=!feather || i%90<76;
+        const key=inside?turn:feather && i%90<20?null:counter;
+        const hit=drive(car,k=>(k==='gas' && gas)||k===key,pad,()=>2,dt);
+        const beta=-sign*Math.atan2(car.slip,car.v);
+        assert(!hit && car.drifting && beta>.1 && beta<.9,label+' lost drift at tick '+i);
+        assert(car.v>4 && car.handbrake<.05,label+' lost speed or pulled handbrake');
+        if(beta>.21 && -sign*car.rearSlip>.15 && car.skid>.15)sideways++;
+        if(key===counter){
+            steering++;
+            if(sign*car.lock<-.05)opposite++;
+        }
+        distance+=Math.hypot(car.v,car.slip)*dt;
+        if(i===359)heading=sign*(car.angle-start);
+    }
+    assert(sideways>.8*ticks && heading>1 && distance>6*ticks*dt,label+' too little sideways motion');
+    if(!inside)assert(opposite>.7*steering,label+' front wheels not countersteering');
+    for(let i=0;i<180;i++)drive(car,release,pad,()=>2,dt);
+    assert(!car.drifting && !car.driftTrim && Math.abs(car.yaw)<.06 && Math.abs(car.slip)<.2,label+' failed to recover');
+    return heading;
 }
 
 // Drive the actual skidpad entry. Coast into the bend, tap Space once
@@ -241,6 +282,12 @@ for(const id of Object.keys(engines)){
                 slide(engine.solve,sign,45,tap);
             }
             slide(engine.solve,sign,35,true,{catchAt:75});
+            const wide=holdDrift(engine.solve,sign);
+            const tightTurn=holdDrift(engine.solve,sign,{inside:true});
+            assert(wide+.25<tightTurn,'countersteering should open the line');
+            holdDrift(engine.solve,sign,{coast:true});
+            holdDrift(engine.solve,sign,{speed:30,feather:true});
+            holdDrift(engine.solve,sign,{speed:40,grip:.55});
         }
         const held=Object.assign(spawn(roads,...stations[0].spawn),{solve:engine.solve});
         for(let i=0;i<180;i++)drive(held,k=>k==='gas'||k==='stop',roads,height,dt);
