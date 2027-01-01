@@ -197,7 +197,9 @@ function relocate(x,z,angle,exact=false,keepPaused=false){
     if(!keepPaused)dialog.close();
     else atlas.reset(false);
     el('notice').textContent='';
-    loaded=false;el('loading').style.display='grid';
+    // The test course is always resident. A loading frame here would
+    // swallow the next key after switching engines or resetting a run.
+    if(!practice){loaded=false;el('loading').style.display='grid';}
     world.stream(car);
 }
 async function controls(catalog){
