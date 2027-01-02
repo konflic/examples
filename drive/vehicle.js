@@ -54,6 +54,7 @@ export function solver(engine){
         // The rear differential can spin up an unloaded wheel. Use only
         // contacting tires for effects and exclude normal rolling slip.
         car.tread=out.tread;
+        car.rearScrub=out.scrub??0;
         const spin=out.rim-out.v;
         const spinning=spin*out.rim>0 && Math.abs(spin)>Math.max(1.5,speed*.2);
         car.wheelspin=!(contactMask&12) ? gas*24 :

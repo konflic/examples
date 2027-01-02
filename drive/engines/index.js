@@ -21,13 +21,13 @@ export async function createEngine(){
             }
             solver.sync(v*sin-u*cos,v*cos+u*sin,-yaw);
             const angles=[wheelAngle(steer,-halfTrack),wheelAngle(steer,halfTrack)];
-            const out=solver.tick({gas,angles,stop,hand,grip,surface,contactMask,v,yaw});
+            const out=solver.tick({gas,angles,stop,hand,grip,surface,contactMask,v,u,yaw});
             // Project the nose onto the ground before resolving the updated
             // velocities so a pitching chassis cannot add lateral speed.
-            const {x,y,z,w,vx,vz,traction,rim,tread,contacts}=out;
+            const {x,y,z,w,vx,vz,traction,rim,tread,contacts,scrub}=out;
             const fx=2*(x*z+w*y),fz=1-2*(x*x+y*y),len=Math.hypot(fx,fz);
             sin=fx/len;cos=fz/len;
-            return {v:vx*sin+vz*cos,u:vz*sin-vx*cos,yaw:-out.spin,traction,rim,tread,contacts};
+            return {v:vx*sin+vz*cos,u:vz*sin-vx*cos,yaw:-out.spin,traction,rim,tread,contacts,scrub};
         },
         dispose(){
             // Release the private Jolt WASM instance and all its native objects.

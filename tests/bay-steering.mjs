@@ -44,22 +44,28 @@ for(const [direction,gas,hand] of [['right',true,false],['right',true,true],
     assert(command.steer*(direction==='right'?1:-1)>0);
 }
 
-// Steering is identical at the same speed regardless of yaw, side velocity,
-// drift detection, rear grip or throttle. Sweep both keys and neutral.
+// Yaw, throttle, wheelspin or the score alone must never supply steering.
+// Confirm the additional travel during measured breakaway stays symmetric
+// and follows exactly the same key input and centering as the ordinary rack.
 for(const speed of [0,10,40,70]){
     const cars=[{...dynamics(),v:speed*mph},
         ...[-1,1].map(side=>({...dynamics(),v:speed*mph,slip:8*side,yaw:-side,
-            rearSlip:.45*side,drifting:true,handbrake:1,wheelspin:16}))];
+            rearSlip:.45*side,drifting:true,handbrake:1,wheelspin:16})),
+        ...[-1,1].map(side=>({...dynamics(),v:speed*mph,slip:8*side,yaw:-side,
+            rearSlip:.45*side,rearScrub:1,wheelspin:16}))];
     for(const dir of ['right','left','right','both','left','']){
         for(let i=0;i<24;i++){
             for(const car of cars){
                 const keys=k=>k===dir || (dir==='both' && ['left','right'].includes(k)) ||
                     (car.drifting && (k==='gas'||k==='handbrake'));
                 steering(car,keys,dt);
-                assert.equal(car.lock,cars[0].lock);
+                assert.equal(car.steer,cars[0].steer);
+                if(!car.rearScrub)assert.equal(car.lock,cars[0].lock);
+                else assert.equal(car.lock,cars[3].lock);
                 if(dir==='right'||dir==='left')assert(car.lock*(dir==='right'?1:-1)>0);
                 else if(i>=6)assert.equal(car.lock,0);
             }
+            if(speed===40 && cars[0].steer)assert(Math.abs(cars[3].lock)>2*Math.abs(cars[0].lock));
         }
     }
 }
@@ -238,9 +244,12 @@ function countersteer(solve,sign,grip){
     step(9,counter,'gas');
     assert(car.drifting && car.lock*sign<0 && car.yaw*sign<original);
     step(35,counter,'gas');
-    assert(!car.drifting && car.yaw*sign<0,'could not catch the slide');
+    assert(car.yaw*sign<0 && car.wheelspin>5,'countersteer must reverse yaw under power');
     step(7);
     assert.equal(car.lock,0);
+    // Let the spinning tires come back to road speed before reapplying W.
+    step(74);
+    assert(!car.drifting && !car.wheelspin && !car.rearScrub && Math.abs(car.slip)<.1);
     step(45,'gas');
     assert(!car.drifting && Math.abs(car.yaw)<.01 && Math.abs(car.slip)<.01);
     step(1,turn,'handbrake');

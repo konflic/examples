@@ -22,7 +22,11 @@ The [Jolt controller](jolt.js) uses a single fixed reduction in forward and reve
 
 The tire curves allow static grip at zero slip. Lateral grip peaks at 1.4 degrees, with a gentler falloff at the rear. The keyboard maps full steering to a speed-dependent angle calibrated against a nominal 1 g bend. Surface grip, wheel lift and garage settings affect traction. The wet skidpad uses a 55% surface factor. Low-speed uphill assistance reduces the grade force under power and fades out by 8 m/s.
 
-Space applies the rear brakes. The tire callback divides a locked tire’s friction between braking and lateral resistance according to the slip angle. On release the drivetrain and wheel inertia determine recovery. Shift brakes all four wheels. At rest Shift + W holds the front brakes and powers the rear axle for a burnout. The wheels, sound and smoke use measured tread speed on the ground. The game approximates free spin during flight and matches the driven axle and engine speed on contact.
+Space applies the rear brakes. The tire callback divides a locked tire’s friction between braking and lateral resistance according to the slip angle. Shift brakes all four wheels. At rest Shift + W holds the front brakes and powers the rear axle for a burnout. The wheels, sound and smoke use measured tread speed on the ground. The game approximates free spin during flight and matches the driven axle and engine speed on contact.
+
+With both rear wheels loaded, the controller blends from rolling to sliding friction as rear slip grows from 3.7° to 10°. The game uses an approximate combined-slip curve for Jolt's per-wheel impulse limits. The spinning tires deliver less lateral force under power. During a direction change, both rear tires must still be spinning faster than their respective ground speeds to sustain that loss of grip through neutral. Lifting off the throttle increases engine damping while the wheels slow down. Braking, losing rear contact or resetting the car clears the blend.
+
+While the rear tires slide, extra steering travel lets the front wheels reach the direction of motion. The player's input still controls the sign and fraction of the available lock. The same angles drive the wheel meshes and Jolt. Neither the course location nor the drift timer enters the tire or steering calculations.
 
 The drift indicator uses measured sideslip and rear tire slip. It never sets wheel angles or throttle. Practice scoring counts only time spent sliding and links opposite slides across a neutral interval of up to 0.6 seconds.
 
@@ -33,7 +37,7 @@ The drift indicator uses measured sideslip and rear tire slip. It never sets whe
 - `node tests/bay-turns.mjs` checks full circles in both directions on the proving ground, including the live radius readouts.
 - `node tests/bay-steering.mjs` checks overlapping keys, small steering corrections under power on dry pavement, wet pavement and a hill crest, direct control during slides, braking in turns, the slalom, lane changes and skidpads.
 - `node tests/bay-drift.mjs` checks handbrake slides, full-throttle stability, recovery, wheel rotation, standing burnouts, tire marks, smoke and sound.
-- `node tests/bay-eight.mjs` drives three laps each at stock and 125% motor torque. It follows the guide with W, A and D, checking speed, tracking error and unintended slides through both bends and every crossing. A separate stock lap measures the longest continuous slide after one 0.30 s handbrake tap.
+- `node tests/bay-eight.mjs` drives three grip laps each at stock and 125% motor torque. A separate stock run uses one 0.23 s Space tap followed by W, A and D at 10 Hz. It requires a full lap inside the guide, two linked changes of direction, sustained speed and an uninterrupted drift score across both crossings.
 - `node tests/bay-practice.mjs` checks that the scoring panel reports the measured slides and resets after impacts.
 
 The [original experiments](../tools/vehicle-bench/README.md) provide historical comparisons and sources.

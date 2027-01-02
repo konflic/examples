@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {keyboard} from '../drive/keyboard.js';
 import {axle} from '../drive/dynamics.js';
 
 globalThis.location={search:'?city=proving&station=5'};
@@ -82,45 +83,105 @@ function lap(engine,power){
         'no lateral slides, max center error',worst.toFixed(2)+' m');
 }
 
-// Stock car from rest. One 0.30 s handbrake pull in the first bend,
-// then only W/A/D. Drive through the crossing and finish both lobes.
+// Test driver only. Measure heading and curvature from adjacent paint
+// samples so pursuit still works through the double-valued crossing.
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const direction=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
+const deg=180/Math.PI;
+for(let i=1;i<path.length-1;i++){
+    const a=path[i-1],p=path[i],b=path[i+1];
+    p.heading=direction(a,b);
+    p.curve=2*wrap(direction(p,b)-direction(a,p))/(b.d-a.d);
+}
+
+// Aim for shallow slip along the straights and more angle in tight bends.
+// Use direction of travel, since the nose can point well inside the bend.
+function balance(car,n,side,beta){
+    const p=path[n],v=speed(car);
+    let j=n;
+    while(path[j].d<p.d+7)j++;
+    const curve=.25*p.curve+.75*path[j].curve;
+    const offset=(car.x-p.x)*Math.cos(p.heading)+(car.z-p.z)*Math.sin(p.heading);
+    const heading=wrap(car.angle+beta-p.heading);
+    const demand=-curve*v*v+.42*offset+1.1*v*heading;
+    const aim=side*Math.min(30,Math.max(side*beta<0?20:11,5*demand*side))/deg;
+
+    // Anticipate which way the tail is moving. Pulse the opposite key
+    // to check the rotation, letting go to allow more angle to build.
+    const slip=Math.sin(car.rearSlip);
+    const courseRate=(-10*slip**3/(Math.abs(slip)**3+.08)-1.4*beta)/v;
+    const error=courseRate+3.2*(beta-aim)-car.yaw;
+    const counter=Math.sign(beta+.16*(courseRate-car.yaw));
+    if((Math.abs(aim-beta)>.16 && Math.abs(error)>.32) ||
+        (Math.abs(beta)<.09 && Math.abs(error)>.12))return Math.sign(error);
+    return counter*error>0?counter:0;
+}
+
+// Start from rest. One contiguous Space press, then keyboard decisions
+// every 100 ms. Continue beyond the second crossover back to the entry.
 function oneTap(engine){
     const car=Object.assign(spawn(roads,...stations[4].spawn),{solve:engine.solve});
     const distance=i=>Math.hypot(path[i].x-car.x,path[i].z-car.z);
-    const run=new Run(4);
-    let start=Infinity,gas=true,turn=0,hand=false,n=0,held=0,streak=0,best=0,peak=0,worst=0;
-    const keys=k=>(k==='gas' && gas)||(k==='left' && turn<0)||(k==='right' && turn>0)||
-        (k==='handbrake' && hand);
+    const run=new Run(4),input=keyboard(),gaps=[];
+    const finish=2*lobe+98;
+    let tap=Infinity,gas=true,turn=0,n=0,held=0,worst=0,side=1,change=0,lift=-100;
+    let entry,drifts=0,prior=0,gap=0,slowest=Infinity,counters=0,lifts=0;
     for(let t=0;t<6000;t++){
         while(distance(n+1)<distance(n))n++;
-        const {d}=path[n];
+        const {d}=path[n],beta=Math.atan2(car.slip,car.v);
         worst=Math.max(worst,distance(n));
         assert(worst<eightHalfWidth,'left the figure eight at '+d);
-        if(d>=2*lobe)break;
-        if(d>=95 && start===Infinity)start=t+15;
-        const offset=t-start-27;
-        hand=t>=start && offset<0;
-        if(hand)held++;
-        if(start!==Infinity && (offset<6 || (offset<24 && Math.abs(car.rearSlip)>.035))){
+        if(d>=finish)break;
+        if(d>=78 && tap===Infinity)tap=t+16;
+        const offset=t-tap-21;
+        if(tap===Infinity){
+            if(t%6===0){
+                turn=follow(car,n,distance);
+                gas=speed(car)<16;
+            }
+        }else if(offset<0){
+            turn=-1;
             gas=true;
-            turn=offset<0?-1:1;
-        }else if(t%6===0 || offset===24){
-            turn=follow(car,n,distance);
-            gas=speed(car)<38*mph || Math.abs(d-lobe)<6;
+        }else if(offset%9===0){
+            const next=Math.floor((d+7)/lobe)%2?-1:1;
+            if(next!==side){change=t;side=next;}
+            turn=balance(car,n,side,beta);
+            if(speed(car)>15 && t-lift>26 && t-change>80 && Math.abs(beta)>.18)lift=t;
+            gas=t!==lift;
         }
-        const hit=drive(car,keys,roads,height,dt);
-        run.step(car,keys,hit);
-        assert(!hit && !car.airborne);
-        if(offset===0)assert(car.lock>0 && !car.handbrake,'countersteer on release');
-        if(offset>=0){
-            streak=car.drifting ? streak+1 : 0;
-            best=Math.max(best,streak);
-            peak=Math.max(peak,Math.abs(Math.atan2(car.slip,car.v))*180/Math.PI);
+        // Only key events, no direct writes to the car or its wheels.
+        for(const [code,on] of [['KeyA',turn<0],['KeyD',turn>0],['Space',t>=tap && offset<0],['KeyW',gas]]){
+            if(on)input.down(code);
+            else input.up(code);
         }
+        const hit=drive(car,input.pressed,roads,height,dt);
+        run.step(car,input.pressed,hit);
+        input.step();
+        assert(!hit && !car.offroad && car.contactMask===15);
+        if(car.handbrake)held++;
+        if(offset<0)continue;
+        assert(!car.handbrake && !car.braking);
+        if(!gas)lifts++;
+        if(turn*beta>0)counters++;
+        slowest=Math.min(slowest,speed(car));
+        if(!car.drifting){gap++;continue;}
+        const sign=Math.sign(car.slip);
+        if(!entry)entry=d;
+        else if(gap){
+            assert(prior!==sign && run.link,'unlinked drift at '+d);
+            assert(Math.abs(d-(gaps.length+1)*lobe)<12,'transition outside crossover');
+            gaps.push(gap);
+        }
+        prior=sign;gap=0;drifts++;
+        assert.equal(run.driftTicks,drifts,'drift chain reset at '+d);
     }
-    assert(n>=1800 && held===27 && best>90 && peak>15);
-    console.log('Single tap, longest unbroken drift after release',(best*dt).toFixed(2)+' s',
-        'peak',peak.toFixed(1)+'°, max center error',worst.toFixed(2)+' m');
+    assert(path[n].d>=finish && path[n].d-entry>=2*lobe);
+    assert(held===21 && lifts>90 && counters>900 && slowest>11);
+    assert(gap===0 && gaps.length===2 && Math.max(...gaps)<=36);
+    assert(drifts>3600 && run.peakAngle>20 && run.peakAngle<40);
+    console.log('One tap · linked drift',(drifts*dt).toFixed(2)+' s, gaps',
+        gaps.map(t=>(t*dt).toFixed(2)).join(' / ')+' s, peak',run.peakAngle.toFixed(1)+'°,',
+        'min speed',(slowest/mph).toFixed(1)+' mph, max center error',worst.toFixed(2)+' m');
 }
 
 const engine=await vehicle();

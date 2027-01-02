@@ -7,6 +7,19 @@ export const dt=1/90;
 // Substep the tire constraints to keep the two driven wheels in sync.
 const mass=1400,steps=3,gear=1.3,roadFriction=1.15**2/1.2;
 
+const unit=x=>Math.max(0,Math.min(1,x));
+
+// Start losing adhesion at 3.7° of rear slip, reaching full sliding
+// friction at 10°. Wheelspin alone cannot start a slide. Once sliding,
+// both rear tires must still overspeed the road to carry it through zero
+// sideslip. No timer or handbrake latch keeps the rear loose.
+function rearScrub(previous,v,angle,spin,coasting){
+    const lateral=unit((angle-.065)/.11);
+    const spinning=unit((spin/Math.max(8,v)-.24)/.28);
+    const scrub=Math.max(lateral,Math.min(previous,spinning))*unit((v-4)/4);
+    return coasting ? Math.min(scrub,unit((spin-2)/6)) : scrub;
+}
+
 export async function create(){
     // Separate WASM heap per engine. Resets reuse the car and all native vectors.
     const J=await init();
@@ -112,7 +125,7 @@ export async function create(){
     const wheels=tires.map((_,i)=>vehicle.GetWheel(i));
     // Jolt tests against the local plane. A wheel over a crest may have
     // left the actual road, so it must transmit neither torque nor side force.
-    let contact=15,locked=false,braking=false;
+    let contact=15,locked=false,braking=false,powered=false,scrub=0,rearAngle=0;
     const friction=new J.WheeledVehicleControllerCallbacksJS();
     friction.OnTireMaxImpulseCallback=(index,ptr,load,longGrip,latGrip,slip,angle)=>{
         if(!(contact & 1<<index)){
@@ -133,6 +146,24 @@ export async function create(){
             const result=J.wrapPointer(ptr,J.TireMaxImpulseCallbackResult);
             result.mLongitudinalImpulse=load*longGrip*Math.cos(angle);
             result.mLateralImpulse=load*latGrip*Math.sin(angle);
+        }else if(scrub && index>=2 && !braking){
+            // Jolt supplies separate longitudinal and lateral limits, the
+            // unsigned slip ratio and tire angle (radians). Blend towards
+            // sliding grip. A spinning tire provides little side force at
+            // shallow angles, but can still support a tighter, deeper drift.
+            const result=J.wrapPointer(ptr,J.TireMaxImpulseCallbackResult);
+            const lateral=Math.sin(angle)**4;
+            const longitudinal=Math.max(.01,Math.min(.032,slip**4*.001));
+            const share=lateral/(lateral+longitudinal);
+            const thrust=powered ? .72/(1+Math.min(slip,2)*.25) : .12;
+            const rolling=powered ? 0 : unit(1.25-slip*.72);
+            result.mLongitudinalImpulse*=1-scrub*(1-thrust);
+            result.mLateralImpulse*=1-scrub*(1-share)*(1-rolling);
+        }else if(index<2 && !locked && angle>.12 && (scrub || rearAngle>.065)){
+            // Fall off beyond the peak so a heavily scrubbing front axle
+            // doesn't keep pivoting the car when the driver lifts off.
+            const result=J.wrapPointer(ptr,J.TireMaxImpulseCallbackResult);
+            result.mLateralImpulse*=1-Math.min(.42,(angle-.12)*.72);
         }
     };
     friction.SetWheeledVehicleController(ctrl);
@@ -152,7 +183,7 @@ export async function create(){
     }
     return {
         reset(v){
-            contact=15;
+            contact=15;scrub=0;
             settled.Rewind();
             if(!sys.RestoreState(settled))throw Error('Failed to restore Jolt vehicle');
             transmission.Set(v<0?-1:1,1);
@@ -166,8 +197,8 @@ export async function create(){
             body.SetAngularVelocity(angular);
             body.SetLinearVelocity(linear);
         },
-        lift(){contact=0;},
-        tick({gas,angles,stop,hand,grip,surface,contactMask,v,yaw}){
+        lift(){contact=0;scrub=0;},
+        tick({gas,angles,stop,hand,grip,surface,contactMask,v,u,yaw}){
             // Match tread speed at touchdown. Unloaded tires must not
             // store a launch impulse while the actual road falls away.
             const landed=contactMask & ~contact;
@@ -179,6 +210,17 @@ export async function create(){
             contact=contactMask;
             locked=hand;
             braking=stop;
+            powered=gas>0 && !stop;
+            const coasting=!powered && !hand;
+            if(v>4 && !stop && (contact&12)===12){
+                rearAngle=Math.abs(Math.atan2(u-axle*yaw,v));
+                const left=radius*wheels[2].GetAngularVelocity()-v-halfTrack*yaw;
+                const right=radius*wheels[3].GetAngularVelocity()-v+halfTrack*yaw;
+                scrub=rearScrub(scrub,v,rearAngle,Math.min(left,right),coasting);
+            }else rearAngle=scrub=0;
+            // Throttle lift dissipates excess tread speed through engine
+            // braking instead of converting it into a forward surge.
+            engine.mAngularDamping=.03+(coasting ? scrub*2.3 : 0);
             const p=body.GetPosition();
             if(Math.abs(p.GetX())>200||Math.abs(p.GetZ())>200){
                 center.Set(0,p.GetY(),0);
@@ -200,7 +242,7 @@ export async function create(){
                 if(i>=2)traction+=wheels[i].GetLongitudinalLambda()*steps/(mass*dt);
             }
             return {x:q.GetX(),y:q.GetY(),z:q.GetZ(),w:q.GetW(),vx:vel.GetX(),vz:vel.GetZ(),
-                spin:body.GetAngularVelocity().GetY(),rim,tread,traction,contacts};
+                spin:body.GetAngularVelocity().GetY(),rim,tread,traction,contacts,scrub};
         }
     };
 }

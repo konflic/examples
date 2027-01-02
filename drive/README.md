@@ -29,7 +29,7 @@ Choose any **Proving ground** station directly on the opening screen or in **Loc
 | **2** | [Slalom](../bay-drive.html?city=proving&station=2) | Enter at 25 mph, pass the first cone on the right, then alternate. Check your time, hits and missed gates. |
 | **3** | [Lane change](../bay-drive.html?city=proving&station=3) | Follow the green line at 40 mph. Compare how easily you can straighten the car after each steering reversal. |
 | **4** | [Skidpads](../bay-drive.html?city=proving&station=4) | Follow each 40 m radius line at the same speed. Compare lateral acceleration and when the car runs wide. The blue surface uses 55% grip. The panel retains the duration and peak angle of your last drift until the next slide, impact or reset. |
-| **5** | [Figure eight](../bay-drive.html?city=proving&station=5) | Approach the first bend at about 30 mph. Follow the yellow line and switch sides at each crossing. To practice a slide, hold Space briefly in the bend. The panel shows drift time and speed before and after each switch. |
+| **5** | [Figure eight](../bay-drive.html?city=proving&station=5) | Approach the first bend at about 35 mph. Turn left, tap Space once and use W, A and D to link both bends. The panel shows drift time and speed before and after each switch. |
 
 On **Skidpads**, hold a steady turn to see the radius of the car’s path and the radius swept by the outer front tire. The readings use the last 0.4 seconds of motion. At walking speed with stock settings and full steering lock, the outer tire follows a circle of about **5.75 m radius**. The car needs more space as speed increases. Ease off W before a tight turn. See [measurements and real-car references](tools/vehicle-bench/README.md).
 
@@ -59,7 +59,14 @@ The [WebGPU lighting pass](lighting.js) samples nearby streets, traffic and sky 
 
 Try the [dry skidpad](../bay-drive.html?city=proving&station=4) at about 35 mph. Hold **W + D** to turn right, briefly press **Space** or **H** to lock the rear wheels, then release the handbrake. As the tail steps out to the left, press **A** to countersteer. Reverse the inputs for a left turn. The wheels respond first, and the car can keep rotating while the tires catch.
 
-For a steady turn, use short corrections and ease off W before the bend. To slide deliberately, hold Space for roughly a third of a second while turning at 35 mph on the dry pad. The slide can build after you release Space. Countersteer early and ease back toward center as the car lines up. A longer pull or a faster entry can take you outside the lane.
+For a steady turn, use short corrections and ease off W before the bend. To link slides on the [figure eight](../bay-drive.html?city=proving&station=5) with stock handling, try the following sequence.
+
+1. As the yellow line starts to curve left, turn with **A** at 35–38 mph. Tap **Space** for about a quarter second.
+2. Keep **W** down, release A and pulse **D** to catch the slide. Let the steering return toward center between corrections. Use short lifts off W if you run wide.
+3. Just before the crossing, hold **D** a little longer with W down. As the tail swings across, pulse **A** to balance the right bend. Reverse the sequence at the next crossing. You can leave Space alone for the rest of the lap.
+4. To end the drift, ease off **W** and unwind the steering as the car lines up.
+
+The timer links opposite slides if the change of direction takes at most 0.6 seconds. Only time spent sliding counts toward the displayed score.
 
 The trip display shows the angle between the nose and the direction of travel during a slide. The proving ground measures steering angle and the rate the body turns separately. Press **C** three times from the chase view to watch the wheels from the rear quarter.
 

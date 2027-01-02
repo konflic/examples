@@ -6,7 +6,7 @@ export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
         pitchTarget:0,rollTarget:0,heave:0,normal:1,suspension:null,
         altitude:0,verticalSpeed:0,airborne:false,airTime:0,landingSpeed:0,contactMask:15,
-        frontSlip:0,rearSlip:0,skid:0,drifting:false,handbrake:0,wheelspin:0,slipPower:0,
+        frontSlip:0,rearSlip:0,rearScrub:0,skid:0,drifting:false,handbrake:0,wheelspin:0,slipPower:0,
         wheels:[-1,1,-1,1].map((side,i)=>({x:side*halfTrack,z:i<2?-axle:axle,angle:0,spin:0,
             grounded:true,travel:0,treadSpeed:0}))};
 }
@@ -23,7 +23,18 @@ export function steering(car,keys,dt){
     if(direction*car.steer<0)car.steer=0;
     const rate=direction ? 9 : 14;
     car.steer+=Math.sign(direction-car.steer)*Math.min(Math.abs(direction-car.steer),rate*dt);
-    car.lock=car.steer*Math.min(.68,steeringLock(car.v,car.surfaceGrip)*(car.setup?.steering??100)/100);
+    // The usual speed limit assumes the car points along its path. Allow
+    // extra rack travel during real rear breakaway, including the instant
+    // the tail swings through centre with both driven wheels still spinning.
+    // The key alone selects the direction and fraction of that travel.
+    let travel=steeringLock(car.v,car.surfaceGrip);
+    if(car.rearScrub>0){
+        const angle=Math.abs(Math.atan2(car.slip,Math.max(3,car.v)));
+        const spin=Math.min(1,Math.max(0,(car.wheelspin-5)/10));
+        const swing=spin*Math.min(.2,Math.abs(car.yaw)*.26);
+        travel+=car.rearScrub*Math.max(swing,Math.min(.5,angle-.058));
+    }
+    car.lock=car.steer*Math.min(.68,travel*(car.setup?.steering??100)/100);
 }
 
 // Jolt and the wheel meshes use the same Ackermann

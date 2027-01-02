@@ -25,24 +25,37 @@ const left=slide('left'),right=slide();
 assert(right.yaw>0 && right.slip< -1.9 && right.lock>0);
 assert(Math.abs(left.slip+right.slip)<.01);
 assert(Math.abs(left.angle+right.angle)<.01);
-const coast=slide(),counter=slide();
-run(right,9,'gas');
+// Run each scenario from start to finish on the same Jolt car. Swapping
+// cars between input samples would reset the differential and tire speeds.
+const coast=slide();
 run(coast,9);
-run(counter,9,'left','gas');
-// The chassis keeps rotating after the rear wheels unlock. Compare a
-// powered catch against coasting and staying on throttle without steering.
-assert(!right.handbrake && right.lock===0 && right.drifting);
 assert(!coast.wheelspin && coast.lock===0 && coast.yaw>0);
-assert(counter.drifting && counter.lock<0 && counter.yaw<coast.yaw && counter.angle<coast.angle);
-run(right,81,'gas');
-run(coast,81);
-run(counter,81,'left','gas');
-assert(counter.drifting && Math.abs(counter.slip)<Math.abs(right.slip));
-assert(counter.v>right.v && right.v>coast.v);
-for(const car of [right,coast,counter]){
-    run(car,180,...(car===coast?[]:['gas']));
-    assert(!car.drifting && Math.abs(car.slip)<.01 && Math.abs(car.yaw)<.01);
+const coastYaw=coast.yaw,coastAngle=coast.angle;
+run(coast,171);
+assert(!coast.drifting && !coast.rearScrub && Math.abs(coast.yaw)<.01);
+
+const uncorrected=slide();
+run(uncorrected,9,'gas');
+assert(!uncorrected.handbrake && uncorrected.lock===0 && uncorrected.drifting);
+run(uncorrected,81,'gas');
+const counter=slide();
+run(counter,9,'left','gas');
+assert(counter.drifting && counter.lock<0 && counter.yaw<coastYaw && counter.angle<coastAngle);
+// Balance with short opposing inputs at 10 Hz. Continuing to hold the
+// opposite key instead transfers the slide to the other side.
+for(let i=1;i<10;i++){
+    run(counter,9,'gas',...(i%2?[]:['left']));
+    assert(counter.drifting && counter.slip<0 && counter.wheelspin>4);
 }
+assert(Math.abs(counter.slip)<Math.abs(uncorrected.slip));
+assert(counter.v>uncorrected.v && counter.v>14);
+run(counter,90);
+assert(!counter.drifting && !counter.wheelspin && !counter.rearScrub && Math.abs(counter.slip)<.2);
+run(counter,90,'gas');
+assert(!counter.drifting && Math.abs(counter.slip)<.01 && Math.abs(counter.yaw)<.01);
+const transfer=slide();
+run(transfer,90,'gas','left');
+assert(transfer.drifting && transfer.yaw<0 && transfer.slip>0 && transfer.v>14);
 
 const ordinary=carAt(10);
 run(ordinary,36,'right');
@@ -194,7 +207,7 @@ for(const v of [15,18,25,30])for(const side of ['left','right']){
     const c=carAt(v);
     for(let i=0;i<225;i++){
         run(c,1,'gas',side);
-        assert(!c.drifting && !c.skid && !c.wheelspin);
+        assert(!c.drifting && !c.skid && !c.wheelspin && !c.rearScrub);
     }
     assert(Math.abs(c.angle)>.5 && c.v>v);
     run(c,45,'gas');

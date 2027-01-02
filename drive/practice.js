@@ -8,7 +8,7 @@ const tips=['Reach 60 mph with W. Hold Shift to measure braking distance.',
     'Try 25 mph. Pass the first cone on the right, then alternate.',
     'Try 40 mph. Follow the green line through both lane changes.',
     'At 35 mph, turn and hold Space briefly.\nRelease Space and countersteer.',
-    'Enter the first bend at 30 mph.\nFollow the yellow line through the 8.'];
+    'At 35 mph, turn left and tap Space.\nHold W and pulse D to balance.'];
 
 // Fit a circle to the last 0.4 seconds of motion. A steering angle or
 // chassis yaw rate alone would overstate the turn while sliding.
