@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {axle,steeringLock} from '../drive/dynamics.js';
 
 globalThis.location={search:'?city=proving&station=5'};
 const {World}=await import('../drive/world.js');
@@ -14,191 +13,102 @@ await world.loadCircuit();
 const {roads,drivingHeight:height,stations}=world;
 
 // Follow the same painted curve through both lobes, then drive far enough
-// past the second crossing to verify that the new drift actually holds.
+// past the final crossing to verify that the new drift actually holds.
 const path=[],mph=.44704,dt=1/90,laps=3;
 for(let i=0;i<=1800*laps+900;i++){
     const t=i*Math.PI/900,[x,z]=eightPoint(t),prev=path.at(-1);
     const d=prev?prev.d+Math.hypot(x-prev.x,z-prev.z):0;
-    path.push({x,z,d,t});
+    path.push({x,z,d});
 }
 const lobe=path[900].d;
-const speed=car=>Math.hypot(car.v,car.slip)/mph;
+const speed=car=>Math.hypot(car.v,car.slip);
 const angle=car=>-Math.atan2(car.slip,car.v)*180/Math.PI;
 
-function lap(engine){
-    const car=Object.assign(spawn(roads,...stations[4].spawn),{solve:engine.solve});
-    const run=new Run(4),links=[];
+// Use only keyboard inputs on the live proving ground. Drive the two
+// bends of each lobe on W/A/D. With stock torque, pull Space once on
+// approach to each crossing. With the garage's 125% motor torque tune,
+// drive the entire run on W/A/D. Change sides under power in both cases.
+function lap(engine,power){
+    const stock=power===100,approach=stock?11:14,entry=stock?86:90;
+    const car=Object.assign(spawn(roads,...stations[4].spawn),{solve:engine.solve,setup:{power}});
+    const run=new Run(4),links=[],bends=Array(4*laps).fill(0);
+    const distance=i=>Math.hypot(path[i].x-car.x,path[i].z-car.z);
+    const finish=2*laps*lobe+42;
+    let n=0,last=0,turn=0,gas=true,lever=0,worst=0,ticks=0,sliding=0;
+    let lastDrift=0,previousSide=0,entrySpeed=0,counter=0,hold=0,streak=0;
+    const keys=k=>(k==='gas' && gas)||(k==='left' && turn<0)||(k==='right' && turn>0)||
+        (k==='handbrake' && lever>0);
     assert.match(run.report(),/countersteer/i);
-    const distance=i=>Math.hypot(path[i].x-car.x,path[i].z-car.z);
     assert(distance(0)<.01 && Math.abs(car.angle-stations[4].spawn[2])<.001);
-    let n=0,last=0,turn=0,gas=true,lever=0,worst=0,transfer,catchUntil=0;
-    const keys=k=>k==='gas'?gas:k==='left'?turn<0:k==='right'?turn>0:k==='handbrake' && lever>0;
-    for(let tick=0;tick<6000;tick++){
-        // Advance locally so a shortcut at the intersection cannot skip a lobe.
+    for(;ticks<18000;ticks++){
+        // Advance locally so a shortcut cannot skip the other half of the 8.
         while(distance(n+1)<distance(n))n++;
-        const {d}=path[n],local=d%lobe,side=d<lobe || d>=2*lobe?-1:1;
-        worst=Math.max(worst,distance(n));
-        assert(worst<eightHalfWidth,engine.id+' outside the painted lane at '+d);
-        if(d>2*lobe+42)break;
-
-        // Steer with A/D toward a target 7 m ahead. Approach the crossover
-        // from the outside so there's room for the tail to swing through.
-        if(tick%3===0){
-            let j=n;
-            while(path[j].d<d+7)j++;
-            const wide=local<lobe-16 ? -side*Math.max(0,path[j].d%lobe-lobe+26)*.24 : 0;
-            const [x,z]=eightPoint(path[j].t,wide);
-            const delta=Math.atan2(x-car.x,car.z-z)-car.angle;
-            const target=4*axle*Math.sin(delta)/(7*steeringLock(car.v))-.16*car.yaw;
-            turn=Math.abs(target-car.steer)<.045?0:Math.sign(target-car.steer);
-            gas=speed(car)<33;
-        }
-        // Two bends per lobe. Tap Space for 100 ms and countersteer at 14°.
-        for(const at of [100,221]){
-            if(local>=at && local<at+14){
-                if(last%lobe<at)lever=9;
-                gas=true;
-                turn=car.drifting && Math.abs(angle(car))>14 ? -side : side;
-            }else if(local>=at+14 && local<at+26){
-                gas=false;
-                if(car.drifting)turn=0;
-            }
-        }
-        // Start sliding 16 m before the intersection. Tap again 5 m out
-        // with W still held, and countersteer once the new slide develops.
-        for(const crossing of [lobe,2*lobe]){
-            if(d<crossing-16 || d>=crossing+26)continue;
-            const from=crossing===lobe?-1:1;
-            if(last<crossing-16)lever=9;
-            if(last<crossing-5 && d>=crossing-5){
-                assert(car.drifting && angle(car)*from>10,'missing entry drift');
-                transfer={from,entry:speed(car),start:tick,crossing};
-                lever=9;
-            }
-            gas=d<crossing+10;
-            if(d<crossing-5)turn=from;
-            else if(gas)turn=car.drifting && angle(car)*from<-13?from:-from;
-            else if(car.drifting)turn=0;
-        }
-        const hit=drive(car,keys,roads,height,dt);
-        run.step(car,keys,hit);
-        assert(!hit && Math.abs(angle(car))<45,engine.id+' crash or spin');
-        if(transfer){
-            const {entry,start,from,crossing}=transfer;
-            assert(car.transfer && !car.braking && gas,'unexpected braking or aborted switch');
-            assert(speed(car)>=entry-.05,'lost speed during the switch');
-            if(car.drifting && angle(car)*from<-10){
-                assert(Math.abs(d-crossing)<12 && tick-start<110,'late switch');
-                assert(speed(car)>=entry && car.yaw*from<0 && car.rearSlip*from>.1);
-                assert(Math.abs(run.link.entry/mph-entry)<.001);
-                assert(Math.abs(run.link.exit/mph-speed(car))<.001);
-                assert.match(run.report(),/Last switch/);
-                links.push(entry.toFixed(1)+' → '+speed(car).toFixed(1)+' mph');
-                catchUntil=tick+36;
-                transfer=null;
-            }
-        }else if(tick<=catchUntil && links.length){
-            const direction=links.length===1?1:-1;
-            assert(car.drifting && angle(car)*direction>10,'failed to hold the new slide');
-        }
-        if(lever)lever--;
-        last=d;
-    }
-    assert(path[n].d>=2*lobe+42 && links.length===2,engine.id+' incomplete figure eight');
-    console.log(engines[engine.id],links.join(', '),'max center error',worst.toFixed(2)+' m');
-}
-
-// Start with a power slide from rest, then score three complete flying
-// laps. The driver has only W, A and D. Never let a raised drift flag
-// hide a straight section or a slide that fails to change sides.
-function continuous(engine){
-    const car=Object.assign(spawn(roads,...stations[4].spawn),{solve:engine.solve});
-    const run=new Run(4),gate=145,finish=gate+2*lobe*laps;
-    let n=0,gas=true,turn=0,side=-1,entry=0,lift=0,change=0,caught=0;
-    let ticks=0,sliding=0,sideways=0,reversals=0,gap=0,previous=0,worst=0;
-    const keys=k=>(k==='gas' && gas)||(k==='left' && turn<0)||(k==='right' && turn>0);
-    const distance=i=>Math.hypot(path[i].x-car.x,path[i].z-car.z);
-    const unit=x=>Math.max(0,Math.min(1,x));
-    for(let i=0;i<18000;i++){
-        while(distance(n+1)<distance(n))n++;
-        const {d}=path[n],local=d%lobe;
-        if(d>finish)break;
+        const {d}=path[n],part=Math.floor(d/lobe),local=d%lobe,side=part%2?1:-1;
         worst=Math.max(worst,distance(n));
         assert(worst<eightHalfWidth,engine.id+' left the lane at '+d);
-        const v=Math.hypot(car.v,car.slip),beta=angle(car);
-        if(d>=gate){
-            ticks++;
-            assert(v>10 && Math.abs(beta)<40,'stall or spin');
-            if(Math.abs(beta)>10 && Math.abs(car.rearSlip)>.1)sideways++;
-            if(car.drifting){
-                if(gap){
-                    assert(previous*beta<0,'straightened without changing sides');
-                    reversals++;
-                    gap=0;
-                }
-                previous=beta;
-                sliding++;
-            }else{
-                gap++;
-                assert(car.transfer?.flick && gap<=40 && Math.min(local,lobe-local)<18,
-                    engine.id+' lost the drift at '+d);
-            }
+        if(d>finish)break;
+
+        if(stock && last<lobe-approach && local>=lobe-approach)lever=24;
+        if(ticks%6===0){
+            // Look 11 m ahead and aim the nose into the bend. As it rotates,
+            // unwind and countersteer. Flip the aim 5 m before the crossing.
+            let j=n;
+            while(path[j].d<d+11)j++;
+            const delta=Math.atan2(path[j].x-car.x,car.z-path[j].z)-car.angle;
+            const bend=(local>=entry && local<entry+42)||(local>=entry+125 && local<entry+167);
+            const crossing=local>=lobe-approach || (part>0 && local<8);
+            const aim=crossing?(local>lobe-5?-45:45):bend?30:0;
+            const error=Math.atan2(Math.sin(delta),Math.cos(delta))+side*aim*Math.PI/180;
+            const steer=.8*error-.12*car.yaw-.6*car.lock;
+            turn=Math.abs(steer)<.01?0:Math.sign(steer);
+            gas=crossing || speed(car)<(stock?16.5:16);
         }
 
-        // Aim along the velocity vector in a slide. Look farther down the
-        // straights and alternate countersteer and neutral in the bends.
-        if(!entry && d>=85)entry=i;
-        if(i%(entry?8:3)===0){
-            const edge=Math.min(local,lobe-local);
-            const look=entry?13+unit((70-edge)/40)*15:8;
-            let j=n;
-            while(path[j].d<d+look)j++;
-            const bearing=Math.atan2(path[j].x-car.x,car.z-path[j].z);
-            gas=v<13.7;
-            if(entry){
-                const heading=car.angle+Math.atan2(car.slip,car.v);
-                const lateral=2*v*v*Math.sin(bearing-heading)/distance(j);
-                const target=unit(1-side*lateral/9),counter=unit(-side*car.steer);
-                if(target>.92 || counter<target-.04)turn=-side;
-                else if(counter>target+.04)turn=0;
-                if(lift>=15)gas=true;
-                else if(car.driftPower>.34)gas=false;
-            }else{
-                const target=4*axle*Math.sin(bearing-car.angle)/(look*steeringLock(car.v))-.16*car.yaw;
-                turn=Math.abs(target-car.steer)<.045?0:Math.sign(target-car.steer);
-            }
-        }
-        if(entry && (i-entry<40 || (i-entry<72 && beta*side<19))){
-            gas=true;
-            turn=side;
-        }
-        // Lift for 22 ticks in countersteer, then reapply and catch the
-        // next slide. No changes to the car's pose, velocity or grip.
-        const approach=(reversals+1)*lobe-d;
-        if(!change && approach<=5){
-            change=i;
-            side=-side;
-        }
-        if(change){
-            gas=i-change>=22;
-            turn=beta*side>-4?-side:side;
-            if(car.drifting && beta*side>11){change=0;caught=i;}
-        }else if(approach<7)gas=true;
-        if(caught && i-caught<60)turn=-side;
-        lift=gas?0:lift+1;
         const hit=drive(car,keys,roads,height,dt);
+        const previous=run.link;
         run.step(car,keys,hit);
-        assert(!hit && !car.braking && !car.handbrake,'impact or braking');
+        const beta=angle(car),v=speed(car);
+        if(!stock)assert(!car.handbrake && !car.braking);
+        assert(!hit && Math.abs(beta)<40 && (d<50 || v>10),engine.id+' crash, spin or stall');
+        // Check sustained physical slip in every bend independently of
+        // the practice timer. Straight time counts against the total.
+        if(car.drifting && beta*side>10 && car.rearSlip*side<-.1 && local>=86 && local<280){
+            assert(!car.handbrake);
+            const bend=2*part+Number(local>=200);
+            bends[bend]=Math.max(bends[bend],++streak);
+        }else streak=0;
+        if(run.link && run.link!==previous){
+            const crossing=(links.length+1)*lobe;
+            assert(Math.abs(d-crossing)<15 && previousSide*beta<0 && ticks-lastDrift<=55,
+                engine.id+' missed the change of side at '+crossing);
+            assert(car.drifting && Math.abs(beta)>10 && beta*car.rearSlip<0 && car.yaw*beta>0);
+            assert(!car.braking && v>=entrySpeed,'lost speed during the switch');
+            assert.deepEqual(run.link,{entry:entrySpeed,exit:v});
+            assert.match(run.report(),/Last switch/);
+            links.push((entrySpeed/mph).toFixed(1)+' → '+(v/mph).toFixed(1));
+            hold=24;
+        }
+        if(hold){
+            assert(car.drifting && beta*(links.length%2?1:-1)>6,'failed to hold the new slide');
+            hold--;
+        }
+        if(car.drifting){
+            sliding++;
+            if(turn*beta<0 && car.lock*beta<0)counter++;
+            lastDrift=ticks;previousSide=Math.sign(beta);entrySpeed=v;
+        }
+        last=local;
+        if(lever)lever--;
     }
-    assert(path[n].d>=finish && reversals===2*laps && !gap,'incomplete run');
-    assert(sliding/ticks>.98 && sideways/ticks>.96,'insufficient physical slip');
-    assert(run.driftTicks>=sliding,'practice timer lost the linked drifts');
-    console.log(engines[engine.id],laps,'laps on W/A/D',reversals,'switches',
-        (100*sliding/ticks).toFixed(2)+'% drifting','max center error',worst.toFixed(2)+' m');
+    assert(path[n].d>=finish && links.length===2*laps && !hold,engine.id+' incomplete figure eight');
+    assert(bends.every(t=>t>=60),engine.id+' missed power slide in a bend '+bends);
+    assert(counter>sliding*.15 && sliding>ticks*.15,engine.id+' insufficient drift or countersteer');
+    console.log(engines[engine.id],stock?'stock':'125% torque · W/A/D only',laps,'laps',links.join(', '),'mph',
+        (100*sliding/ticks).toFixed(1)+'% drifting','max center error',worst.toFixed(2)+' m');
 }
 
 for(const id of Object.keys(engines)){
     const engine=await vehicle(id);
-    try{lap(engine);continuous(engine);}
-    finally{engine.dispose?.();}
+    try{lap(engine,100);lap(engine,125);}
+    finally{engine.dispose();}
 }

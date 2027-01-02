@@ -2,7 +2,7 @@ import {sanFrancisco,hand} from './cities.js';
 import {suspend} from './suspension.js';
 import {shove} from './impacts.js';
 import {junctions} from './signals.js';
-import {dynamics,integrate,rollWheels} from './dynamics.js';
+import {dynamics,rollWheels} from './dynamics.js';
 
 export const SIZE = 160;
 export const key = (i,j) => i*1000+j;
@@ -229,13 +229,8 @@ export function drive(car,keys,roads,height,dt) {
     }
     const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
     const grade=(height(car.x+dx*2,car.z+dz*2,car)-height(car.x-dx*2,car.z-dz*2,car))/4;
-    (car.solve??integrate)(car,keys,grade,dt);
+    car.solve(car,keys,grade,dt);
     const hit=contacts(car,roads,dt);
-    if(hit){
-        car.transfer=null;
-        car.counterLift=0;
-        car.driftPower=1;
-    }
     suspend(car,height,dt);
     rollWheels(car,dt);
     return hit;

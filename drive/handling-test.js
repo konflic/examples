@@ -33,9 +33,8 @@ export async function measure(id){
     }
     // Measure the forward space used by the car centre. A sliding car
     // can point down the side street while still travelling straight.
-    function corner(assisted){
+    function corner(){
         const car=start(20);
-        car.cornerAssist=assisted;
         for(let i=0;i<8*90;i++){
             drive(car,fullRight,roads,flat,dt);
             if(car.angle+Math.atan2(car.slip,car.v)>=Math.PI/2)return -car.z;
@@ -54,7 +53,7 @@ export async function measure(id){
             if(i<36 && turn===null && yaw>=10)turn=(i+1)*dt;
             if(i>=36 && reversal===null && samples[36]>0 && yaw<=0)reversal=(i-35)*dt;
         }
-        return {acceleration,dry,wet,turn,reversal,samples,assisted:corner(true),manual:corner(false)};
+        return {acceleration,dry,wet,turn,reversal,samples,corner:corner()};
     }finally{
         engine.dispose?.();
     }

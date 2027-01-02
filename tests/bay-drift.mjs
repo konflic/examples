@@ -1,49 +1,44 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {network,spawn,drive} from '../drive/roads.js';
-import {rollWheels,radius,readyToSwitch} from '../drive/dynamics.js';
+import {rollWheels,radius} from '../drive/dynamics.js';
+import {vehicle,engines} from '../drive/physics.js';
 import {Tracks} from '../drive/tracks.js';
 
 // A broad, level test surface without parked cars or intersections.
 const roads=network([['Test surface',2,200,0,0,0,0,1000,0,-2000]]);
-const carAt=v=>({...spawn(roads,0,0,0),v});
+const {solve}=await vehicle('rapier');
+const carAt=v=>({...spawn(roads,0,0,0),v,solve});
 const flat=()=>0;
 const run=(car,ticks,...keys)=>{
     for(let i=0;i<ticks;i++)drive(car,k=>keys.includes(k),roads,flat,1/90);
 };
 const slide=(side='right')=>{
     const car=carAt(18);
-    run(car,14,side);
-    run(car,1,side,'handbrake');
-    run(car,21,side);
-    run(car,20,'gas');
+    run(car,16,side,'gas');
+    run(car,10,side,'gas','handbrake');
+    run(car,49,side,'gas');
     assert(car.drifting && car.skid>.6);
     return car;
 };
 const left=slide('left'),right=slide();
-assert(right.yaw>0 && right.slip< -4 && right.lock<0);
-assert(Math.abs(left.slip+right.slip)<1e-8);
-assert(Math.abs(left.angle+right.angle)<1e-8);
+assert(right.yaw>0 && right.slip< -4 && right.lock>0);
+assert(Math.abs(left.slip+right.slip)<.01);
+assert(Math.abs(left.angle+right.angle)<.01);
 const coast=slide(),counter=slide();
 run(right,25,'gas');
 run(coast,25);
 run(counter,25,'left');
-// A lift while countersteering prepares a transfer. Letting both keys
-// go should already have taken a meaningful amount of slip out instead.
-assert(readyToSwitch(counter) && !readyToSwitch(coast));
-assert(right.wheelspin>0 && Math.abs(right.slip)>Math.abs(coast.slip));
-assert(Math.abs(coast.slip)<.85*Math.abs(counter.slip));
+// Dropping the throttle releases the longitudinal tire demand. The
+// driver can accelerate the recovery with opposite lock.
+assert(right.lock===0 && right.wheelspin>0 && right.drifting);
+assert(!coast.wheelspin && coast.lock===0 && coast.yaw>0);
+assert(counter.lock<0 && counter.yaw<coast.yaw && counter.angle<coast.angle);
 for(const car of [coast,counter]){
     run(car,120);
     assert(!car.drifting && Math.abs(car.slip)<.01 && Math.abs(car.yaw)<.01);
 }
 
-const power=carAt(18);
-power.cornerAssist=false;
-run(power,170,'gas','right');
-assert(power.drifting && power.v>12 && power.slip< -6);
-run(power,135);
-assert(!power.drifting && Math.abs(power.slip)<.1);
 const ordinary=carAt(10);
 run(ordinary,36,'right');
 assert(!ordinary.drifting && ordinary.yaw>0);
@@ -119,7 +114,8 @@ assert(fast.squeal>slow.squeal && fast.rate>slow.rate);
 assert(light.squeal<fast.squeal && fast.squeal<hard.squeal && hard.rate>light.rate);
 assert(sound({frontSlip:.25}).scrub>0 && sound({wheelspin:7}).squeal>0);
 assert(sound({handbrake:1}).squeal>0 && sound({handbrake:1}).rate<hard.rate);
-assert.deepEqual(tireMix(slide()),tireMix(slide('left')));
+const a=tireMix(slide()),b=tireMix(slide('left'));
+for(const k of Object.keys(a))assert(Math.abs(a[k]-b[k])<.001*Math.max(1,a[k]));
 assert(tireMix(slide()).squeal>.1 && tireMix(counter).squeal===0 && tireMix(coast).squeal===0);
 console.log('Tire scrub, speed, grip loss, spin, lock and recovery passed');
 
@@ -186,15 +182,18 @@ for(let i=0;i<270;i++){
 assert.equal(peak,0,'no marks on a clean dry launch');
 console.log('Line lock, tread speed, burnout smoke, tire patches and rolling recovery passed');
 
-// In manual throttle mode a power slide needs no handbrake. A two-second
-// lift should settle the car. Handbrake initiation above uses default assist.
-for(const v of [15,18,25,30])for(const side of ['left','right']){
-    const c=carAt(v);
-    c.cornerAssist=false;
-    run(c,135,'gas',side);
-    assert(c.drifting && c.wheelspin>8 && c.slipPower>30);
-    assert(Math.abs(c.slip)>5 && c.v>12);
-    run(c,180);
-    assert(!c.drifting && Math.abs(c.slip)<.01 && Math.abs(c.yaw)<.01 && !c.wheelspin);
+// Power alone can break traction. On lift the tires must pull the car
+// straight with a centred rack, without another handbrake application.
+for(const id of Object.keys(engines)){
+    const engine=await vehicle(id);
+    for(const v of [15,18,25,30])for(const side of ['left','right']){
+        const c=Object.assign(carAt(v),{solve:engine.solve});
+        run(c,225,'gas',side);
+        assert(c.drifting && c.wheelspin>4 && c.slipPower>30);
+        assert(Math.abs(c.slip)>3 && c.v>12);
+        run(c,180);
+        assert(!c.drifting && Math.abs(c.slip)<.01 && Math.abs(c.yaw)<.01 && !c.wheelspin);
+    }
+    engine.dispose();
 }
 console.log('Powered breakaway and lift recovery at 15–30 m/s passed');

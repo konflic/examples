@@ -1,3 +1,4 @@
+import {vehicle} from '../drive/physics.js';
 import assert from 'node:assert/strict';
 import {gunzipSync} from 'node:zlib';
 import {atWorkshop,garages} from '../drive/garages.js';
@@ -6,7 +7,9 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {catalog,buildPart,defaults,settings,labels,fittings} from '../drive/parts.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {dynamics,integrate} from '../drive/dynamics.js';
+import {dynamics} from '../drive/dynamics.js';
+
+const {solve}=await vehicle('rapier');
 
 assert.equal(atWorkshop({}),false);
 for(const garage of garages){
@@ -101,7 +104,7 @@ assert.equal(model.body.children.length,0);
 assert.ok(model.wheels.every(m=>m.geometry===wheel));
 function run(changes,steer=false){
     const c={...dynamics(),v:0,angle:0,setup:{...defaults,...changes}};
-    for(let i=0;i<140;i++)integrate(c,k=>k==='gas'||(steer && k==='right'),0,1/90);
+    for(let i=0;i<140;i++)solve(c,k=>k==='gas'||(steer && k==='right'),0,1/90);
     return c;
 }
 assert.ok(run({power:70}).v<run({power:130}).v);

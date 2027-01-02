@@ -42,18 +42,25 @@ await import('../drive/start.js');
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(document.body.children[0],elements.picker);
 assert.deepEqual(requests,['drive/rings.json']);
-assert.deepEqual(elements.startPhysics.children.map(o=>o.value),['bay','jolt','rapier','cannon']);
+assert.deepEqual(elements.startPhysics.children.map(o=>o.value),['rapier','cannon']);
 const active=()=>elements.startPhysics.children.filter(o=>o['aria-pressed']==='true').map(o=>o.value);
-assert.deepEqual(active(),['bay']);
-const {preference,remember}=await import('../drive/physics.js');
+assert.deepEqual(active(),['rapier']);
+const {preference,remember,vehicle}=await import('../drive/physics.js');
+for(const id of ['bay','jolt','toString']){
+    saved.set('bay-drive.physics.v1',id);
+    assert.equal(preference(),'rapier','Stale selections should default to Rapier');
+    listeners.pageshow();
+    assert.deepEqual(active(),['rapier']);
+    await assert.rejects(vehicle(id),/Unknown vehicle controller/);
+}
 for(const button of elements.startPhysics.children){
     button.onclick();
     assert.deepEqual(active(),[button.value]);
     assert.equal(preference(),button.value);
 }
-remember('jolt');
+remember('rapier');
 listeners.pageshow();
-assert.deepEqual(active(),['jolt'],'Back should restore the latest engine selection');
+assert.deepEqual(active(),['rapier'],'Back should restore the latest engine selection');
 assert.deepEqual(requests,['drive/rings.json'],'Choosing an engine must not load a world');
 for(const button of elements.freeDrive.children){
     assert(file(button.children[0].src).length>0,'Missing city preview');

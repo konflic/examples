@@ -3,8 +3,8 @@ import {createEngine} from '../drive/engines/index.js';
 import {solver} from '../drive/vehicle.js';
 import {drive,network,spawn} from '../drive/roads.js';
 
-await assert.rejects(createEngine('unknown'));
-for(const id of ['cannon','rapier','jolt']){
+for(const id of ['unknown','bay','jolt'])await assert.rejects(createEngine(id),/Unknown vehicle engine/);
+for(const id of ['cannon','rapier']){
     const engine=await createEngine(id);
     // Measure the native drivers alone, before the game's grade and drag.
     let state;
@@ -13,7 +13,7 @@ for(const id of ['cannon','rapier','jolt']){
         for(let i=0;i<ticks;i++){
             state=engine.step({...state,...command});
             assert.equal(state.contacts,4,id+' lost wheel contact on the plane');
-            assert(Number.isFinite(state.v+state.u+state.yaw+state.rim));
+            assert(Number.isFinite(state.v+state.u+state.yaw+state.rim+state.traction));
         }
         return state;
     }
@@ -52,13 +52,17 @@ for(const id of ['cannon','rapier','jolt']){
         const reset=run(1,{});
         assert(Math.abs(reset.v-19)<.01 && Math.abs(reset.rim-19)<.03);
         assert(Math.abs(reset.u)+Math.abs(reset.yaw)<.001);
-        assert(run(30,{hand:true}).v<18.5);
+        const locked=run(30,{hand:true});
+        assert(locked.v<18.5 && locked.rim===0 && locked.traction<0);
     }
     start(0);
     const burn=run(180,{gas:1,stop:true});
     assert(Math.abs(burn.v)<.35);
-    // Only the Jolt drivetrain models powered wheel rotation independently.
-    assert(id==='jolt'?burn.rim>18:Math.abs(burn.rim)<.4);
+    assert(burn.rim>18,id+' rear wheels should spin under power with the front brakes held');
+    const launch=run(1,{gas:1});
+    assert(launch.v>burn.v && launch.rim>launch.v && launch.traction>0);
+    start(0);
+    assert.equal(run(1,{}).rim,0,id+' carried wheelspin across a reset');
 
     // Stay on the local tangent plane across several origin shifts.
     start(28);

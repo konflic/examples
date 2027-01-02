@@ -1,10 +1,14 @@
+import {vehicle} from '../drive/physics.js';
 import assert from 'node:assert/strict';
 import {drive,network,spawn} from '../drive/roads.js';
 import {suspend} from '../drive/suspension.js';
 import {playerContact} from '../drive/road-contact.js';
 
+const {solve}=await vehicle('rapier');
+
 const roads=network([['Test road',2,100,0,0,0,0,2000,0,-2000]]);
 const car=spawn(roads,0,0,0);
+car.solve=solve;
 car.x=0;
 let bump=0;
 const height=(x,z)=>x<0 && z<0?bump:0;
@@ -31,7 +35,7 @@ assert(car.pitch<-.02 && car.load<0);
 run(25,'right');
 assert(car.roll>.01);
 run(180);
-assert(Math.abs(car.roll)<.001 && Math.abs(car.pitch)<.001);
+assert(Math.abs(car.roll)<.001 && Math.abs(car.pitch-car.pitchTarget)<.001);
 console.log('Single-wheel bump, damping, tire loading, acceleration squat, brake dive and body roll passed');
 
 // A change of facet moves the wheels immediately. The body and horizon

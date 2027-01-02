@@ -1,9 +1,12 @@
+import {vehicle} from '../drive/physics.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {network,index,spawn,drive,surface} from '../drive/roads.js';
 import {circuits,addCircuits,timeLap,stopwatch} from '../drive/circuits.js';
 import {exits,lane} from '../drive/routes.js';
+
+const {solve}=await vehicle('rapier');
 
 const file=name=>readFileSync(new URL('../'+name,import.meta.url));
 const roads=network(JSON.parse(gunzipSync(file('drive/city.bin')))[0]);
@@ -23,6 +26,7 @@ addCircuits(roads,index);
 for(const [i,c] of circuits.entries()){
     assert(file('bay-drive.html').toString().includes('value="course-'+i+'"'));
     const car=spawn(roads,...c.spawn);
+    car.solve=solve;
     assert.equal(car.road.course,c);
     for(let n=0;n<280;n++){
         drive(car,k=>k==='gas',roads,height,1/90);

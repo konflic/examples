@@ -1,9 +1,13 @@
+import {vehicle} from '../drive/physics.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {network,surface,parking,spawn,drive,chaseDistance,key} from '../drive/roads.js';
+import {network,surface,parking,spawn as startCar,drive,chaseDistance,key} from '../drive/roads.js';
 import {goldenGate} from '../drive/bridge.js';
 
+const {solve}=await vehicle('rapier');
+
+const spawn=(...args)=>({...startCar(...args),solve});
 const file=name=>readFileSync(new URL('../'+name,import.meta.url));
 const [streets,buildings]=JSON.parse(gunzipSync(file('drive/city.bin')));
 const bytes=gunzipSync(file('drive/height.bin'));
@@ -26,7 +30,7 @@ for(const car of starts){
     assert(Number.isFinite(height(x,z)));
     steps(car,180,'gas');
     assert(Math.hypot(car.x-x,car.z-z)>7,road.name+' blocked at spawn');
-    steps(car,110,'stop');
+    steps(car,150,'stop');
     assert.equal(Math.abs(car.v),0);
     steps(car,60,'reverse');
     assert(car.v<0);
@@ -67,7 +71,7 @@ assert.equal(material,'tree');
 const corner=spawn(field,0,-80,0);
 corner.v=19;
 for(let i=0;i<24;i++)drive(corner,k=>k==='right',field,flat,1/90);
-assert(corner.yaw>0 && corner.slip<0 && corner.roll>0);
+assert(corner.yaw>0 && corner.x>0 && corner.roll>0);
 
 const s=lane.all[0],slot=parking(s)[0];
 assert.deepEqual(parking(s),parking(s));

@@ -1,7 +1,10 @@
+import {vehicle} from '../drive/physics.js';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+
+const {solve}=await vehicle('rapier');
 
 // Use a fresh module graph for each city, just as a page navigation does.
 if(!process.argv[2]){
@@ -31,6 +34,7 @@ if(!process.argv[2]){
     const traffic=new Traffic(roads);
     for(const start of starts){
         const car=spawn(roads,...start.spawn);
+        car.solve=solve;
         assert.equal(car.road.name,start.name);
         assert(!car.road.layer && height(car.x,car.z)>0);
         const [x,z]=start.spawn;

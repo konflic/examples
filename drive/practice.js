@@ -1,22 +1,22 @@
 import {comparison} from './compare.js';
 import {initialStation} from './cities.js';
-import {readyToSwitch} from './dynamics.js';
 import {stations,slalom,gates,guideX,eightPoint} from './proving-ground.js';
 
 const el=id=>document.getElementById(id);
 const deg=180/Math.PI,mph=1/.44704;
+const linkGap=54; // 0.6 seconds at 90 Hz
 const tips=['Reach 60 mph with W. Hold Shift to measure braking distance.',
     'Try 25 mph. Pass the first cone on the right, then alternate.',
     'Try 40 mph. Follow the green line through both lane changes.',
-    'At 35 mph, turn and tap Space.\nHold W and steer the other way.',
-    'At 30 mph, hold W + A into the bend.\nCountersteer and feather W.'];
+    'At 35 mph, turn and tap Space.\nRelease Space and countersteer.',
+    'At 30 mph, steer left into the bend.\nCountersteer and feather W.'];
 
 // Score the actual trajectory between fixed steps, including the side on
 // which each cone was passed. Driving around the slalom is not a clean run.
 export class Run {
     speed=0;side=0;lateral=0;time=0;distance=0;
     gate=0;missed=0;peaks=[0,0];
-    driftTicks=0;peakAngle=0;
+    driftTicks=0;peakAngle=0;gap=0;link=null;
     constructor(index){
         this.index=index;
         [this.x,this.z]=stations[index].spawn;
@@ -48,28 +48,30 @@ export class Run {
                 }
                 if(z<=(weave?0:74))this.done=true;
             }else{
-                // Link the two slides through neutral, but count only ticks
-                // with real slip. Measure speed when the switch starts and
-                // when the rear tires break loose in the other direction.
-                this.ready=readyToSwitch(car);
-                if(car.transfer && this.sliding && !hit){
-                    this.switching??={dir:car.transfer.dir,entry:this.speed};
-                    if(car.drifting && slip*this.switching.dir<0){
-                        this.link={entry:this.switching.entry,exit:speed};
-                        this.switching=null;
-                    }
-                }else this.switching=null;
                 if(hit){
                     this.driftBlocked=true;
                     this.sliding=false;
                     this.link=null;
-                    this.driftTicks=0;
+                    this.driftTicks=this.peakAngle=0;
                 }else if(!car.drifting){
                     this.driftBlocked=false;
-                    if(!this.switching)this.sliding=false;
+                    this.sliding=false;
+                    // Dropping below drift speed also breaks the chain.
+                    this.gap=v<=4?Infinity:this.gap+1;
                 }else if(!this.driftBlocked){
-                    if(!this.sliding)this.driftTicks=this.peakAngle=0;
+                    // Measure both sides of a crossover using only actual
+                    // drift samples. Neutral time never adds to the score.
+                    const side=Math.sign(slip);
+                    if(this.driftTicks && this.gap<=linkGap && side*this.driftSide<0){
+                        this.link={entry:this.driftSpeed,exit:speed};
+                    }else if(!this.sliding){
+                        this.link=null;
+                        this.driftTicks=this.peakAngle=0;
+                    }
+                    this.gap=0;
                     this.sliding=true;
+                    this.driftSide=side;
+                    this.driftSpeed=speed;
                     this.driftTicks++;
                     this.peakAngle=Math.max(this.peakAngle,Math.atan2(Math.abs(slip),v)*deg);
                 }
@@ -97,12 +99,8 @@ export class Run {
             const result=this.index===4 && this.link
                 ? slide+'\nLast switch  '+Math.round(this.link.entry*mph)+' → '+Math.round(this.link.exit*mph)+' mph'
                 : slide;
-            if(this.switching)return slide+'\nSwitching '+(this.switching.dir>0?'right':'left')+'  ·  Hold W';
-            if(this.ready)return result+'\nPress W now to switch '+(this.side>0?'right':'left');
-            if(this.driftTicks && this.sliding){
-                const counter=this.side<0?'A':'D';
-                return result+'\nHold W + '+counter+'  ·  Lift W briefly to switch';
-            }
+            if(this.sliding)return result+'\nCountersteer '+(this.driftSide<0?'A':'D')+'  ·  Feather W';
+            if(this.driftTicks && this.gap<=linkGap)return result+'\nSteer into the next bend.';
             return (result || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Turn and tap Space to try again.');
         }
         return tips[this.index];

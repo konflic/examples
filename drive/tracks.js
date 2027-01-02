@@ -32,7 +32,10 @@ export class Tracks extends T.Mesh {
         const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
         const x=car.x-dx*axle,z=car.z-dz*axle;
         const prev=this.prev;
-        if(prev && (!burn || prev.burn) && Math.hypot(x-prev.x,z-prev.z)<.34)return;
+        // The first rolling mark starts at the edge of the burnout patch.
+        // On a dry launch the tires can hook up within one tread length.
+        const spacing=prev?.burn && !burn ? .18 : .34;
+        if(prev && (!burn || prev.burn) && Math.hypot(x-prev.x,z-prev.z)<spacing)return;
         // Each tire checks its own surface at a verge or crossing.
         const mark=side=>grassAt(x-dz*side*halfTrack,z+dx*side*halfTrack);
         const left=!grass || mark(-1),right=!grass || mark(1);

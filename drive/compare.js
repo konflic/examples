@@ -2,7 +2,7 @@ import {engines} from './physics.js';
 import {measure} from './handling-test.js';
 
 const el=id=>document.getElementById(id);
-const colors={bay:'#ff883f',jolt:'#66dbff',rapier:'#e5b3ff',cannon:'#a4e875'};
+const colors={rapier:'#e5b3ff',cannon:'#a4e875'};
 const data=new Map();
 
 function chart(){
@@ -36,7 +36,6 @@ export function comparison(change){
         modal.showModal();
         if(running)return;
         running=true;
-        const assist=el('cornerAssist').checked;
         body.replaceChildren();
         chart();
         for(const [id,name] of Object.entries(engines)){
@@ -56,7 +55,7 @@ export function comparison(change){
                 const value=(n,unit,places,scale=1)=>row.insertCell().textContent=n===null?'—':(n*scale).toFixed(places)+' '+unit;
                 value(d.acceleration,'s',2);
                 value(d.dry,'m',1);value(d.wet,'m',1);
-                value(assist?d.assisted:d.manual,'m',1);
+                value(d.corner,'m',1);
                 value(d.turn,'ms',0,1000);value(d.reversal,'ms',0,1000);
                 chart();
             }catch(error){
@@ -66,7 +65,7 @@ export function comparison(change){
                 button.disabled=true;
             }
         }
-        status.textContent='Corner assist '+(assist?'on':'off')+' · 90 Hz simulation · Wet grip 55% · Driver reaction time excluded';
+        status.textContent='90 Hz simulation · Wet grip 55% · Driver reaction time excluded';
         running=false;
     };
 }

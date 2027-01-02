@@ -1,3 +1,4 @@
+import {vehicle} from '../drive/physics.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -16,6 +17,8 @@ for(let i=1;i<data.length;i++)data[i]+=data[i-1];
 const [streets,buildings]=JSON.parse(read('city'));
 const roads=prepare(streets,JSON.parse(read('levels')),terrain(data));
 const ground=apron(surface(data,roads)),street=roadMeshHeight(ground),height=profiles(roads,street);
+
+const {solve}=await vehicle('rapier');
 
 // Include the rendered road adjustment at the coast, where the sea
 // plane is at -0.31 m. The exporter checks entire cells and inland water.
@@ -87,6 +90,7 @@ for(const g of garages){
 for(const mesh of batches)assert.ok(mesh.position.every(Number.isFinite));
 const gas=k=>k==='gas';
 function run(car,ticks,limit=14){
+    car.solve=solve;
     for(let i=0;i<ticks;i++){
         const prev=car.y;
         const hit=drive(car,car.v<limit?gas:()=>false,roads,height,1/90);
@@ -198,7 +202,7 @@ for(const id of approaches){
     const start=paths[0],distance=Math.max(1,start.s.len-65);
     const x=start.x+start.dx*distance,z=start.z+start.dz*distance;
     const angle=Math.atan2(start.dx,-start.dz);
-    const car=Object.assign(spawn(roads,x,z,angle),{x,z,road:start.s,angle});
+    const car=Object.assign(spawn(roads,x,z,angle),{x,z,road:start.s,angle,solve});
     let index=0;
     for(let i=0;i<20000;i++){
         const a=paths[index],d=(car.x-a.x)*a.dx+(car.z-a.z)*a.dz;

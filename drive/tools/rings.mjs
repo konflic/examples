@@ -3,7 +3,8 @@
 // Reference geometry by Tomislav Bacinger, MIT (see circuits.LICENSE).
 import {readFileSync,writeFileSync} from 'node:fs';
 import {drive,network,spawn} from '../roads.js';
-import {steeringLock} from '../dynamics.js';
+import {lapKeys} from './lap-driver.mjs';
+import {vehicle} from '../physics.js';
 import {racePath,Trial} from '../road-path.js';
 
 const circuits=[
@@ -121,6 +122,7 @@ function outline(feature,anchor,width){
 function benchmark(roads,track,pace){
     const dt=1/90,flat=()=>2,start=track.point(0);
     const car=spawn(roads,start.x,start.z,Math.atan2(start.dx,-start.dz));
+    car.solve=controller.solve;
     const trial=new Trial(track);
     // Look at the curvature of an arc around each sample. Work back from
     // each corner to allow for braking distance on the approach.
@@ -132,21 +134,11 @@ function benchmark(roads,track,pace){
         const curvature=Math.abs(Math.sin(turn/2))*2/9;
         speeds[d]=Math.min(41,pace*Math.sqrt(8/curvature),Math.hypot(speeds[d+1]??41,3.8));
     }
-    let steer,gas,brake,maxGap=0;
-    const keys=k=>k==='gas'?gas:k==='stop'?brake:k==='left'?steer<0:k==='right'?steer>0:false;
+    let maxGap=0;
     for(let step=0;step<track.length*10;step++){
         const d=trial.distance;
-        if(step%2===0){
-            const limit=speeds[Math.min(speeds.length-1,Math.floor(d+car.v*.18))];
-            const look=Math.max(5.5,car.v*.54);
-            const aim=at(d+look);
-            const delta=Math.atan2(aim.x-car.x,car.z-aim.z)-car.angle;
-            const target=2*2.78*Math.sin(delta)/(look*steeringLock(car.v))-.1*car.yaw;
-            const u=target-car.steer;
-            steer=Math.abs(u)<.04?0:Math.sign(u);
-            gas=car.v<limit-.45;
-            brake=car.v>limit+.6;
-        }
+        const limit=speeds[Math.min(speeds.length-1,Math.floor(d+car.v*.18))];
+        const keys=lapKeys(car,track,d,limit,step);
         if(drive(car,keys,roads,flat,dt))return null;
         trial.step(car,dt);
         maxGap=Math.max(maxGap,track.nearest(car,d-4,d+4).gap);
@@ -159,6 +151,7 @@ function benchmark(roads,track,pace){
 const output=new URL('../rings.json',import.meta.url);
 const refs=process.argv[2]?JSON.parse(readFileSync(process.argv[2])).features:null;
 const existing=refs?null:JSON.parse(readFileSync(output));
+const controller=await vehicle('rapier');
 const data=[];
 for(const [id,name,width] of circuits){
     const ref=refs?.find(r=>r.properties.Location===name) || existing?.find(r=>r.id===id);
@@ -180,4 +173,5 @@ for(const [id,name,width] of circuits){
         times.length+' clean laps, best '+best+' ms, max gap',Math.max(...times.map(t=>t.maxGap)).toFixed(2)+' m');
     data.push({id,name,length,width,best,path});
 }
+controller.dispose();
 writeFileSync(process.argv[3]??output,JSON.stringify(data)+'\n');

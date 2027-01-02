@@ -1,7 +1,10 @@
+import {vehicle} from '../drive/physics.js';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+
+const {solve}=await vehicle('rapier');
 
 if(!process.argv[2]){
     const {cities}=await import('../drive/cities.js');
@@ -51,7 +54,7 @@ for(const s of roads.all)if(s.bore){
     // original bores also have full-length drives in bay-levels.mjs.
     if(s.from || !s.nodes[0].portal || s.len<6)continue;
     const angle=Math.atan2(s.dx,-s.dz);
-    const car=Object.assign(spawn(roads,s.x,s.z,angle),{x:s.x,z:s.z,angle,road:s,v:8,y:s.elevation(0)});
+    const car=Object.assign(spawn(roads,s.x,s.z,angle),{x:s.x,z:s.z,angle,road:s,solve,v:8,y:s.elevation(0)});
     const target=Math.min(14,s.len-1);
     const progress=()=>(car.x-s.x)*s.dx+(car.z-s.z)*s.dz;
     for(let n=0;n<200 && progress()<target;n++){

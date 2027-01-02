@@ -1,6 +1,9 @@
+import {vehicle} from '../drive/physics.js';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
+
+const {solve}=await vehicle('rapier');
 
 const catalog=JSON.parse(readFileSync(new URL('../drive/rings.json',import.meta.url)));
 const id=process.argv[2];
@@ -60,6 +63,7 @@ if(!id){
 
     const heading=p=>Math.atan2(p.dx,-p.dz);
     const car=spawn(roads,start.x,start.z,heading(start));
+    car.solve=solve;
     for(let i=0;i<180;i++){
         assert(!drive(car,k=>k==='gas',roads,world.drivingHeight,1/90),'obstacle on the grid');
         assert(!car.offroad);

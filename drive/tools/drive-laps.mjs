@@ -7,8 +7,9 @@ globalThis.location={search:'?city='+city};
 const {cities,mapFolder}=await import('../cities.js');
 if(!Object.hasOwn(cities,city) || !!file!==!!dest)
     throw Error('Usage: node drive/tools/drive-laps.mjs CITY [CANDIDATES OUTPUT]');
-const {terrain,drive,surface,spawn,index}=await import('../roads.js');
-const {steeringLock}=await import('../dynamics.js');
+const {terrain,drive,surface,spawn,index,clamp}=await import('../roads.js');
+const {lapKeys}=await import('./lap-driver.mjs');
+const {vehicle}=await import('../physics.js');
 const {roadMeshHeight}=await import('../road-contact.js');
 const {structures}=await import('../structures.js');
 const {apron}=await import('../garages.js');
@@ -28,9 +29,10 @@ structures(roads,ground);
 // localStorage identifier for each event when the reference time changes.
 const outputFile=dest??new URL('../'+mapFolder+'races.json',import.meta.url);
 const catalog=JSON.parse(readFileSync(file??outputFile));
-function run(track,pace,lookAhead=6.6){
+const controller=await vehicle('rapier');
+function run(track,pace,lookAhead=6.6,lane=0){
     const start=track.point(0),angle=Math.atan2(start.dx,-start.dz);
-    const car=Object.assign(spawn(roads,start.x,start.z,angle),start,{angle});
+    const car=Object.assign(spawn(roads,start.x,start.z,angle),start,{angle,solve:controller.solve});
     const trial=new Trial(track);
     // Brake to the tightest upcoming corner. A short lookahead controls
     // steering through the rack using left/right button pulses.
@@ -39,28 +41,18 @@ function run(track,pace,lookAhead=6.6){
         const a=Math.acos(Math.min(1,l.dx*n.dx+l.dz*n.dz));
         return Math.min(32,pace*(4.4+3.1/Math.max(.01,a)**1.4));
     });
-    let steer,gas,brake;
-    const keys=k=>k==='gas'?gas:k==='stop'?brake:k==='left'?steer<0:k==='right'?steer>0:false;
     for(let step=0;step<track.length*12;step++){
         const d=trial.distance;
-        if(step%3===0){
-            let limit=32*pace;
-            // Do not accelerate while the rear axle is still clearing a
-            // corner. The closest point can jump to the exit leg early.
-            for(let i=track.index(d-5);i<turns.length;i++){
-                const l=track.legs[i],ahead=l.at+l.len-d;
-                if(ahead>120)break;
-                limit=Math.min(limit,Math.sqrt(turns[i]**2+Math.max(0,ahead-9)*11.5));
-            }
-            const look=Math.max(lookAhead,car.v*.47);
-            const p=track.point((d+look)%track.length);
-            const delta=Math.atan2(p.x-car.x,car.z-p.z)-car.angle;
-            const error=Math.atan2(Math.sin(delta),Math.cos(delta));
-            const input=2*2.78*Math.sin(error)/(look*steeringLock(car.v))-.12*car.yaw;
-            const u=input-car.steer;
-            steer=Math.abs(u)<.04?0:Math.sign(u);
-            gas=car.v<limit-.35;brake=car.v>limit+.5;
+        let limit=32*pace;
+        // Do not accelerate while the rear axle is still clearing a
+        // corner. The closest point can jump to the exit leg early.
+        for(let i=track.index(d-5);i<turns.length;i++){
+            const l=track.legs[i],ahead=l.at+l.len-d;
+            if(ahead>120)break;
+            limit=Math.min(limit,Math.sqrt(turns[i]**2+Math.max(0,ahead-9)*11.5));
         }
+        const offset=lane*clamp((car.v-12)/7,0,1);
+        const keys=lapKeys(car,track,d,limit,step,lookAhead,offset);
         if(drive(car,keys,roads,height,1/90))return 'hit';
         trial.step(car,1/90);
         if(trial.finished)return Math.round(trial.elapsed*1000);
@@ -87,11 +79,11 @@ for(const entry of catalog){
         const track=racePath(roads,path);
         if(!track)continue;
         const results=[.77,.87,.96].map(p=>run(track,p));
-        if(!file && !results.some(Number.isFinite)){
-            // Tighter paths through city intersections occasionally need
-            // a shorter preview than the main circuit controller.
-            for(const [pace,look] of [[.71,6.6],[.81,5.6],[.76,4.6],[.68,6.1],[.71,7.1],[.8,5],[.65,5.5],[.62,7.6],[.86,6.2],[.62,6.6],[.75,5.4],[.64,5.4]]){
-                results.push(run(track,pace,look));
+        if(!entry.candidates && !results.some(Number.isFinite)){
+            // Try either side of the centreline on faster stretches, then
+            // a slower approach with a shorter preview for tight junctions.
+            for(const [pace,look,lane] of [[.77,6.6,-1.1],[.77,6.6,1.1],[.65,5.5],[.71,6.6],[.81,5.6],[.76,4.6]]){
+                results.push(run(track,pace,look,lane));
                 if(Number.isFinite(results.at(-1)))break;
             }
         }
@@ -107,5 +99,6 @@ for(const entry of catalog){
     }
     if(output.at(-1)?.name!==name)console.log('FAIL',name,fails);
 }
+controller.dispose();
 if(output.length!==10)throw Error('Missing clean time trials');
 writeFileSync(outputFile,JSON.stringify(output)+'\n');

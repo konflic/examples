@@ -1,9 +1,12 @@
+import {vehicle} from '../drive/physics.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {network,spawn,drive} from '../drive/roads.js';
 import {Traffic} from '../drive/traffic.js';
 import {vehicles,vehicleGeometry} from '../drive/vehicles.js';
+
+const {solve}=await vehicle('rapier');
 
 const file=name=>readFileSync(new URL('../'+name,import.meta.url));
 const roads=network(JSON.parse(gunzipSync(file('drive/city.bin')))[0]);
@@ -41,6 +44,7 @@ for(const m of file('bay-drive.html').toString().matchAll(/<option value="([-.,0
 }
 const test=network([['Road',4,9,0,0,0,0,0,0,-2000]]);
 const car=spawn(test,0,-10,0);
+car.solve=solve;
 car.v=15;
 const other={length:4,width:2,x:car.x,z:-14,dx:0,dz:-1,vx:0,vz:-4};
 test.traffic=[other];

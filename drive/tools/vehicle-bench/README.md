@@ -1,42 +1,22 @@
-# Which vehicle controller fits Bay Drive?
+# Comparing Bay Drive vehicle controllers
 
 ## In-game comparison
 
-Open the [proving ground](../../../bay-drive.html?city=proving) and click **Compare**. The [test driver](../../handling-test.js) runs the production vehicle code at 90 Hz, without traffic, driver reaction time, saved upgrades or camera smoothing. Each maneuver starts with a fresh car on level pavement. The [adapters](../../engines/README.md) keep each engine's own wheel and chassis solver. Bay Drive supplies the same steering input filter, drag and terrain integration for all four.
+Open the [proving ground](../../../bay-drive.html?city=proving) and click **Compare** to measure Rapier and Cannon-es. Click an engine name in the results to drive it. The [test driver](../../handling-test.js) runs the production vehicle code at 90 Hz with stock tuning, a fresh car for each maneuver and no traffic or driver reaction time. Both [adapters](../../engines/README.md) receive the same steering and pedal inputs.
 
-| Controller | 0–60 mph | 70–0 mph dry | 70–0 mph wet | 90° turn assist on | Assist off | Turn-in | Reversal |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Bay Drive | 5.39 s | 46.6 m | 81.8 m | 9.3 m | 16.1 m | 67 ms | 133 ms |
-| Jolt | 5.77 s | 45.5 m | 79.9 m | 10.1 m | 14.0 m | 56 ms | 111 ms |
-| Rapier | 5.39 s | 45.6 m | 73.4 m | 10.2 m | 12.6 m | 56 ms | 111 ms |
-| Cannon-es | 5.39 s | 45.5 m | 73.3 m | 9.9 m | 12.3 m | 44 ms | 111 ms |
+The 90° test starts at 20 mph on dry pavement and holds W + D. It measures the forward displacement of the car's center until the direction of travel has changed by 90°. This accounts for a car sliding sideways while its nose already points down the new street.
 
-The 90° test starts at 20 mph on dry pavement and holds W + D. It measures the forward displacement of the car's center until the direction of travel has changed by 90°. This accounts for a car sliding sideways while its nose already points down the new street. Corner assist reduces throttle as steering angle and lateral acceleration rise. Try **P → Corner assist** to compare the two results. Both runs use the same steering geometry.
-
-The [drift test](../../../tests/bay-steering.mjs) starts at 30 mph on dry pavement with corner assist enabled. It holds W + D for two seconds and releases both keys. The second run adds a one-tick Space tap 0.16 s after turn-in. Entry times below start at turn-in and require more than 10° of outward sideslip with the rear axle sliding. The test also repeats in the opposite direction, on reduced grip and with assist disabled.
-
-| Controller | Power entry | Peak angle | With tap | Peak angle |
-| --- | ---: | ---: | ---: | ---: |
-| Bay Drive | 0.83 s | 33° | 0.54 s | 31° |
-| Jolt | 0.74 s | 33° | 0.59 s | 30° |
-| Rapier | 0.82 s | 32° | 0.52 s | 32° |
-| Cannon-es | 0.82 s | 32° | 0.52 s | 32° |
-
-The sustained drift test starts at 35 mph and switches steering direction 0.83 s into the same handbrake turn. With W held, the car must stay sideways for eight seconds and take a wider line than when steering into the turn. Other runs test 0.16 s throttle lifts at 30 mph and reduced grip at 40 mph. All four controllers must recover within two seconds of releasing the controls. Eight seconds is the test duration. The game places no time limit on a drift.
-
-A separate walking-speed check estimates the circle traced by the center of the outside front tire at full lock. The stock Bay Drive diameter fell from 12.48 m to 11.16 m. A 40 mph test holding W throughout a 400 ms right input and release reduced the extra heading change after release from 13.3° to 6.4°.
-
-The steering test starts coasting at 40 mph. It holds right for 400 ms, left for 400 ms and releases for one second. Turn-in measures the time to reach 10°/s of yaw. Reversal measures the delay from pressing left to the car ceasing to rotate right. Each tick is about 11 ms. One tick of difference should carry little weight in choosing a controller.
-
-In the original Bay Drive model, the front wheels took 289 ms to reach 90% lock and 211 ms to return to 10% at a steady 40 mph. The updated keyboard response takes 189 ms and 100 ms respectively. The car's yaw reversal time fell from 178 ms to 133 ms. Chase camera lag is reduced for small slip angles and remains damped in a slide.
+The steering test starts coasting at 40 mph. It holds right for 400 ms, left for 400 ms and releases for one second. Turn-in measures the time to reach 10°/s of yaw. Reversal measures the delay from pressing left to the car ceasing to rotate right. The chart measures how the chassis responds after a steering input. To see the commanded wheel angle during a drive, watch **Steer** on the proving ground. Each tick is about 11 ms.
 
 For a braking reference, Car and Driver measured 70–0 mph in [153 ft (46.6 m) for the Mustang GT](https://www.caranddriver.com/reviews/a44892132/2024-ford-mustang-gt-test/) and [156 ft (47.5 m) for the GR86](https://www.caranddriver.com/reviews/a37322814/2022-toyota-gr86-drive/). The original stock car took just 32.3 m. These real-world figures guided dry brake force tuning. They do not validate steering feel or predict a specific production car's behavior. Wet tests simply scale tire grip to 55% and omit water depth and hydroplaning.
 
-Run `node tests/bay-steering.mjs` from the repository root to reproduce the comparison and drive the course using automated steering. All four controllers cleared twelve slalom cones at 25 mph and ten double lane change gates at 40 mph. On the 40 m radius circles, each held the dry line at 40 mph (about 0.8 g) and the wet line at 30 mph (about 0.45 g). All ran outside the 44 m boundary at 40 mph on the wet surface. Run `node tests/bay-engines.mjs` for direct controller and reset checks.
+Run `node tests/bay-steering.mjs` from the repository root for driving checks and `node tests/bay-engines.mjs` for direct controller and reset checks.
 
 ## Original flat-road experiments
 
-**Jolt was the only third-party controller in this test to produce a standing burnout.** A custom tire callback made powered slides easier to initiate but also harder to recover from. Bay Drive's own two-axle model now tracks rear wheel speed and shares grip between acceleration and cornering.
+These historical experiments compare isolated controllers before Bay Drive's drivetrain and steering changes. They include Jolt for reference. The game ships only Rapier and Cannon-es.
+
+**Jolt was the only third-party controller in this experiment to produce a standing burnout.** A custom tire callback made powered slides easier to initiate but also harder to recover from.
 
 All three engines were fast enough for a single vehicle on a flat road. A rigid-body conversion would also require building and streaming colliders for streets, bridge decks, tunnel portals, parking ramps, traffic and destructible objects. That workload remains untested.
 

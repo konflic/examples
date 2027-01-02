@@ -1,55 +1,53 @@
-// Both raycast controllers take drive force (N) and maximum brake impulse
-// (N s). Bound straight-line forces by the previous wheel contact load.
-export const dt=1/90;
-const unit=x=>Math.min(1,Math.max(0,x));
-const motorForce=4375; // N per driven wheel
-export function commands(rear,load,{gas,stop,hand,grip,v=0,u=0,yaw=0,steer=0,driftWidth=0,slide=false,transfer=false}){
-    let mu=1.15*grip,driveDemand=0;
+import {axle,halfTrack,radius} from '../dynamics.js';
 
-    // The raycast solver retains full lateral authority even with its brake
-    // impulse clamped. Reserve grip for a locked or spinning rear axle in
-    // corners, restoring lateral grip as sideslip grows. A shallow,
-    // countersteered slide needs less side impulse than a tight one.
-    if(rear && v>0 && (hand || (slide && gas>0))){
-        const turning=Math.min(1,Math.abs(steer)*10+Math.abs(yaw)*2+Math.abs(u));
-        const angle=Math.abs(Math.atan2(u,v));
-        const fade=transfer ? 0 : unit(hand ? (angle-.1)/.16 : (angle-.28)/.31);
-        const moving=unit((v-3)/3);
-        const corner=moving*turning*(1-fade);
-        if(hand)mu*=1-.96*corner;
-        else{
-            // While switching sides the rear tires are still driven even
-            // as the slip angle passes through zero. Give drive priority
-            // over scrub for that interval, capped by motor and contact load.
-            const sliding=transfer ? 1 : Math.max(driftWidth,unit((angle-.16)/.12));
-            mu*=1-(.66-.18*sliding)*corner;
-            mu+=(.145*1.15*grip-mu)*driftWidth;
-            // Both controllers scale the combined impulse to the wheel's
-            // grip limit. Once sliding, request drive in proportion to the
-            // lateral impulse so tire scrub can't crowd out all propulsion.
-            if(sliding && corner && load*mu>0){
-                const sideImpulse=.2*1400*Math.abs(u-1.39*yaw);
-                const rolling=(transfer?1.8:1.14)*corner*sliding;
-                const ratio=gas*Math.min(rolling+(7-rolling)*driftWidth**2,motorForce/(load*mu));
-                driveDemand=sideImpulse*ratio/dt;
-            }
-        }
+export const dt=1/90;
+const mass=1400;
+const motorForce=8750; // N at the driven axle
+const inertia=5.5; // kg m² for the driven pair and reflected driveline
+const coupling=dt*radius**2/inertia;
+const limit=(v,m)=>Math.max(-m,Math.min(m,v));
+
+// Native raycast wheels infer rotation from road speed. Solve the rear
+// axle's excess tread speed separately, so torque beyond contact grip
+// spins the tires. Both engines get the same bounded longitudinal impulse
+// at the contact patch and solve lateral forces with the remaining grip.
+export function rearAxle(load,{gas,stop,hand,grip,bite,v,u,yaw,spin,sin,cos}){
+    const mu=1.15*grip;
+    const capacity=Math.max(0,load)*mu*(hand?1:bite);
+    const hold=gas>0 && stop && !hand;
+    const motor=gas*motorForce*(hold?1.36:1);
+    const side=Math.abs(u-axle*yaw);
+    const slip=side/Math.max(3,Math.abs(v));
+    const budget=capacity/Math.hypot(1,2.4*slip);
+    const demand=motor+spin/coupling;
+    const force=hand ? -limit(v*mass/dt,capacity*Math.abs(v)/Math.max(1,Math.hypot(side,v)))
+        : stop && !hold ? 0 : limit(demand,budget);
+    const excess=(demand-force)*coupling;
+    const wheelspin=hand || !gas && stop ? 0 : limit(excess/(1+dt*(gas?4:12)),36);
+    // Wider rear tires have more lateral grip while rolling. As drive
+    // force rises, a friction ellipse progressively uses up that reserve.
+    // Locked tires oppose the contact velocity on both axes.
+    const share=capacity>0 ? force/capacity : 0;
+    const lateral=hand ? side/Math.max(1,Math.hypot(side,v)) : 1.23*Math.max(0,1-share**2)**.68;
+    const impulse=hold?0:force*dt;
+    return {mu:mu*lateral,traction:force/mass,wheelspin,
+        impulse:{x:sin*impulse,y:0,z:cos*impulse}};
+}
+
+export function commands(i,load,{stop,hand,gas,grip,v,u,yaw,angles},rear){
+    const back=i>=2,steer=angles[i]??0;
+    const mu=back ? rear.mu : 1.15*grip;
+    // The rear impulse already includes the handbrake. With line lock
+    // only the front brakes are active.
+    if(!stop || (back && (hand || gas)))return {brake:0,mu,steer};
+    const force=Math.min(Math.max(0,load)*mu,back?2800:5100);
+    if(!gas && !hand && force>0){
+        // Native combined impulses give longitudinal demand half weight.
+        // Leave the steering axle some lateral grip in an emergency stop.
+        const side=back?u-axle*yaw:(u+axle*yaw)*Math.cos(steer)-v*Math.sin(steer);
+        const slip=Math.max(0,Math.abs(side)-Math.abs(halfTrack*yaw*Math.sin(steer))-.35);
+        const lock=.2*mass*Math.min(Math.abs(v),(back?4:1.3)*slip);
+        if(lock>force*dt)return {brake:lock,mu:mu*.5*(1+force*dt/lock),steer};
     }
-    // Avoid snapping back to full lateral grip on a brief throttle lift.
-    if(rear && !gas && !hand && !stop)mu*=1-.97*driftWidth;
-    const brake=rear ? hand || (stop && !gas) : stop;
-    const force=Math.min(Math.max(0,load)*mu,brake?(rear?2800:5100):Math.abs(gas)*motorForce);
-    if(stop && !gas && !hand && force>0){
-        // In a combined turn and stop the lateral constraint would otherwise
-        // consume almost the entire tire budget and leave no braking.
-        // Match the native lateral impulse scale (0.2 * mass * slip).
-        // Both solvers give longitudinal demand half weight, so reduce
-        // the friction limit toward half as we request wheel lock.
-        const side=rear?u-1.39*yaw:(u+1.39*yaw)*Math.cos(steer)-v*Math.sin(steer);
-        const slip=Math.max(0,Math.abs(side)-Math.abs(.92*yaw*Math.sin(steer))-.35);
-        // Reserve more of the front tires for steering.
-        const lock=.2*1400*Math.min(Math.abs(v),(rear?4:2.5)*slip);
-        if(lock>force*dt)return {drive:0,brake:lock,mu:mu*.5*(1+force*dt/lock)};
-    }
-    return {drive:rear && !brake ? Math.sign(gas)*Math.max(force,driveDemand) : 0,brake:brake?force*dt:0,mu};
+    return {brake:force*dt,mu,steer};
 }

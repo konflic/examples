@@ -10,7 +10,8 @@ import {garages,entrance,floorName,atWorkshop} from './garages.js';
 import {cell,key,spawn,drive,chaseDistance} from './roads.js';
 import {World,coupe} from './world.js';
 import {Tracks} from './tracks.js';
-import {radius,readyToSwitch} from './dynamics.js';
+import {radius} from './dynamics.js';
+import {keyboard,bindings} from './keyboard.js';
 import {playerContact} from './road-contact.js';
 
 import {rearView} from './cabin.js';
@@ -49,17 +50,13 @@ if(practice){
     el('map').title='Proving ground map (M)';
     el('workshopHint').textContent='Press 1–5 to change stations. R restarts your run. Compare runs the same tests with each physics engine.';
 }
-const world=new World(), dialog=el('pauseMenu'), assist=el('cornerAssist');
-let controller={id:'bay'},switching=false;
+const world=new World(), dialog=el('pauseMenu');
+let controller={},switching=false;
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
 const view=new T.PerspectiveCamera(57,1,.13,4500);
 let renderer,model,car,tuning,trip=0,mode=0,heading,noticeTimer,loaded=false;
-const held=new Map(),taps=new Set();
-const bindings={KeyW:'gas',ArrowUp:'gas',KeyS:'reverse',ArrowDown:'reverse',
-    KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',
-    ShiftLeft:'stop',ShiftRight:'stop',Space:'handbrake',KeyH:'handbrake'};
+const input=keyboard(),pressed=input.pressed;
 const standingBrake=k=>k==='stop';
-const pressed=k=>taps.has(k)||[...held.values()].includes(k);
 
 function notify(msg){
     el('notice').textContent=msg;
@@ -67,6 +64,8 @@ function notify(msg){
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
 }
 const engineMenus=[],quickEngine=el('testPhysics');
+const alternate=id=>id==='rapier'?'cannon':'rapier';
+const physicsFailure='Both physics engines failed. Reload the page to try again.';
 function showEngine(pending){
     for(const render of engineMenus)render(controller.id,pending);
     quickEngine.value=pending??controller.id;
@@ -76,7 +75,7 @@ function engineStatus(message){
     el('physicsStatus').textContent=el('pickerPhysicsStatus').textContent=message;
     if(message)notify(message);
 }
-async function switchEngine(id){
+async function switchEngine(id,recovering=false){
     if(switching)return;
     engineStatus('');
     if(controller.id===id)return;
@@ -84,42 +83,45 @@ async function switchEngine(id){
     showEngine(id);
     // A location click may navigate before the new runtime finishes loading.
     remember(id);
-    held.clear();taps.clear();silence();
+    input.clear();silence();
     try{
-        const next=await vehicle(id);
-        // Never allow a failed WASM step to put NaNs into the city grid.
-        if(next.solve){
-            const solve=next.solve;
-            next.solve=(car,keys,grade,dt)=>{
-                try{solve(car,keys,grade,dt);}
-                catch(error){
-                    console.error(error);
-                    car.solve=null;
-                    switchEngine('bay');
-                    engineStatus(engines[id]+' stopped responding. Switched to Bay Drive.');
-                }
-            };
+        let next;
+        try{
+            next=await vehicle(id);
+        }catch(error){
+            if(controller.id)throw error;
+            console.warn(error);
+            const other=alternate(id);
+            try{next=await vehicle(other);}
+            catch(cause){throw Error('Both physics engines failed to load.',{cause});}
+            remember(other);
+            engineStatus('Could not load '+engines[id]+'. Using '+engines[other]+'.');
         }
+        const solve=next.solve;
+        next.solve=(car,keys,grade,dt)=>{
+            try{
+                solve(car,keys,grade,dt);
+                recovering=false;
+            }catch(error){
+                console.error(error);
+                if(recovering)return stopGame(physicsFailure);
+                switchEngine(alternate(next.id),true);
+            }
+        };
         controller.dispose?.();
         controller=next;
-        el('burnoutHint').textContent=next.poweredWheelspin===false
-            ? 'Choose Bay Drive or Jolt for standing burnouts'
-            : 'Hold Shift + W at rest for a burnout';
         if(car){
             car.solve=next.solve;
-            car.driftTrim=car.powerHold=car.pull=car.coastPull=0;
             car.handbrake=car.wheelspin=car.skid=0;
-            car.leverDown=car.manualSlide=false;
-            car.transfer=null;
-            car.driftPower=1;
-            car.driftWidth=car.counterLift=0;
             if(practice)drives.restart(undefined,dialog.open);
-            notify(engines[id]+' physics');
+            notify(engines[next.id]+' physics');
         }
     }catch(error){
+        if(!controller.id)throw error;
         console.error(error);
         remember(controller.id);
-        engineStatus('Could not load '+engines[id]+'. Using '+engines[controller.id]+'.');
+        if(recovering)stopGame(physicsFailure);
+        else engineStatus('Could not load '+engines[id]+'. Using '+engines[controller.id]+'.');
     }finally{
         switching=false;
         showEngine();
@@ -135,7 +137,7 @@ function openShop(){
         el('district').focus();
         return;
     }
-    held.clear();taps.clear();silence();
+    input.clear();silence();
     if(dialog.open)dialog.close();
     el('enterShop').hidden=true;
     world.lighting.apply(true);
@@ -143,8 +145,7 @@ function openShop(){
 }
 let atlas,drives;
 function showMap(large){
-    held.clear();taps.clear();car.powerHold=car.pull=car.coastPull=0;
-    car.leverDown=false;car.transfer=null;car.counterLift=0;silence();
+    input.clear();silence();
     dialog.classList.remove('picker');
     dialog.classList.toggle('mapOnly',large);
     dialog.querySelector('.settings h1').textContent='Drive paused';
@@ -200,7 +201,7 @@ function reset(){
     notify('Back on the road');
 }
 function relocate(x,z,angle,exact=false,keepPaused=false){
-    drives.clear();held.clear();taps.clear();
+    drives.clear();input.clear();
     silence();
     car=spawn(world.roads,x,z,angle);
     car.solve=controller.solve;
@@ -232,7 +233,7 @@ async function controls(catalog){
     ],()=>car,(...args)=>drives.pick(...args));
     if(practice){
         const {Practice}=await import('./practice.js');
-        drives=new Practice(world,atlas,relocate,()=>{held.clear();taps.clear();silence();},switchEngine);
+        drives=new Practice(world,atlas,relocate,()=>{input.clear();silence();},switchEngine);
     }else drives=new Drives(world,catalog,atlas,()=>car,relocate,notify);
     el('mapTitle').textContent=region.name;
     el('mapResume').onclick=el('mapExpand').onclick=toggleMap;
@@ -244,10 +245,6 @@ async function controls(catalog){
         }
     };
     new ResizeObserver(()=>{if(dialog.open)atlas.request();}).observe(el('city'));
-    try{assist.checked=localStorage.getItem('bay-drive.corner-assist')!=='off';}catch{}
-    assist.onchange=()=>{
-        try{localStorage.setItem('bay-drive.corner-assist',assist.checked?'on':'off');}catch{}
-    };
     for(const key of ['reflections','shadows']){
         const box=el(key);
         box.checked=world.lighting.options[key];
@@ -276,13 +273,11 @@ async function controls(catalog){
         e.preventDefault();
         if(e.repeat)return;
         if(actions[e.code])actions[e.code]();
-        else {
-            held.set(e.code,bindings[e.code]);taps.add(bindings[e.code]);
-        }
+        else input.down(e.code);
     });
-    window.addEventListener('keyup',e=>held.delete(e.code));
+    window.addEventListener('keyup',e=>input.up(e.code));
     window.addEventListener('blur',()=>{
-        held.clear();taps.clear();
+        input.clear();
         if(loaded && !tuning.active && Math.hypot(car.v,car.slip)>.2 && !dialog.open && !el('comparison').open)pause();
         silence();
     });
@@ -374,9 +369,7 @@ function hud(){
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
     if(mode===4)model.instruments(mph,rpm,car.v<-.05?'R':gear);
-    el('trip').textContent=car.transfer ? (car.transfer.dir>0?'SWITCH →':'← SWITCH')
-        : readyToSwitch(car) ? (car.slip>0?'W → RIGHT':'LEFT ← W')
-        : !car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
+    el('trip').textContent=!car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
         ? 'DRIFT '+Math.round(Math.atan2(Math.abs(car.slip),car.v)*180/Math.PI)+'°'
         : (trip/1609.344).toFixed(1)+' MI';
     const c=tach;
@@ -491,6 +484,7 @@ function adaptResolution(time){
     frames=0;sample=time;
 }
 function frame(time){
+    if(stopped)return;
     const dt=Math.min(.16,(time-(last??time))/1000);
     last=time;
     if(!loaded){
@@ -503,12 +497,12 @@ function frame(time){
     }
     if(dialog.open||switching||el('comparison').open){sample=frames=0;return;}
     world.transit?.update(car,world.height,world.traffic.time,!!drives.race);
-    car.cornerAssist=assist.checked;
     elapsed+=dt;
     while(elapsed>=1/90){
         if(!drives.race)world.traffic?.step(car,1/90);
         const hold=drives.trial && !drives.trial.elapsed && !(drives.lap>1) && !pressed('gas') && !pressed('reverse');
         const hit=drive(car,hold?standingBrake:pressed,world.roads,world.drivingHeight,1/90);
+        if(switching || stopped){elapsed=0;return;}
         if(hit)notify('Impact');
         if(practice)drives.step(car,pressed,hit);
         else if(drives.race)drives.step(car,1/90);
@@ -521,9 +515,9 @@ function frame(time){
             if(edge>8120)relocate(...home);
             else reset();
             notify(edge>8120?'Map boundary · Returning to the start':'In the water · Back on the road');
-            elapsed=0;taps.clear();return;
+            elapsed=0;input.step();return;
         }
-        taps.clear();trip+=Math.hypot(car.v,car.slip)/90;
+        input.step();trip+=Math.hypot(car.v,car.slip)/90;
         elapsed-=1/90;
     }
     if(tires && !muted && document.hasFocus())tires.update(car);

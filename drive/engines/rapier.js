@@ -1,5 +1,6 @@
 import R from '../../vendor/rapier3d-compat-0.21.0/rapier.js';
-import {commands,dt} from './raycast.js';
+import {axle,halfTrack,radius} from '../dynamics.js';
+import {commands,rearAxle,dt} from './raycast.js';
 
 const ready=R.init();
 export async function create(){
@@ -13,8 +14,8 @@ export async function create(){
     car.indexUpAxis=1;
     car.setIndexForwardAxis=2;
     let i=0;
-    for(const z of [1.39,-1.39])for(const x of [-.92,.92]){
-        car.addWheel({x,y:0,z},{x:0,y:-1,z:0},{x:-1,y:0,z:0},.32,.36);
+    for(const z of [axle,-axle])for(const x of [-halfTrack,halfTrack]){
+        car.addWheel({x,y:0,z},{x:0,y:-1,z:0},{x:-1,y:0,z:0},.32,radius);
         car.setWheelSuspensionStiffness(i,30);
         car.setWheelSuspensionRelaxation(i,3.2);
         car.setWheelSuspensionCompression(i,2.4);
@@ -28,7 +29,6 @@ export async function create(){
     }
     for(let j=0;j<180;j++)advance();
     const height=body.translation().y;
-    const angle=()=>.5*(car.wheelRotation(2)+car.wheelRotation(3));
     let fresh=true;
     return {
         reset(){
@@ -46,13 +46,15 @@ export async function create(){
         tick(input){
             const p=body.translation();
             if(Math.abs(p.x)>200||Math.abs(p.z)>200)body.setTranslation({x:0,y:p.y,z:0},true);
-            const old=angle();
+            const loadAt=i=>fresh?1400*9.81/4:car.wheelSuspensionForce(i);
+            const rear=rearAxle(loadAt(2)+loadAt(3),input);
+            const {impulse,traction,wheelspin}=rear;
+            const center=body.translation();
+            body.applyImpulseAtPoint(impulse,{x:center.x,y:0,z:center.z},true);
             for(let i=0;i<4;i++){
-                const load=fresh?1400*9.81/4:car.wheelSuspensionForce(i);
-                const {drive,brake,mu}=commands(i>=2,load,input);
-                if(i<2)car.setWheelSteering(i,input.steer);
+                const {steer,brake,mu}=commands(i,loadAt(i),input,rear);
+                if(i<2)car.setWheelSteering(i,steer);
                 car.setWheelFrictionSlip(i,mu);
-                car.setWheelEngineForce(i,drive);
                 car.setWheelBrake(i,brake);
             }
             fresh=false;
@@ -60,7 +62,7 @@ export async function create(){
             const {x,y,z,w}=body.rotation(),v=body.linvel();
             let contacts=0;
             for(let i=0;i<4;i++)contacts+=+car.wheelIsInContact(i);
-            return {x,y,z,w,vx:v.x,vz:v.z,spin:body.angvel().y,rim:(angle()-old)*.36/dt,contacts};
+            return {x,y,z,w,vx:v.x,vz:v.z,spin:body.angvel().y,traction,wheelspin,contacts};
         },
         dispose:()=>world.free()
     };
