@@ -4,12 +4,14 @@ import {Run} from '../drive/practice.js';
 // Replay measured motion without reading the player's keys or activating
 // a special handling mode. Only ticks in a slide count toward drift time.
 const run=new Run(4);
-function sample(slip,v=12,hit=false){
-    run.step({x:0,z:-250,yaw:0,v,slip,drifting:slip!==0},null,hit);
+function sample(slip,v=12,hit=false,handbrake=false){
+    run.step({x:0,z:-250,yaw:0,v,slip,handbrake,drifting:slip!==0},null,hit);
 }
-sample(-4);
+sample(-4,12,false,true);
+assert.match(run.report(),/Release Space/);
 sample(-5);
 assert.match(run.report(),/Countersteer A/);
+assert.doesNotMatch(run.report(),/Release Space/);
 for(let i=0;i<54;i++)sample(0);
 assert.equal(run.driftTicks,2);
 assert.equal(run.link,null);

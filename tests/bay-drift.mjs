@@ -16,25 +16,31 @@ const run=(car,ticks,...keys)=>{
 const slide=(side='right')=>{
     const car=carAt(18);
     run(car,16,side,'gas');
-    run(car,28,side,'handbrake');
-    assert(car.drifting && car.skid>.6);
+    run(car,27,side,'handbrake');
+    assert(car.skid>.6 && Math.abs(car.rearSlip)>.2);
+    assert(car.wheels.slice(2).every(w=>Math.abs(w.treadSpeed)<.01));
     return car;
 };
 const left=slide('left'),right=slide();
-assert(right.yaw>0 && right.slip< -4 && right.lock>0);
+assert(right.yaw>0 && right.slip< -1.9 && right.lock>0);
 assert(Math.abs(left.slip+right.slip)<.01);
 assert(Math.abs(left.angle+right.angle)<.01);
 const coast=slide(),counter=slide();
 run(right,9,'gas');
 run(coast,9);
-run(counter,9,'left');
-// The rear tires regain rolling grip on release. The driver can
-// countersteer immediately, and full throttle cannot keep a slide alive.
-assert(!right.handbrake && right.lock===0 && right.wheelspin===0);
+run(counter,9,'left','gas');
+// The chassis keeps rotating after the rear wheels unlock. Compare a
+// powered catch against coasting and staying on throttle without steering.
+assert(!right.handbrake && right.lock===0 && right.drifting);
 assert(!coast.wheelspin && coast.lock===0 && coast.yaw>0);
-assert(counter.lock<0 && counter.yaw<coast.yaw && counter.angle<coast.angle);
+assert(counter.drifting && counter.lock<0 && counter.yaw<coast.yaw && counter.angle<coast.angle);
+run(right,81,'gas');
+run(coast,81);
+run(counter,81,'left','gas');
+assert(counter.drifting && Math.abs(counter.slip)<Math.abs(right.slip));
+assert(counter.v>right.v && right.v>coast.v);
 for(const car of [right,coast,counter]){
-    run(car,45,...(car===right?['gas']:[]));
+    run(car,180,...(car===coast?[]:['gas']));
     assert(!car.drifting && Math.abs(car.slip)<.01 && Math.abs(car.yaw)<.01);
 }
 
@@ -158,14 +164,16 @@ for(const model of [0,1]){
     assert(c.wheelspin>15 && c.slipPower>60 && tireMix(c).squeal>.15);
     smoke.update();
     assert(smoke.visible && smoke.heat>.8 && tracks.cursor===1);
-    for(let i=0;i<180;i++){
+    const spinning=c.wheelspin;
+    for(let i=0;i<360;i++){
         run(c,1,'gas');
         smoke.step(c,flat,1/90);tracks.step(c,flat);
-        if(i===2)assert(c.v>0 && c.wheelspin===0 && c.skid===0);
+        // Jolt keeps wheel angular momentum when the brake is released.
+        if(i===45)assert(c.v>1 && c.wheelspin>0 && c.wheelspin<spinning && c.skid>0);
     }
     smoke.update();
     assert(c.v>9 && c.wheelspin===0 && tireMix(c).squeal===0);
-    assert(!smoke.visible && tracks.cursor===1,'burnout must not persist on a normal launch');
+    assert(!smoke.visible && tracks.cursor>1,'expected exit marks and smoke to clear once rolling');
 }
 const parked=carAt(0);
 run(parked,90,'gas','handbrake');

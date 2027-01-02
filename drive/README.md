@@ -17,7 +17,7 @@ With **Place waypoint** selected, click a road to plan a drive. Follow the cyan 
 
 ## Vehicle physics and proving ground
 
-Bay Drive loads [Rapier](engines/README.md) when you start a drive. Both player cars share a rear-wheel-drive chassis. The simulation runs at 90 Hz.
+Bay Drive loads [Jolt Physics](engines/README.md) when you start a drive. Both player cars share a rear-wheel-drive chassis. The simulation runs at 90 Hz.
 
 **A** and **D** or the arrow keys steer the front wheels. Tap for small corrections and hold for more lock. When the keys overlap, the most recently pressed direction wins. Release it to return to the other held direction, or release both to center the wheels. **W** applies power even in a tight turn. Release it to cut motor torque.
 
@@ -31,7 +31,7 @@ Choose any **Proving ground** station directly on the opening screen or in **Loc
 | **4** | [Skidpads](../bay-drive.html?city=proving&station=4) | Follow each 40 m radius line at the same speed. Compare lateral acceleration and when the car runs wide. The blue surface uses 55% grip. The panel retains the duration and peak angle of your last drift until the next slide, impact or reset. |
 | **5** | [Figure eight](../bay-drive.html?city=proving&station=5) | Approach the first bend at about 30 mph. Follow the yellow line and switch sides at each crossing. To practice a slide, hold Space briefly in the bend. The panel shows drift time and speed before and after each switch. |
 
-On **Skidpads**, hold a steady turn to see the radius of the car’s path and the radius swept by the outer front tire. The readings use the last 0.4 seconds of motion. At walking speed with stock settings and full steering lock, the outer tire follows a circle of about **5.80 m radius**. The car needs more space as speed increases. Ease off W before a tight turn. See [measurements and real-car references](tools/vehicle-bench/README.md).
+On **Skidpads**, hold a steady turn to see the radius of the car’s path and the radius swept by the outer front tire. The readings use the last 0.4 seconds of motion. At walking speed with stock settings and full steering lock, the outer tire follows a circle of about **5.75 m radius**. The car needs more space as speed increases. Ease off W before a tight turn. See [measurements and real-car references](tools/vehicle-bench/README.md).
 
 ## Racing circuits
 
@@ -59,19 +59,19 @@ The [WebGPU lighting pass](lighting.js) samples nearby streets, traffic and sky 
 
 Try the [dry skidpad](../bay-drive.html?city=proving&station=4) at about 35 mph. Hold **W + D** to turn right, briefly press **Space** or **H** to lock the rear wheels, then release the handbrake. As the tail steps out to the left, press **A** to countersteer. Reverse the inputs for a left turn. The wheels respond first, and the car can keep rotating while the tires catch.
 
-For a steady turn, use short corrections and ease off W before the bend. To slide deliberately, hold Space for roughly a third of a second while turning at 35 mph on the dry pad. The rear tires regain grip quickly when you release Space. Full throttle alone no longer sustains a drift.
+For a steady turn, use short corrections and ease off W before the bend. To slide deliberately, hold Space for roughly a third of a second while turning at 35 mph on the dry pad. The slide can build after you release Space. Countersteer early and ease back toward center as the car lines up. A longer pull or a faster entry can take you outside the lane.
 
 The trip display shows the angle between the nose and the direction of travel during a slide. The proving ground measures steering angle and the rate the body turns separately. Press **C** three times from the chase view to watch the wheels from the rear quarter.
 
 For a standing burnout, stop on pavement and hold **Shift + W** together. Release the brake to launch. At speed, **Shift** slows the whole car. **Space** locks the rear wheels only while pressed.
 
-[Rapier](engines/README.md) applies drive force and brake impulses at the wheels. Burnouts and free-spinning wheels in flight are visual and audio effects. They cannot push the car sideways or add speed at touchdown.
+[Jolt Physics](engines/README.md) simulates the rear differential, engine, brake torque and individual wheel speeds. After a burnout, the driven wheels keep spinning until road speed catches up. Free-spinning wheels in flight cannot add speed at touchdown.
 
 ## Hills, jumps and tire contact
 
 Take a sharp crest at speed to lift off. The trip display shows **AIR** and flight time. Steering still turns the front wheels in the air. Tires can accelerate, brake or steer the car only while touching the road. On landing, each wheel can catch at a different time. The suspension absorbs the impact and can rebound. A slower approach can keep the car on the ground over the same hill.
 
-Four tire contact heights drive [damped springs](suspension.js) for vertical motion, pitch and roll. Each wheel loses grip when it lifts clear of the road. Travel limits at the arches and bumpers keep the body clear of the ground. Run `node tests/bay-suspension.mjs` to check the response to a single-wheel bump, acceleration, braking and cornering. Each wheel has an independent rolling speed and the inner front wheel steers more sharply. With sound enabled (**V**), tire scrub builds into a squeal as the car slides. The mix follows speed, front and rear slip angles, rear wheel lock and wheelspin. It uses filtered noise and a crossfaded mono [tire sample](tire-slide.wav) generated with Sound, loaded on first unmute. On pavement, sliding and wheelspin leave rubber and produce faceted smoke. Sustained friction builds a denser plume around both contact patches. The smoke uses a pool of 96 puffs and one draw call. Tire heating is a visual approximation. The tires do not wear out. On grass and open ground, rolling tires leave tracks that darken with slip and wheelspin. Asphalt skids and grass tracks share a fixed-size buffer and clear on a new drive. Low gear supplies extra torque uphill, and excess torque spins the driven wheels on loose slopes.
+Four tire contact heights drive [damped springs](suspension.js) for vertical motion, pitch and roll. Each wheel loses grip when it lifts clear of the road. Travel limits at the arches and bumpers keep the body clear of the ground. Run `node tests/bay-suspension.mjs` to check the response to a single-wheel bump, acceleration, braking and cornering. Each wheel has an independent rolling speed and the inner front wheel steers more sharply. With sound enabled (**V**), tire scrub builds into a squeal as the car slides. The mix follows speed, front and rear slip angles, rear wheel lock and wheelspin. It uses filtered noise and a crossfaded mono [tire sample](tire-slide.wav) generated with Sound, loaded on first unmute. On pavement, sliding and wheelspin leave rubber and produce faceted smoke. Sustained friction builds a denser plume around both contact patches. The smoke uses a pool of 96 puffs and one draw call. Tire heating is a visual approximation. The tires do not wear out. On grass and open ground, rolling tires leave tracks that darken with slip and wheelspin. Asphalt skids and grass tracks share a fixed-size buffer and clear on a new drive. Hill-start assistance fades out by 8 m/s. The driven wheels can spin on loose slopes.
 
 ## Motor Works tuning garages
 
@@ -135,7 +135,7 @@ Run `node tests/bay-sites.mjs` to check candidate curb groups for clearance. Run
 
 ## Data and assets
 
-Rapier is distributed under the [Apache 2.0 license](../vendor/rapier3d-compat-0.21.0/LICENSE).
+Jolt Physics 1.1.2 is distributed under the [MIT license](../vendor/jolt-physics-1.1.2/LICENSE).
 
 - Race routes use local OpenStreetMap roads and adapt the outlines and distances in [Tomislav Bacinger’s circuit data](https://github.com/bacinger/f1-circuits) under the [MIT license](tools/circuits.LICENSE). The routes are fictional and unofficial. The city-based route coordinates share the map databases’ ODbL terms.
 - [Additional map databases](maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derived from BBBike extracts of [Dublin](https://download.bbbike.org/osm/bbbike/Dublin/), [Moscow](https://download.bbbike.org/osm/bbbike/Moscow/), [Paris](https://download.bbbike.org/osm/bbbike/Paris/) and the [Geofabrik Hong Kong extract](https://download.geofabrik.de/asia/china/hong-kong/). These databases are distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

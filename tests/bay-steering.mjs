@@ -211,7 +211,7 @@ function rack(solve){
 }
 
 function countersteer(solve,sign,grip){
-    const car=Object.assign(spawn(pad,0,0,0),{solve,v:35*mph,surfaceGrip:grip});
+    const car=Object.assign(spawn(pad,0,0,0),{solve,v:(grip===1?35:25)*mph,surfaceGrip:grip});
     const turn=sign>0?'right':'left',counter=sign>0?'left':'right';
     function step(n,...inputs){
         for(let i=0;i<n;i++){
@@ -227,16 +227,18 @@ function countersteer(solve,sign,grip){
         }
     }
     step(16,turn,'gas');
-    // Deliberately hold the handbrake. With stock grip, releasing it
-    // restores traction immediately instead of sustaining a power slide.
+    // The rear tires lock first. Sideslip continues to build for several
+    // steps after the handbrake is released and the driver counters.
     step(grip===1?28:38,turn,'handbrake');
-    assert(car.drifting && car.slip*sign<0 && car.yaw*sign>0);
+    assert(car.skid>.6 && car.slip*sign<0 && car.yaw*sign>0);
     const original=car.yaw*sign;
-    step(1,counter);
-    assert(car.yaw*sign>0 && car.drifting,'yaw must retain inertia after steering reverses');
+    step(1,counter,'gas');
+    assert(car.yaw*sign>0 && car.lock*sign<0,'yaw must retain inertia after steering reverses');
     assert(!car.handbrake && !car.braking);
-    step(9,counter);
-    assert(car.lock*sign<0 && car.yaw*sign<original);
+    step(9,counter,'gas');
+    assert(car.drifting && car.lock*sign<0 && car.yaw*sign<original);
+    step(35,counter,'gas');
+    assert(!car.drifting && car.yaw*sign<0,'could not catch the slide');
     step(7);
     assert.equal(car.lock,0);
     step(45,'gas');
@@ -280,7 +282,8 @@ function countersteer(solve,sign,grip){
     }
     // Repeat with a fresh car and stock tuning.
     const m=await measure();
-    assert(m.turn>0 && m.turn<.06 && m.reversal>0 && m.reversal<.06);
+    // Input reversal is immediate. The body must respond within 80 ms.
+    assert(m.turn>0 && m.turn<.06 && m.reversal>0 && m.reversal<.08);
     assert(m.dry>41 && m.dry<52 && m.wet>m.dry*1.35);
     assert(m.acceleration>4 && m.acceleration<7);
     assert(m.corner>8 && m.corner<21,'20 mph full-power corner space');

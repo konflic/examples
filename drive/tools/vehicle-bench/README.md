@@ -6,14 +6,14 @@ Run `node tests/bay-turns.mjs` from the repository root. The test drives a full 
 
 | Speed | Center radius | Outer tire radius | Lateral acceleration |
 | --- | ---: | ---: | ---: |
-| 2 mph | 4.26 m | 5.80 m | 0.02 g |
-| 10 mph | 4.27 m | 5.80 m | 0.48 g |
-| 20 mph | 8.13 m | 9.47 m | 1.01 g |
-| 30 mph | 18.38 m | 19.57 m | 1.00 g |
-| 40 mph | 32.66 m | 33.78 m | 1.00 g |
-| 47 mph | 45.07 m | 46.17 m | 1.00 g |
+| 2 mph | 4.20 m | 5.75 m | 0.02 g |
+| 10 mph | 4.26 m | 5.80 m | 0.48 g |
+| 20 mph | 8.15 m | 9.49 m | 1.00 g |
+| 30 mph | 18.45 m | 19.63 m | 1.00 g |
+| 40 mph | 33.19 m | 34.31 m | 0.98 g |
+| 47 mph | 46.07 m | 47.15 m | 0.98 g |
 
-[Ford’s Mustang specifications, page 17](https://resource.digitaldealer.com.au/pdf/196051578565543888c1e7d069238317.pdf#page=17) list an 11.5 m curb-to-curb turning diameter for the GT Fastback. Half that diameter gives a 5.75 m parking radius. [Car and Driver’s 2024 Mustang GT test](https://www.caranddriver.com/reviews/a44892132/2024-ford-mustang-gt-test/) measured 0.99 g on a 300 ft diameter skidpad (45.72 m radius). These two measurements guide the speed-dependent steering range. The stock car uses Rapier’s default wheel parameters on dry pavement. The game car has its own mass, geometry and tires.
+[Ford’s Mustang specifications, page 17](https://resource.digitaldealer.com.au/pdf/196051578565543888c1e7d069238317.pdf#page=17) list an 11.5 m curb-to-curb turning diameter for the GT Fastback. Half that diameter gives a 5.75 m parking radius. [Car and Driver’s 2024 Mustang GT test](https://www.caranddriver.com/reviews/a44892132/2024-ford-mustang-gt-test/) measured 0.99 g on a 300 ft diameter skidpad (45.72 m radius). These two measurements guide the speed-dependent steering range. The table shows left turns with the stock Jolt setup. The game car has its own mass, geometry and tires.
 
 The in-game panel estimates the circle through three recent positions over 0.4 seconds. Measurements settle in a steady turn. A straight line, impact or stop clears the readings.
 
@@ -23,15 +23,19 @@ The [test driver](../../handling-test.js) runs the production vehicle code at 90
 
 The 90° test starts at 20 mph on dry pavement and holds W + D. It measures the forward displacement of the car's center until the direction of travel has changed by 90°. This accounts for a car sliding sideways while its nose already points down the new street.
 
-The steering test starts coasting at 40 mph. It holds right for 400 ms, left for 400 ms and releases for one second. Turn-in measures the time to reach 10°/s of yaw. Reversal measures the delay from pressing left to the car ceasing to rotate right. Stock turn-in takes about 56 ms, reversal 22 ms and the full-power 90° maneuver uses 17.3 m of forward space. To see the commanded wheel angle during a drive, watch **Steer** on the proving ground. Each tick is about 11 ms.
+The steering test starts coasting at 40 mph. It holds right for 400 ms, left for 400 ms and releases for one second. Turn-in measures the time to reach 10°/s of yaw. Reversal measures the delay from pressing left to the car ceasing to rotate right. Stock turn-in takes about 56 ms, reversal 78 ms and the full-power 90° maneuver uses 19.6 m of forward space. To see the commanded wheel angle during a drive, watch **Steer** on the proving ground. Each tick is about 11 ms.
 
-For a braking reference, Car and Driver measured 70–0 mph in [153 ft (46.6 m) for the Mustang GT](https://www.caranddriver.com/reviews/a44892132/2024-ford-mustang-gt-test/) and [156 ft (47.5 m) for the GR86](https://www.caranddriver.com/reviews/a37322814/2022-toyota-gr86-drive/). Bay Drive takes 41.5 m dry and 73.3 m wet with stock settings. The real-world figures give context for the dry result. They do not validate steering feel or predict a specific production car's behavior. The wet pad uses a fixed 55% surface factor and omits water depth and hydroplaning.
+For a braking reference, Car and Driver measured 70–0 mph in [153 ft (46.6 m) for the Mustang GT](https://www.caranddriver.com/reviews/a44892132/2024-ford-mustang-gt-test/) and [156 ft (47.5 m) for the GR86](https://www.caranddriver.com/reviews/a37322814/2022-toyota-gr86-drive/). Bay Drive takes 45.3 m dry and 79.8 m wet with stock settings. The real-world figures give context for the dry result. They do not validate steering feel or predict a specific production car's behavior. The wet pad uses a fixed 55% surface factor and omits water depth and hydroplaning.
 
 Run `node tests/bay-steering.mjs` from the repository root for driving checks and `node tests/bay-engines.mjs` for direct controller and reset checks.
 
+## Figure eight
+
+Run `node tests/bay-eight.mjs` to check the stock 683 m figure eight. The test driver approaches the first bend with a 38 mph target. At 95 m it steers left for 15 ticks, taps Space once for 27 ticks (0.30 s), then countersteers with power and returns to following the guide with W, A and D. The car enters the slide maneuver at about 40 mph. The longest unbroken drift lasts 1.89 s after release, with a peak sideslip of 25.3°. It regains grip before the crossover. The maximum distance from the guide over the complete lap is 3.90 m.
+
 ## Original flat-road experiments
 
-These historical experiments compare isolated controllers before Bay Drive's drivetrain and steering changes. They include Jolt for reference. The game now ships only Rapier.
+These historical experiments compare isolated controllers before Bay Drive's drivetrain and steering changes. The game now ships only the Jolt controller described [here](../../engines/README.md).
 
 **Jolt was the only third-party controller in this experiment to produce a standing burnout.** A custom tire callback made powered slides easier to initiate but also harder to recover from.
 

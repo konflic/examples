@@ -135,7 +135,7 @@ function replay(grip,inputs){
     return c;
 }
 const straight=replay(70,[[720,true,false]]);
-assert(straight.v>30 && straight.angle===0);
+assert(straight.v>30 && Math.abs(straight.angle)<.0001);
 const corrected=replay(100,[[225,true,false],[90,false,false],[18,true,true],[180,true,false]]);
 assert(corrected.angle>0 && corrected.angle<.14);
 

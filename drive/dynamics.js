@@ -13,20 +13,20 @@ export function dynamics(){
 
 // A key gives no analogue feedback. Scale its travel with speed using
 // the bicycle model (tan steer = wheelbase / radius) for a 1 g bend.
-// Only the driver's input changes. Rapier determines the actual path.
-export const steeringLock=(v,surface=1)=>Math.min(.605,Math.atan2(2*axle*9.81*surface,v*v));
+// Allow for tire compliance measured on the dry skidpad.
+export const steeringLock=(v,surface=1)=>Math.min(.605,Math.atan2(2*axle*9.81*surface*(1.025+.00015*Math.min(v*v,500)),v*v));
 
 export function steering(car,keys,dt){
     const direction=Number(keys('right'))-Number(keys('left'));
     // A keyboard is a spring-centred rack. A short press makes a fine
     // correction. A reversal takes ownership on the very next fixed step.
     if(direction*car.steer<0)car.steer=0;
-    const rate=direction ? 6 : 14;
+    const rate=direction ? 9 : 14;
     car.steer+=Math.sign(direction-car.steer)*Math.min(Math.abs(direction-car.steer),rate*dt);
     car.lock=car.steer*Math.min(.68,steeringLock(car.v,car.surfaceGrip)*(car.setup?.steering??100)/100);
 }
 
-// Rapier and the wheel meshes use the same Ackermann
+// Jolt and the wheel meshes use the same Ackermann
 // angles. The inside tire follows a tighter arc than the outside tire.
 export function wheelAngle(lock,x){
     const tangent=Math.tan(lock);
@@ -52,11 +52,12 @@ export function wheelRadius(midEngine,front){
 }
 
 export function rollWheels(car,dt){
-    for(const w of car.wheels){
+    for(const [i,w] of car.wheels.entries()){
         const front=w.z<0;
         w.angle=front ? wheelAngle(car.lock,w.x) : 0;
         let speed=(car.v-w.x*car.yaw)*Math.cos(w.angle)+(car.slip-w.z*car.yaw)*Math.sin(w.angle);
-        if(!front)speed=car.handbrake ? 0 : speed+car.wheelspin;
+        if(w.grounded && car.tread)speed=car.tread[i];
+        else if(!front)speed=car.handbrake ? 0 : speed+car.wheelspin;
         if(!w.grounded){
             if(car.braking && !car.handbrake)speed=0;
             else if(front)speed=w.treadSpeed;

@@ -13,5 +13,5 @@ export async function vehicle(){
         engine.dispose();
         throw error;
     }
-    return {id:'rapier',solve:solver(engine),dispose:()=>engine.dispose()};
+    return {id:'jolt',solve:solver(engine),dispose:()=>engine.dispose()};
 }

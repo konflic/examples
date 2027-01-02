@@ -103,6 +103,7 @@ export class Run {
                     }
                     this.gap=0;
                     this.sliding=true;
+                    this.handbrake=car.handbrake;
                     this.driftSide=side;
                     this.driftSpeed=speed;
                     this.driftTicks++;
@@ -132,7 +133,8 @@ export class Run {
             const result=this.index===4 && this.link
                 ? slide+'\nLast switch  '+Math.round(this.link.entry*mph)+' → '+Math.round(this.link.exit*mph)+' mph'
                 : slide;
-            if(this.sliding)return result+'\nCountersteer '+(this.driftSide<0?'A':'D')+'  ·  Release Space';
+            if(this.sliding)return result+'\nCountersteer '+(this.driftSide<0?'A':'D')+
+                (this.handbrake?'  ·  Release Space':'');
             if(this.driftTicks && this.gap<=linkGap)return result+'\nSteer into the next bend.';
             return (result || 'Peak lateral grip on the 40 m line')+'\n'+(grip || 'Turn and hold Space briefly to retry.');
         }

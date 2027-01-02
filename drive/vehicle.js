@@ -3,7 +3,7 @@ import {axle,steering,drifting,resistance} from './dynamics.js';
 const limit=(v,m)=>Math.max(-m,Math.min(m,v));
 const unit=v=>Math.max(0,Math.min(1,v));
 
-// Rapier runs on a local tangent plane. The game resolves
+// Jolt runs on a local tangent plane. The game resolves
 // walls, traffic and terrain. Feed those velocity changes back before the
 // next step so a collision or a hill affects the engine's next tire solve.
 export function solver(engine){
@@ -21,16 +21,19 @@ export function solver(engine){
         steering(car,keys,dt);
         const surface=(car.offroad?.55:car.runoff?.82:1)*(car.surfaceGrip??1);
         const grip=(car.setup?.grip??100)/100;
-        // Loose surfaces transmit less drive force. Keep the low gear
-        // available on climbs without changing friction on paved hills.
+        // Restore available torque for climbing on loose ground. Additional
+        // torque on dry climbs would just spin the driven wheels.
         const drive=surface+(1-surface)*climb;
-        const gas=hand || (stop && !lineLock) ? 0 : throttle*power*drive*(1+.34*climb)*(throttle<0?.75*unit(10+v):1);
+        const gas=hand || (stop && !lineLock) ? 0 : throttle*power*drive*(throttle<0?.75*unit(10+v):1);
         const out=engine.step({gas,steer:car.lock,stop,hand,grip,surface,v,u:slip,yaw:car.yaw,contactMask,reset:previous!==car});
         if(!Number.isFinite(out.v+out.u+out.yaw+out.traction))throw Error('Invalid vehicle velocity');
         previous=car;
         // The game uses a common drag law, grade force and hill hold.
         const drag=airborne ? 0 : resistance(speed,gas,stop,car.offroad);
-        const forward=airborne ? out.v : out.v-9.81*grade/Math.hypot(1,grade)*dt;
+        // Hill-start assistance fades out as the driven wheels get moving.
+        // Coasting, descending and braking retain the full grade force.
+        const hill=gas*grade>0 ? unit(speed/8) : 1;
+        const forward=airborne ? out.v : out.v-hill*9.81*grade/Math.hypot(1,grade)*dt;
         car.v=Math.sign(forward)*Math.max(0,Math.abs(forward)-drag*dt);
         if(!airborne && (lineLock || (stop && (car.v*v<=0 || Math.abs(car.v)<.08)) ||
             (!gas && speed<.02 && Math.abs(grade)<.12)))car.v=0;
@@ -48,10 +51,13 @@ export function solver(engine){
         const vf=out.u+axle*out.yaw,vr=out.u-axle*out.yaw;
         car.frontSlip=contactMask&3 ? Math.atan2(vf*Math.cos(car.lock)-car.v*Math.sin(car.lock),Math.max(speed,3)) : 0;
         car.rearSlip=contactMask&12 ? Math.atan2(vr,Math.max(speed,3)) : 0;
-        // Cosmetic wheel speed never feeds an impulse back into the chassis.
-        if(lineLock || !(contactMask&12))car.wheelspin=gas*24;
-        else if(car.offroad)car.wheelspin=gas*4;
-        else car.wheelspin=0;
+        // The rear differential can spin up an unloaded wheel. Use only
+        // contacting tires for effects and exclude normal rolling slip.
+        car.tread=out.tread;
+        const spin=out.rim-out.v;
+        const spinning=spin*out.rim>0 && Math.abs(spin)>Math.max(1.5,speed*.2);
+        car.wheelspin=!(contactMask&12) ? gas*24 :
+            (contactMask&12)===12 && !hand && spinning ? spin : 0;
         const scrub=lineLock?Math.abs(gas*car.wheelspin)*6.25:Math.abs(out.traction*(hand?v:car.wheelspin));
         car.slipPower=contactMask&12 ? scrub+Math.abs(ay*vr) : 0;
         const slide=unit((Math.abs(car.rearSlip)-.095)/.31);

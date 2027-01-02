@@ -1,40 +1,30 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {mock} from 'node:test';
-import R from '../vendor/rapier3d-compat-0.21.0/rapier.js';
-import {createEngine} from '../drive/engines/index.js';
-import {solver} from '../drive/vehicle.js';
+import {vehicle} from '../drive/physics.js';
 import {drive,network,spawn} from '../drive/roads.js';
 
+// Exercise the same lazy loader as the game. Check the actual binary, so
+// changing the engine label by itself cannot make this test pass.
+const instantiate=mock.method(WebAssembly,'instantiate');
+const player=await vehicle().finally(()=>instantiate.mock.restore());
+const {id,solve}=player;
+assert.equal(id,'jolt');
+assert.equal(instantiate.mock.callCount(),1);
+const wasm=readFileSync(new URL('../vendor/jolt-physics-1.1.2/jolt-physics.wasm.wasm',import.meta.url));
+assert(wasm.equals(instantiate.mock.calls[0].arguments[0]),'unexpected physics runtime');
+
 {
-    // Compare the actual controller with the installed library's values
-    // immediately after addWheel, before any game code can tune them.
-    const prototype=R.DynamicRayCastVehicleController.prototype;
-    const add=prototype.addWheel;
-    const wheel=(car,i)=>['SuspensionStiffness','SuspensionRelaxation','SuspensionCompression',
-        'MaxSuspensionTravel','MaxSuspensionForce','FrictionSlip','SideFrictionStiffness']
-        .map(property=>car['wheel'+property](i));
-    let native;
-    const defaults=[];
-    const spy=mock.method(prototype,'addWheel',function(...args){
-        native=this;
-        add.apply(this,args);
-        defaults.push(wheel(this,defaults.length));
-    });
-    const id='rapier',engine=await createEngine();
-    spy.mock.restore();
-    assert.equal(defaults.length,4);
-    function checkStock(){
-        for(let i=0;i<4;i++)assert.deepEqual(wheel(native,i),defaults[i]);
-    }
-    checkStock();
-    // Measure the native drivers alone, before the game's grade and drag.
+    // Measure Jolt directly before the game's grade and drag.
+    const {createEngine}=await import('../drive/engines/index.js');
+    const engine=await createEngine();
     let state;
     const start=v=>{state={reset:true,v};};
     function run(ticks,command){
         for(let i=0;i<ticks;i++){
             state=engine.step({...state,...command});
             assert.equal(state.contacts,4,id+' lost wheel contact on the plane');
-            assert(Number.isFinite(state.v+state.u+state.yaw+state.traction));
+            assert(Number.isFinite(state.v+state.u+state.yaw+state.traction+state.rim));
         }
         return state;
     }
@@ -50,13 +40,13 @@ import {drive,network,spawn} from '../drive/roads.js';
     }
     start(0);
     const dry=run(180,{gas:1});
+    assert(dry.v>10 && dry.traction>0 && Math.abs(dry.rim-dry.v)<2);
     start(0);
     const lowGrip=run(180,{gas:1,grip:.7});
-    assert(dry.v>10 && Math.abs(lowGrip.v-dry.v)<.01,'available grip must not amplify engine force');
-    assert(native.wheelEngineForce(2)>0 && native.wheelEngineForce(3)>0);
-    assert.equal(native.wheelEngineForce(0),0);
+    assert(lowGrip.v>3 && lowGrip.v<=dry.v+.05,'lower grip must not amplify engine force');
     start(0);
-    assert(run(90,{gas:-.75}).v<-2);
+    const reverse=run(90,{gas:-.75});
+    assert(reverse.v<-2 && reverse.rim<0 && reverse.traction<0);
     const a=stop(1),b=stop(.55);
     assert(a>27 && a<43 && b>a*1.35 && b<78);
 
@@ -73,29 +63,49 @@ import {drive,network,spawn} from '../drive/roads.js';
         assert(Math.abs(hit.v-3)<.2 && hit.u>1 && hit.yaw<-.4);
         start(19);
         const reset=run(1,{});
-        assert(Math.abs(reset.v-19)<.01);
+        assert(Math.abs(reset.v-19)<.01 && Math.abs(reset.rim-19)<.03);
         assert(Math.abs(reset.u)+Math.abs(reset.yaw)<.001);
         const locked=run(30,{hand:true});
         assert(locked.v<18.5 && locked.traction<0);
-        assert(native.wheelBrake(2)>0 && native.wheelBrake(0)===0);
-        run(1,{});
-        checkStock();
+        assert(Math.abs(locked.rim)<.1,'handbrake did not lock the rear wheels');
+        const rolling=run(45,{});
+        assert(Math.abs(rolling.rim-rolling.v)<.1,'rear wheels stayed locked');
     }
     start(0);
     const burn=run(180,{gas:1,stop:true});
-    assert(Math.abs(burn.v)<.35);
-    assert.equal(native.wheelEngineForce(2),0,'the burnout effect must not propel the chassis');
+    assert(Math.abs(burn.v)<.35 && burn.rim>15,'rear wheels must spin against the held front brakes');
     const launch=run(1,{gas:1});
     assert(launch.v>burn.v && launch.traction>0);
     start(0);
-    assert(run(1,{}).traction===0);
-    checkStock();
+    const parked=run(1,{});
+    assert(Math.abs(parked.v)+Math.abs(parked.rim)<.001,'burnout survived a reset');
 
-    // Check surface, landing and brake transitions without resetting the car.
-    engine.step({v:15,surface:.55,contactMask:3});
-    assert.equal(native.wheelFrictionSlip(2),0);
-    engine.step({v:15,gas:1,steer:.1});
-    checkStock();
+    // Lift the driven axle, then all four tires, then land without
+    // resetting the controller. Throttle can propel only grounded wheels.
+    start(15);
+    run(15,{});
+    const front=engine.step({...state,gas:1,surface:.55,contactMask:3});
+    assert.equal(front.contacts,2);
+    assert(Math.abs(front.traction)<1e-6 && front.v<=state.v+.001);
+    const flying=engine.step({...front,gas:1,steer:.25,contactMask:0});
+    assert.equal(flying.contacts,0);
+    assert(Math.abs(flying.traction)<1e-6 && Math.abs(front.v-flying.v)<.001);
+    state=flying;
+    const landed=run(30,{gas:1});
+    assert(landed.traction>0 && landed.v>flying.v+1);
+    // At a crest on Hyde Street, one front tire can touch down well
+    // before the rear axle. The free wheels must not steer the chassis.
+    for(const first of [1,2]){
+        start(39);
+        for(const [contactMask,count] of [[15,30],[first,20],[0,75],[first,16],[3,12],[15,60]]){
+            for(let i=0;i<count;i++){
+                state=engine.step({...state,contactMask,gas:1});
+                assert(Math.abs(state.yaw)<.01 && Math.abs(state.u)<.02);
+                if(contactMask===15)assert(Math.abs(state.rim-state.v)<1);
+            }
+        }
+    }
+
     // Stay on the local tangent plane across several origin shifts.
     start(28);
     let angle=0,lateral=0;
@@ -103,13 +113,26 @@ import {drive,network,spawn} from '../drive/roads.js';
         run(1,{gas:.4,v:28});
         angle+=state.yaw/90;
         lateral+=(Math.sin(angle)*state.v+Math.cos(angle)*state.u)/90;
+        assert(Math.abs(lateral)<1,id+' drifted more than one metre on a straight kilometre');
     }
-    assert(Math.abs(lateral)<1,id+' drifted more than one metre on a straight kilometre');
+    engine.dispose();
+    engine.dispose();
+}
+{
+    // Accelerate from rest with the live car's drag, suspension and tire
+    // effects. An unsteered launch must stay straight all the way to speed.
+    const roads=network([['Straight',2,500,1,0,0,0,500,0,-2000]]);
+    const straight=Object.assign(spawn(roads,0,0,0),{solve});
+    for(let i=0;i<720;i++){
+        assert(!drive(straight,k=>k==='gas',roads,()=>2,1/90));
+        assert(!straight.drifting && straight.skid===0 && Math.abs(straight.x)<.5,
+            'straight acceleration lost grip at tick '+i);
+    }
+    assert(straight.v>26 && straight.z< -100);
+
     // Include Bay Drive's actual contact resolution in a fast head-on
     // impact and two oblique wall scrapes. Brake, then reverse to escape.
-    const roads=network([['Straight',2,500,1,0,0,0,500,0,-2000]]);
     roads.boundaries=(car,check)=>check(-400,-100,400,-100,.1);
-    const solve=solver(engine);
     for(const angle of [0,1.25,-1.25]){
         const car=Object.assign(spawn(roads,0,-80,0),{angle,v:40,solve});
         const step=key=>drive(car,k=>k===key,roads,()=>2,1/90);
@@ -121,7 +144,6 @@ import {drive,network,spawn} from '../drive/roads.js';
         for(let i=0;i<270;i++)step('reverse');
         assert(car.v<-2 && car.z>-97,id+' could not back out');
     }
-    engine.dispose();
-    engine.dispose();
-    console.log(id,'passed direction, reverse, grip, braking, impact, reset and long straight checks');
+    player.dispose();
+    console.log(id,'passed drivetrain, direction, grip, braking, contact, impact, reset and long straight checks');
 }
