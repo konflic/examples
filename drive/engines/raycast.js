@@ -18,7 +18,15 @@ export function rearAxle(load,{gas,stop,hand,grip,bite,v,u,yaw,spin,sin,cos}){
     const motor=gas*motorForce*(hold?1.36:1);
     const side=Math.abs(u-axle*yaw);
     const slip=side/Math.max(3,Math.abs(v));
-    const budget=capacity/Math.hypot(1,2.4*slip);
+    // A small correction still needs lateral force at full throttle. Build
+    // that demand from sideways speed at the contact patch (m/s), reserving
+    // a larger fraction of the available grip on wet roads and crests.
+    // Widen the stable range at speed. Once the rear steps out, the rolling
+    // response fades smoothly and sliding friction takes over.
+    const onset=Math.max(.015,.0009*Math.abs(v));
+    const rolling=Math.tanh(side/.11)*Math.exp(-((slip/onset)**2));
+    const corner=(.65+Math.max(0,1-grip))*rolling;
+    const budget=capacity/Math.hypot(1,2.4*slip+corner);
     const demand=motor+spin/coupling;
     const force=hand ? -limit(v*mass/dt,capacity*Math.abs(v)/Math.max(1,Math.hypot(side,v)))
         : stop && !hold ? 0 : limit(demand,budget);

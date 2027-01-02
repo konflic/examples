@@ -29,13 +29,13 @@ const angle=car=>-Math.atan2(car.slip,car.v)*180/Math.PI;
 // approach to each crossing. With the garage's 125% motor torque tune,
 // drive the entire run on W/A/D. Change sides under power in both cases.
 function lap(engine,power){
-    const stock=power===100,approach=stock?11:14,entry=stock?86:90;
+    const stock=power===100,approach=stock?11:18,entry=stock?86:90;
     const car=Object.assign(spawn(roads,...stations[4].spawn),{solve:engine.solve,setup:{power}});
     const run=new Run(4),links=[],bends=Array(4*laps).fill(0);
     const distance=i=>Math.hypot(path[i].x-car.x,path[i].z-car.z);
     const finish=2*laps*lobe+42;
     let n=0,last=0,turn=0,gas=true,lever=0,worst=0,ticks=0,sliding=0;
-    let lastDrift=0,previousSide=0,entrySpeed=0,counter=0,hold=0,streak=0;
+    let lastDrift=0,previousSide=0,entrySpeed=0,counter=0,hold=0,streak=0,switched=-1;
     const keys=k=>(k==='gas' && gas)||(k==='left' && turn<0)||(k==='right' && turn>0)||
         (k==='handbrake' && lever>0);
     assert.match(run.report(),/countersteer/i);
@@ -51,13 +51,17 @@ function lap(engine,power){
         if(stock && last<lobe-approach && local>=lobe-approach)lever=24;
         if(ticks%6===0){
             // Look 11 m ahead and aim the nose into the bend. As it rotates,
-            // unwind and countersteer. Flip the aim 5 m before the crossing.
+            // unwind and countersteer. With the handbrake, reverse 5 m
+            // before the crossing. Under power alone start earlier and
+            // wait for the back to step out before reversing the steering.
             let j=n;
             while(path[j].d<d+11)j++;
             const delta=Math.atan2(path[j].x-car.x,car.z-path[j].z)-car.angle;
             const bend=(local>=entry && local<entry+42)||(local>=entry+125 && local<entry+167);
             const crossing=local>=lobe-approach || (part>0 && local<8);
-            const aim=crossing?(local>lobe-5?-45:45):bend?30:0;
+            if(!stock && local>=lobe-approach && side*angle(car)>5)switched=part;
+            const flip=stock ? local>lobe-5 : switched===part;
+            const aim=crossing?(flip?-45:45):bend?30:0;
             const error=Math.atan2(Math.sin(delta),Math.cos(delta))+side*aim*Math.PI/180;
             const steer=.8*error-.12*car.yaw-.6*car.lock;
             turn=Math.abs(steer)<.01?0:Math.sign(steer);

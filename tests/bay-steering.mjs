@@ -139,6 +139,38 @@ function circle(solve,z,speed){
 
 const pad=network([['Pad',2,500,1,0,0,0,1000,0,-2000]]);
 const flat=()=>2;
+
+// Keep W down well after releasing the steering key. With a saturated
+// rear axle the car used to start rotating *after* the wheels centred.
+function corrections(solve){
+    const crest=(x,z)=>Math.abs(z)<10 ? -z*z/1000 : (50-10*Math.abs(z))/500;
+    for(const [speed,power,grip,ticks,road] of [
+        [50,100,1,5,crest], [60,125,1,4,flat], [35,100,.8,9,flat],
+        [85,100,.55,9,flat], [70,125,.55,18,flat], [90,100,1,14,flat]
+    ])for(const side of ['KeyA','KeyD']){
+        const car=Object.assign(spawn(pad,0,speed*mph,0),{solve,v:speed*mph,setup:{power},surfaceGrip:grip});
+        const kb=keyboard(),sign=side==='KeyD'?1:-1;
+        const step=()=>{
+            assert(!drive(car,kb.pressed,pad,road,dt));
+            kb.step();
+            assert(!car.drifting && Math.abs(car.rearSlip)<.075 && Math.abs(Math.atan2(car.slip,car.v))<.09,
+                'unexpected slide at '+[speed,power,grip,ticks,side]);
+        };
+        kb.down('KeyW');
+        for(let i=0;i<90 && car.z>4;i++)step();
+        kb.down(side);
+        for(let i=0;i<ticks;i++)step();
+        assert(sign*car.lock>0 && sign*car.yaw>0);
+        kb.up(side);
+        for(let i=0;i<180;i++){
+            step();
+            if(i>=45)assert(Math.abs(car.yaw)<.02,'kept rotating after steering release');
+        }
+        assert(car.angle*sign>0 && car.angle*sign<.14 && car.lock===0);
+        if(road===crest)assert(car.z< -10);
+    }
+}
+
 function rack(solve){
     // Outside front wheel centre path at walking speed, after settling.
     const parking={...dynamics(),v:0,angle:0};
@@ -240,6 +272,7 @@ function sustain(solve,turn,counter){
 for(const id of Object.keys(engines)){
     const engine=await vehicle(id);
     try{
+        corrections(engine.solve);
         rack(engine.solve);
         sustain(engine.solve,'right','left');
         sustain(engine.solve,'left','right');
