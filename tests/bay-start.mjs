@@ -12,6 +12,7 @@ assert.equal(selected,null,'The worker default must not select SF for the player
 function node(){
     return {
         children:[],classList:{add(){}},setAttribute(name,value){this[name]=value;},remove(){},after(){},
+        open:false,showModal(){this.open=true;},close(){this.open=false;},
         prepend(child){this.children.unshift(child);},
         append(...children){this.children.push(...children);},add(child){this.children.push(child);},
         replaceChildren(...children){this.children=children;},
@@ -27,16 +28,32 @@ globalThis.fetch=async url=>{
     requests.push(url);
     return {ok:true,json:async()=>catalog};
 };
-globalThis.matchMedia=query=>({matches:query.includes('coarse')});
-await import('../drive/start.js?touch');
-assert.equal(document.body.children[0],elements.loading);
-assert.match(elements.loadStatus.textContent,/desktop/);
+const desktop={matches:false};
+globalThis.matchMedia=query=>{
+    assert.match(query,/min-width: 1024px/);
+    assert.match(query,/min-height: 600px/);
+    assert.match(query,/any-pointer: fine/);
+    return desktop;
+};
+await import('../drive/start.js');
+const required=elements.desktopRequired;
+assert(required.open);
+let prevented=false;
+required.oncancel({preventDefault(){prevented=true;}});
+assert(prevented,'Escape should not bypass the desktop requirement');
 assert.deepEqual(requests,[]);
 
-globalThis.matchMedia=query=>({matches:query.includes('fine')});
-await import('../drive/start.js');
+function resize(matches){
+    desktop.matches=matches;
+    desktop.onchange();
+    assert.equal(required.open,!matches);
+}
+resize(true);
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(document.body.children[0],elements.picker);
+assert(document.body.children.includes(required));
+resize(false);
+resize(true);
 assert.deepEqual(requests,['drive/rings.json']);
 assert.equal(elements.picker.role,'main');
 assert.doesNotMatch(file('bay-drive.html').toString(),/id="(?:enginePicker|physics|startPhysics|testPhysics|compare|comparison)"/);

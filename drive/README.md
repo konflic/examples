@@ -1,6 +1,6 @@
 # Bay Drive
 
-Bay Drive is a desktop game. It requires WebGPU, a keyboard and a mouse or trackpad. Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html) in a browser with hardware acceleration enabled.
+Bay Drive requires a desktop or laptop with WebGPU, a keyboard, a mouse or trackpad and a browser viewport of at least **1024 × 600** pixels. A smaller window suspends the drive until you enlarge it. Serve the repository root over localhost or HTTPS and open [Bay Drive](../bay-drive.html) in a browser with hardware acceleration enabled.
 For example, run `python3 -m http.server 8000 --bind 127.0.0.1` at the repository root and visit [the local game](http://127.0.0.1:8000/bay-drive.html). The runtime is self-contained. No API key, build step or external map service is required.
 
 Choose a city, racing circuit or the [proving ground](../bay-drive.html?city=proving) on the opening screen. The game starts WebGPU and loads the world only after you choose. A direct link to a location skips the menu.

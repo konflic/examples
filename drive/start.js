@@ -1,15 +1,21 @@
 import {selected,region} from './cities.js';
 import {startPicker} from './selector.js';
 
-// Keep Three, the WebGPU device and the map worker out of the location menu.
-const status=document.getElementById('loadStatus');
-if(matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches){
-    status.textContent='Bay Drive requires a desktop with a keyboard and mouse or trackpad.';
-    document.getElementById('library').hidden=false;
-    document.body.replaceChildren(document.getElementById('loading'));
-}else if(!selected){
-    startPicker();
-}else{
+// Check direct drive links as well as the menu, before loading any world assets.
+const desktop=matchMedia('(min-width: 1024px) and (min-height: 600px) and (any-pointer: fine)');
+const required=document.getElementById('desktopRequired');
+required.oncancel=e=>e.preventDefault();
+let started=false;
+function checkDesktop(){
+    if(!desktop.matches){
+        required.showModal();
+        return;
+    }
+    if(required.open)required.close();
+    if(started)return;
+    started=true;
+    if(!selected)return startPicker();
+    const status=document.getElementById('loadStatus');
     status.textContent='Loading '+region.name+'…';
     const retry=document.getElementById('retry');
     retry.onclick=()=>location.reload();
@@ -19,3 +25,5 @@ if(matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)')
         retry.hidden=false;
     });
 }
+desktop.onchange=checkDesktop;
+checkDesktop();

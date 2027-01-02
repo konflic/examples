@@ -110,7 +110,7 @@ export function startPicker(){
     el('welcome').after(el('cities'));
     el('closePicker').remove();
     picker.setAttribute('role','main');
-    document.body.replaceChildren(picker);
+    document.body.replaceChildren(picker,el('desktopRequired'));
     choices();
 }
 

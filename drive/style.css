@@ -48,8 +48,12 @@ select,#resume{display:block;border-radius:9px;width:100%;padding:0 12px;margin-
 #resume{background:var(--accent);color:#151c28;font-weight:700;font-size:16px}
 footer{text-align:center;margin-top:22px;font-size:12px;color:#ccd8e5}
 a{color:inherit}
-@media(max-width:960px),(max-height:520px){#hint{display:none}:root{--size:120px}nav button{width:36px;height:36px}nav{gap:6px}small{font-size:8px}}
 dialog[open]{display:flex;align-items:safe center;width:min(910px,96vw);gap:30px}
+#desktopRequired[open]{display:block;width:min(440px,92vw);text-align:center;background:#152034}
+#desktopRequired::backdrop{background:#0d1928;backdrop-filter:none}
+#desktopTitle{justify-content:center;margin:0;font-size:44px}
+#desktopHelp{color:#d4dfef;line-height:1.55;margin:16px 0 22px}
+#desktopHelp strong{margin-top:12px;color:white}
 dialog>.settings{flex:1;min-width:0}
 .atlas{position:static;width:48%;text-align:center}
 .atlas p{margin:8px 0 0}
@@ -129,7 +133,6 @@ dialog.picker[open]{display:block;width:min(1020px,96vw);padding:clamp(16px,2.4v
 .choices button:hover svg{stroke:#fff}
 .choices span{font:12px Arial;color:#c5d6e5}
 .choices strong{font:clamp(16px,1.8vw,22px)/1.15 Barlow}
-@media(max-width:900px){#circuits{padding:0 10px;font-size:12px;gap:5px}.choices{gap:6px}.choices span{font-size:10px}}
 .circuit #routeInfo{left:var(--gap);transform:none;font-size:12px;padding:7px 10px}
 
 /* The same location controls fill the screen before a world is selected. */

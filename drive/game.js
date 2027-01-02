@@ -50,7 +50,7 @@ if(practice){
     el('map').title='Proving ground map (M)';
     el('workshopHint').textContent='Press 1–5 to change stations. R restarts your run.';
 }
-const world=new World(), dialog=el('pauseMenu');
+const world=new World(), dialog=el('pauseMenu'), desktopRequired=el('desktopRequired');
 let controller;
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
 const view=new T.PerspectiveCamera(57,1,.13,4500);
@@ -183,7 +183,7 @@ async function controls(catalog){
     }
     const actions={KeyT:openShop,KeyP:pause,KeyM:toggleMap,KeyV:sound,KeyC:camera,KeyR:reset};
     window.addEventListener('keydown',e=>{
-        if(e.ctrlKey||e.altKey||e.metaKey||!loaded)return;
+        if(e.ctrlKey||e.altKey||e.metaKey||!loaded||desktopRequired.open)return;
         if(practice && !dialog.open && /^Digit[1-5]$/.test(e.code)){
             if(!e.repeat)drives.restart(Number(e.code.slice(-1))-1);
             return;
@@ -198,10 +198,16 @@ async function controls(catalog){
         else input.down(e.code);
     });
     window.addEventListener('keyup',e=>input.up(e.code));
-    window.addEventListener('blur',()=>{
+    function suspend(){
         input.clear();
-        if(loaded && !tuning.active && Math.hypot(car.v,car.slip)>.2 && !dialog.open)pause();
+        if(loaded && !tuning.active && Math.hypot(car.v,car.slip)>.2 && !dialog.open && !desktopRequired.open)pause();
         silence();
+    }
+    window.addEventListener('blur',suspend);
+    desktopRequired.addEventListener('close',()=>{
+        if(stopped)return;
+        resize();
+        suspend();
     });
     el('customize').onclick=el('enterShop').onclick=openShop;
     el('camera').onclick=camera;el('pause').onclick=pause;el('resume').onclick=pause;
@@ -396,6 +402,7 @@ function position(dt){
     view.updateProjectionMatrix();
 }
 function resize(){
+    if(desktopRequired.open)return;
     if(tuning?.active){
         const {clientWidth:w,clientHeight:h}=el('view');
         renderer.setPixelRatio(Math.min(1.7,devicePixelRatio*1.25,Math.sqrt(2300000/(w*h))));
@@ -419,6 +426,11 @@ function adaptResolution(time){
 }
 function frame(time){
     if(stopped)return;
+    if(desktopRequired.open){
+        if(last!==undefined){input.clear();silence();}
+        last=undefined;sample=frames=0;
+        return;
+    }
     const dt=Math.min(.16,(time-(last??time))/1000);
     last=time;
     if(!loaded){
