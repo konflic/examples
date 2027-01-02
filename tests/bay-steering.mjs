@@ -227,21 +227,20 @@ function countersteer(solve,sign,grip){
         }
     }
     step(16,turn,'gas');
-    step(10,turn,'gas','handbrake');
-    step(49,turn,'gas');
+    // Deliberately hold the handbrake. With stock grip, releasing it
+    // restores traction immediately instead of sustaining a power slide.
+    step(grip===1?28:38,turn,'handbrake');
     assert(car.drifting && car.slip*sign<0 && car.yaw*sign>0);
     const original=car.yaw*sign;
-    step(1,counter,'gas');
-    assert(car.yaw*sign>0 && car.drifting,'yaw must retain inertia after steering reverses');
-    step(10,counter,'gas');
-    assert(car.lock*sign<-.13 && car.drifting);
-    step(7,'gas');
-    assert.equal(car.lock,0);
-    assert(car.drifting,'wheels should centre while the body is still sliding');
     step(1,counter);
-    assert(car.lock*sign<0);
-    step(22,counter,'gas');
-    assert(car.yaw*sign<original,'countersteer should slow the original turn');
+    assert(car.yaw*sign>0 && car.drifting,'yaw must retain inertia after steering reverses');
+    assert(!car.handbrake && !car.braking);
+    step(9,counter);
+    assert(car.lock*sign<0 && car.yaw*sign<original);
+    step(7);
+    assert.equal(car.lock,0);
+    step(45,'gas');
+    assert(!car.drifting && Math.abs(car.yaw)<.01 && Math.abs(car.slip)<.01);
     step(1,turn,'handbrake');
     assert.equal(car.handbrake,1);
     step(1,counter);
@@ -250,41 +249,19 @@ function countersteer(solve,sign,grip){
     assert.equal(car.lock,0);
 }
 
-// A single handbrake pull can start a sustained stock-power slide. Use
-// short opposite-lock corrections, then lift completely and let the tires
-// settle the chassis with the rack centred.
-function sustain(solve,turn,counter){
-    const car=Object.assign(spawn(pad,0,0,0),{solve,v:35*mph});
-    for(let i=0;i<75;i++){
-        drive(car,k=>k==='gas'||k===turn||(k==='handbrake' && i>=16 && i<26),pad,flat,dt);
-    }
-    const sign=turn==='right'?1:-1;
-    for(let i=0;i<360;i++){
-        drive(car,k=>k==='gas'||(k===counter && i%40<11),pad,flat,dt);
-        assert(car.drifting && car.slip*sign<0 && car.v>12 && !car.braking);
-        assert(car.lock*sign<=0 && Math.abs(Math.atan2(car.slip,car.v))<.55);
-    }
-    for(let i=0;i<90;i++){
-        drive(car,release,pad,flat,dt);
-        if(i>=6)assert.equal(car.lock,0);
-    }
-    assert(!car.drifting && Math.abs(car.yaw)<.03 && Math.abs(car.slip)<.1);
-}
-
 {
     const engine=await vehicle();
     try{
         corrections(engine.solve);
         rack(engine.solve);
-        sustain(engine.solve,'right','left');
-        sustain(engine.solve,'left','right');
         for(const sign of [-1,1])for(const surfaceGrip of [1,.55]){
             countersteer(engine.solve,sign,surfaceGrip);
             const car={...dynamics(),angle:0,v:70*mph,surfaceGrip};
             const turn=sign>0?'right':'left';
             for(let i=0;i<720 && car.v>0;i++){
                 engine.solve(car,k=>k==='stop'||k===turn,0,dt);
-                assert(car.angle*sign>=0 && Math.abs(car.angle)<Math.PI/3);
+                assert(car.angle*sign>=0 && Math.abs(car.angle)<2);
+                assert(!car.drifting,'braking into a corner should not spin the car');
             }
             assert(car.angle*sign>.2 && Math.hypot(car.v,car.slip)<.01);
         }
@@ -303,7 +280,7 @@ function sustain(solve,turn,counter){
     }
     // Repeat with a fresh car and stock tuning.
     const m=await measure();
-    assert(m.turn>0 && m.turn<.055 && m.reversal>.05 && m.reversal<.14);
+    assert(m.turn>0 && m.turn<.06 && m.reversal>0 && m.reversal<.06);
     assert(m.dry>41 && m.dry<52 && m.wet>m.dry*1.35);
     assert(m.acceleration>4 && m.acceleration<7);
     assert(m.corner>8 && m.corner<21,'20 mph full-power corner space');

@@ -16,8 +16,7 @@ const run=(car,ticks,...keys)=>{
 const slide=(side='right')=>{
     const car=carAt(18);
     run(car,16,side,'gas');
-    run(car,10,side,'gas','handbrake');
-    run(car,49,side,'gas');
+    run(car,28,side,'handbrake');
     assert(car.drifting && car.skid>.6);
     return car;
 };
@@ -26,16 +25,16 @@ assert(right.yaw>0 && right.slip< -4 && right.lock>0);
 assert(Math.abs(left.slip+right.slip)<.01);
 assert(Math.abs(left.angle+right.angle)<.01);
 const coast=slide(),counter=slide();
-run(right,25,'gas');
-run(coast,25);
-run(counter,25,'left');
-// Dropping the throttle releases the longitudinal tire demand. The
-// driver can accelerate the recovery with opposite lock.
-assert(right.lock===0 && right.wheelspin>0 && right.drifting);
+run(right,9,'gas');
+run(coast,9);
+run(counter,9,'left');
+// The rear tires regain rolling grip on release. The driver can
+// countersteer immediately, and full throttle cannot keep a slide alive.
+assert(!right.handbrake && right.lock===0 && right.wheelspin===0);
 assert(!coast.wheelspin && coast.lock===0 && coast.yaw>0);
 assert(counter.lock<0 && counter.yaw<coast.yaw && counter.angle<coast.angle);
-for(const car of [coast,counter]){
-    run(car,120);
+for(const car of [right,coast,counter]){
+    run(car,45,...(car===right?['gas']:[]));
     assert(!car.drifting && Math.abs(car.slip)<.01 && Math.abs(car.yaw)<.01);
 }
 
@@ -159,15 +158,14 @@ for(const model of [0,1]){
     assert(c.wheelspin>15 && c.slipPower>60 && tireMix(c).squeal>.15);
     smoke.update();
     assert(smoke.visible && smoke.heat>.8 && tracks.cursor===1);
-    const spin=c.wheelspin;
     for(let i=0;i<180;i++){
         run(c,1,'gas');
         smoke.step(c,flat,1/90);tracks.step(c,flat);
-        if(i===2)assert(c.v>0 && c.wheelspin>0 && c.wheelspin<spin);
+        if(i===2)assert(c.v>0 && c.wheelspin===0 && c.skid===0);
     }
     smoke.update();
     assert(c.v>9 && c.wheelspin===0 && tireMix(c).squeal===0);
-    assert(!smoke.visible && tracks.cursor>1);
+    assert(!smoke.visible && tracks.cursor===1,'burnout must not persist on a normal launch');
 }
 const parked=carAt(0);
 run(parked,90,'gas','handbrake');
@@ -182,18 +180,16 @@ for(let i=0;i<270;i++){
 assert.equal(peak,0,'no marks on a clean dry launch');
 console.log('Line lock, tread speed, burnout smoke, tire patches and rolling recovery passed');
 
-// Power alone can break traction. On lift the tires must pull the car
-// straight with a centred rack, without another handbrake application.
-{
-    const engine=await vehicle();
-    for(const v of [15,18,25,30])for(const side of ['left','right']){
-        const c=Object.assign(carAt(v),{solve:engine.solve});
-        run(c,225,'gas',side);
-        assert(c.drifting && c.wheelspin>4 && c.slipPower>30);
-        assert(Math.abs(c.slip)>3 && c.v>12);
-        run(c,180);
-        assert(!c.drifting && Math.abs(c.slip)<.01 && Math.abs(c.yaw)<.01 && !c.wheelspin);
+// Full throttle on dry pavement must never trigger the old automatic
+// power slide, even if a steering key stays down for several seconds.
+for(const v of [15,18,25,30])for(const side of ['left','right']){
+    const c=carAt(v);
+    for(let i=0;i<225;i++){
+        run(c,1,'gas',side);
+        assert(!c.drifting && !c.skid && !c.wheelspin);
     }
-    engine.dispose();
+    assert(Math.abs(c.angle)>.5 && c.v>v);
+    run(c,45,'gas');
+    assert(Math.abs(c.slip)<.01 && Math.abs(c.yaw)<.01);
 }
-console.log('Powered breakaway and lift recovery at 15–30 m/s passed');
+console.log('Full throttle turning and straightening at 15–30 m/s passed');

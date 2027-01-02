@@ -18,22 +18,22 @@ Street obstacles and traffic use approximate vertical clearances. Bridges, tunne
 
 [Keyboard handling](../keyboard.js) buffers short taps for one fixed step. If steering keys overlap, the newest direction wins. Reversing the steering command starts moving the wheels in the new direction on that step. Releasing both directions lets the rack center in at most seven steps. The [rack](../dynamics.js) allows finer adjustments at speed and more lock at low speed. The rendered wheels and Rapier use the same per-wheel Ackermann calculation.
 
-The throttle requests motor torque directly. The garage tune, reverse gear and hill gearing affect available torque. Changing direction while moving first applies the brakes. The foot brake takes priority at speed. At rest Shift + W holds the front brakes for a burnout. Space cuts drive torque and locks the rear axle while held.
+Rapier’s [vehicle controller](https://rapier.rs/docs/user_guides/javascript/vehicle_controller/) receives engine force at each driven rear wheel, steering at each front wheel and braking at the wheels in contact. The game specifies geometry, mass, motor force, brake strength and the keyboard inputs. Pitch and roll come from the terrain suspension, so the local chassis can rotate only around its vertical axis.
 
-The [rear axle](raycast.js) models the rotational inertia of the driven wheels and driveline. Available traction depends on suspension load, tire grip, surface and sideways motion at the axle. For small corrections the tires reserve some grip for cornering, even under full power. That share grows when the rear unloads over a crest or the road gets slippery. As the rear slip angle grows, the tires transition to sliding friction. The calculation uses wheel motion and grip, independent of how long a steering key has been held.
+For normal dry driving the native wheel friction, side stiffness, spring stiffness, travel, compression and relaxation are the values returned by a new Rapier wheel. Throttle and hill crests do not rewrite these values. The keyboard maps full steering to a speed-dependent angle using the wheelbase and a nominal 1 g bend. The wet skidpad scales the steering range and available drive and braking forces to 55%. Off-road surfaces, runoff, garage adjustments and wheel lift can reduce or change available traction.
 
-A low-speed hill aid improves longitudinal traction on loose slopes. Torque beyond the tire budget spins the rear tires. The axle applies its longitudinal impulse at ground level, leaving the engine to solve steering, braking, lateral grip and chassis rotation. On lift the motor stops driving, the wheels shed excess speed and lateral grip returns. The friction curve and tire coefficients are game approximations.
+Space engages the rear brakes and removes rear lateral resistance while held. Release restores the native rolling response. Shift brakes all four wheels. Shift + W at rest animates a burnout. The extra tread speed for a burnout or a jump is separate from Rapier’s drive force.
 
 The drift indicator uses measured sideslip and rear tire slip. It never sets wheel angles or throttle. Practice scoring counts only time spent sliding and links opposite slides across a neutral interval of up to 0.6 seconds.
 
 ## Tests
 
-- `node tests/bay-engines.mjs` checks Rapier, wheelspin, grip, contact resets, repeated origin shifts and emergency braking after impacts.
+- `node tests/bay-engines.mjs` compares the car with untouched Rapier wheels and checks grip, contact resets, repeated origin shifts and emergency braking after impacts.
 - `node tests/bay-jumps.mjs` checks a slow and fast crest, gravity, airborne controls, impact, reset and obstacle clearance. `node tests/bay-air-effects.mjs` checks smoke, tracks and sound.
 - `node tests/bay-turns.mjs` checks full circles in both directions on the proving ground, including the live radius readouts.
 - `node tests/bay-steering.mjs` checks overlapping keys, small steering corrections under power on dry pavement, wet pavement and a hill crest, direct control during slides, braking in turns, the slalom, lane changes and skidpads.
-- `node tests/bay-drift.mjs` checks power slides, recovery, wheel rotation, standing burnouts, tire marks, smoke and sound.
-- `node tests/bay-eight.mjs` drives three laps each at stock and 125% motor torque. The stock run uses a handbrake pull on approach to each crossing. The higher-torque run uses only W, A and D. The test measures actual drift time, track position, countersteering and speed across each change of side.
+- `node tests/bay-drift.mjs` checks handbrake slides, full-throttle stability, recovery, wheel rotation, standing burnouts, tire marks, smoke and sound.
+- `node tests/bay-eight.mjs` drives three laps each at stock and 125% motor torque. It follows the guide with W, A and D, checking speed, tracking error and unintended slides through both bends and every crossing.
 - `node tests/bay-practice.mjs` checks that the scoring panel reports the measured slides and resets after impacts.
 
 The [original experiments](../tools/vehicle-bench/README.md) provide historical comparisons and sources.

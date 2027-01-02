@@ -1,5 +1,5 @@
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
-import {catalog,defaults,fittings,labels,settings,setup,wingProfiles} from './parts.js';
+import {catalog,defaults,fittings,handlingVersion,labels,settings,setup,wingProfiles} from './parts.js';
 import {poseWheel} from './supercar.js';
 import {studio} from './studio.js';
 import {axle,halfTrack,radius} from './dynamics.js';
@@ -130,7 +130,7 @@ export class Tuning {
         let message='Changes discarded';
         if(save){
             this.saved={...this.draft};message='Build saved';
-            try{localStorage.setItem(storage,JSON.stringify(this.saved));}
+            try{localStorage.setItem(storage,JSON.stringify({...this.saved,handlingVersion}));}
             catch{message='Applied for this session';}
         }else this.fit(this.saved);
         this.active=false;this.world.scene.add(this.car);
@@ -154,18 +154,31 @@ export class Tuning {
         for(const button of el('departments').children)button.setAttribute('aria-pressed',button.dataset.key===key);
         el('previous').disabled=el('next').disabled=key==='setup';
         if(key==='setup'){
-            el('partName').textContent='Handling';el('partIndex').textContent='Stock · 100%';
+            el('partName').textContent='Handling';
+            const reset=document.createElement('button');
+            reset.className='resetHandling';
+            reset.textContent='Reset handling';
+            const update=()=>{
+                reset.disabled=Object.keys(setup).every(k=>this.draft[k]===defaults[k]);
+                el('partIndex').textContent=reset.disabled?'Stock · 100%':'Custom';
+            };
+            reset.onclick=()=>{
+                for(const k of Object.keys(setup))this.draft[k]=defaults[k];
+                this.category('setup');
+            };
             for(const [k,name] of Object.entries(setup)){
                 const label=document.createElement('label');
                 label.innerHTML=name+'<output>'+this.draft[k]+'%</output><input type="range" min="70" max="130" value="'+this.draft[k]+'">';
                 label.querySelector('input').oninput=e=>{
                     this.draft[k]=Number(e.target.value);label.querySelector('output').value=e.target.value+'%';
+                    update();
                 };
                 list.append(label);
             }
+            update();
             const tip=document.createElement('p');
-            tip.textContent='For drifting, try less grip and more steering lock. More torque helps break rear traction.';
-            list.append(tip);return;
+            tip.textContent='Reset handling keeps your paint and parts. Select Apply & drive to save.';
+            list.append(reset,tip);return;
         }
         const items=catalog[key];
         for(let i=-1;i<items.length;i++){

@@ -369,12 +369,15 @@ export function buildPart(key,index,paint,model){
 
 export const setup={grip:'Tire grip',steering:'Steering lock',power:'Motor torque'};
 export const defaults={model:1,...stock,grip:100,steering:100,power:100};
+// Keep appearance across controller changes. Old grip, lock and torque
+// multipliers were chosen for different tires and must be opted into again.
+export const handlingVersion=1;
 export function settings(raw){
     const values=sanitize(raw);
     values.model=raw?.model===0?0:1;
     for(const k of Object.keys(setup)){
-        const n=raw?.[k];
-        values[k]=Number.isInteger(n) && n>=70 && n<=130?n:100;
+        const n=raw?.handlingVersion===handlingVersion ? raw[k] : undefined;
+        values[k]=Number.isInteger(n) && n>=70 && n<=130?n:defaults[k];
     }
     return values;
 }

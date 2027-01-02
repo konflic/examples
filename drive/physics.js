@@ -8,7 +8,7 @@ export async function vehicle(){
     // The regular solver resets wheel history on its first car step.
     try{
         const probe=engine.step({v:0,u:0,yaw:0,reset:true});
-        if(!Number.isFinite(probe.v+probe.u+probe.yaw+probe.rim+probe.traction))throw Error('Vehicle initialization failed');
+        if(!Number.isFinite(probe.v+probe.u+probe.yaw+probe.traction))throw Error('Vehicle initialization failed');
     }catch(error){
         engine.dispose();
         throw error;

@@ -38,7 +38,14 @@ for(const car of starts){
 const car=spawn(roads);
 assert.equal(car.road.name,'California Street');
 const start=height(car.x,car.z);
-steps(car,900,'gas');
+// The old rear-axle torque model started smoking the tires around
+// tick 744 here even with all four wheels down and W as the only input.
+const laneX=car.x,laneZ=car.z,heading=car.angle;
+for(let i=0;i<900;i++){
+    steps(car,1,'gas');
+    assert(!car.drifting && !car.skid && !car.wheelspin,'uncommanded slip on California Street at '+i);
+}
+assert(Math.abs((car.x-laneX)*Math.cos(heading)+(car.z-laneZ)*Math.sin(heading))<.01);
 assert(car.v>30 && start-height(car.x,car.z)>20);
 const bridge=spawn(roads,-3301,-5640,-.09);
 assert.equal(bridge.road.name,'Golden Gate Bridge');

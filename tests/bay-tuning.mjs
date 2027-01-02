@@ -5,7 +5,7 @@ import {atWorkshop,garages} from '../drive/garages.js';
 import {unpack} from '../drive/supercar.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {catalog,buildPart,defaults,settings,labels,fittings} from '../drive/parts.js';
+import {catalog,buildPart,defaults,handlingVersion,settings,labels,fittings} from '../drive/parts.js';
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {dynamics} from '../drive/dynamics.js';
 
@@ -80,10 +80,11 @@ for(const key of Object.keys(labels)){
 }
 
 assert.deepEqual(settings(null),defaults);
-assert.deepEqual(settings({paint:202,grip:5,glass:-2,wheels:'a',power:true}),defaults);
+assert.deepEqual(settings({handlingVersion,paint:202,grip:5,glass:-2,wheels:'a',power:true}),defaults);
 assert.equal(defaults.model,1,'original coupe is the default');
 const build={model:0,paint:37,glass:13,wheels:25,spoiler:49,bumpers:40,graphics:22,power:127,grip:89,steering:111};
-assert.deepEqual(settings(JSON.parse(JSON.stringify(build))),build);
+assert.deepEqual(settings(build),{...build,grip:100,steering:100,power:100},'keep cosmetics but retire the previous tune');
+assert.deepEqual(settings(JSON.parse(JSON.stringify({...build,handlingVersion}))),build,'save new handling adjustments');
 const wheel=new T.BufferGeometry();
 const model={bodySurface,paint:new T.MeshPhongMaterial(),glass:new T.MeshPhongMaterial(),
     stockWing:new T.Group(),stockKit:new T.Group(),body:new T.Group(),wheels:Array.from({length:4},()=>new T.Mesh(wheel))};
@@ -108,8 +109,36 @@ function run(changes,steer=false){
     return c;
 }
 assert.ok(run({power:70}).v<run({power:130}).v);
-assert.ok(run({grip:70}).v<run({grip:130}).v);
+// A clean launch is motor limited. Compare grip while braking from
+// the same 20 m/s and check the migrated build behaves like stock.
+function brake(setup){
+    const c={...dynamics(),v:20,angle:0,setup};
+    for(let i=0;i<45;i++)solve(c,k=>k==='stop',0,1/90);
+    return c.v;
+}
+const stockSpeed=brake(defaults);
+assert.ok(brake({grip:70})>stockSpeed && brake({grip:130})<stockSpeed);
+assert.equal(brake(settings(build)),stockSpeed);
 assert.ok(run({steering:70},true).lock<run({steering:130},true).lock);
+
+// Replay both failing keyboard sequences from the dry brake strip.
+// The first build spun its rear wheels continuously. The second kept
+// rotating through 75 degrees after a 200 ms steering correction.
+function replay(grip,inputs){
+    const setup=settings({...build,grip,power:130,steering:130});
+    const c={...dynamics(),v:0,angle:0,setup};
+    for(const [ticks,gas,turn] of inputs)for(let i=0;i<ticks;i++){
+        solve(c,k=>k==='gas'?gas:k==='right'&&turn,0,1/90);
+        assert(!c.drifting && !c.skid && !c.wheelspin);
+    }
+    assert(Math.abs(c.yaw)<.001 && Math.abs(c.slip)<.001);
+    return c;
+}
+const straight=replay(70,[[720,true,false]]);
+assert(straight.v>30 && straight.angle===0);
+const corrected=replay(100,[[225,true,false],[90,false,false],[18,true,true],[180,true,false]]);
+assert(corrected.angle>0 && corrected.angle<.14);
+
 const coupe=JSON.parse(readFileSync(new URL('../drive/coupe.json',import.meta.url)));
 for(const name of ['wing.paint','wing.trim','paint','glass','led','lens','amber','seam',
     'cabin.leather','cabin.graphite','cabin.piping','cabin.suede','steer.rubber','steer.satin'])

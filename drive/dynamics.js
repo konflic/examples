@@ -1,7 +1,6 @@
 // Body axes point forward and right. Positive yaw turns right.
 // Distances are in metres, angles in radians and time in seconds.
 export const axle=1.39, halfTrack=.92, radius=.36;
-const unit=x=>Math.max(0,Math.min(1,x));
 
 export function dynamics(){
     return {steer:0,lock:0,yaw:0,slip:0,roll:0,pitch:0,load:0,braking:false,
@@ -12,19 +11,19 @@ export function dynamics(){
             grounded:true,travel:0,treadSpeed:0}))};
 }
 
-// The rack stop sets the walking-speed curb circle. Above ~4 m/s ease
-// off the lock with speed, independent of throttle and direction.
-export const steeringLock=v=>Math.min(.605,.62/(1+.0017*v*v));
+// A key gives no analogue feedback. Scale its travel with speed using
+// the bicycle model (tan steer = wheelbase / radius) for a 1 g bend.
+// Only the driver's input changes. Rapier determines the actual path.
+export const steeringLock=(v,surface=1)=>Math.min(.605,Math.atan2(2*axle*9.81*surface,v*v));
 
 export function steering(car,keys,dt){
     const direction=Number(keys('right'))-Number(keys('left'));
     // A keyboard is a spring-centred rack. A short press makes a fine
     // correction. A reversal takes ownership on the very next fixed step.
     if(direction*car.steer<0)car.steer=0;
-    const rate=direction ? 6-2*unit(Math.abs(car.v)/24) : 14;
+    const rate=direction ? 6 : 14;
     car.steer+=Math.sign(direction-car.steer)*Math.min(Math.abs(direction-car.steer),rate*dt);
-    const travel=car.steer*(.6+.4*car.steer*car.steer);
-    car.lock=travel*Math.min(.68,steeringLock(car.v)*(car.setup?.steering??100)/100);
+    car.lock=car.steer*Math.min(.68,steeringLock(car.v,car.surfaceGrip)*(car.setup?.steering??100)/100);
 }
 
 // Rapier and the wheel meshes use the same Ackermann

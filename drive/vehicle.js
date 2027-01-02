@@ -19,14 +19,14 @@ export function solver(engine){
         const power=(car.setup?.power??100)/100;
         const climb=unit((grade*throttle-.035)/.26)*unit((16-speed)/10);
         steering(car,keys,dt);
-        const gas=hand || (stop && !lineLock) ? 0 : throttle*power*(1+.34*climb)*(throttle<0?.75*unit(10+v):1);
-        // Keep the low-gear hill aid on loose ground longitudinal only.
-        // Turning grip must still reflect the surface under the car.
-        const bite=car.offroad ? 1+.5*climb/.55 : 1;
         const surface=(car.offroad?.55:car.runoff?.82:1)*(car.surfaceGrip??1);
-        const grip=surface*car.normal*(car.setup?.grip??100)/100;
-        const out=engine.step({gas,steer:car.lock,stop,hand,grip,bite,v,u:slip,yaw:car.yaw,contactMask,reset:previous!==car});
-        if(!Number.isFinite(out.v+out.u+out.yaw+out.rim+out.traction))throw Error('Invalid vehicle velocity');
+        const grip=(car.setup?.grip??100)/100;
+        // Loose surfaces transmit less drive force. Keep the low gear
+        // available on climbs without changing friction on paved hills.
+        const drive=surface+(1-surface)*climb;
+        const gas=hand || (stop && !lineLock) ? 0 : throttle*power*drive*(1+.34*climb)*(throttle<0?.75*unit(10+v):1);
+        const out=engine.step({gas,steer:car.lock,stop,hand,grip,surface,v,u:slip,yaw:car.yaw,contactMask,reset:previous!==car});
+        if(!Number.isFinite(out.v+out.u+out.yaw+out.traction))throw Error('Invalid vehicle velocity');
         previous=car;
         // The game uses a common drag law, grade force and hill hold.
         const drag=airborne ? 0 : resistance(speed,gas,stop,car.offroad);
@@ -48,9 +48,12 @@ export function solver(engine){
         const vf=out.u+axle*out.yaw,vr=out.u-axle*out.yaw;
         car.frontSlip=contactMask&3 ? Math.atan2(vf*Math.cos(car.lock)-car.v*Math.sin(car.lock),Math.max(speed,3)) : 0;
         car.rearSlip=contactMask&12 ? Math.atan2(vr,Math.max(speed,3)) : 0;
-        const spin=out.rim-out.v;
-        car.wheelspin=!hand && Math.abs(spin)>.01 ? spin : 0;
-        car.slipPower=contactMask&12 ? Math.abs(out.traction*(hand?v:car.wheelspin))+Math.abs(ay*vr) : 0;
+        // Cosmetic wheel speed never feeds an impulse back into the chassis.
+        if(lineLock || !(contactMask&12))car.wheelspin=gas*24;
+        else if(car.offroad)car.wheelspin=gas*4;
+        else car.wheelspin=0;
+        const scrub=lineLock?Math.abs(gas*car.wheelspin)*6.25:Math.abs(out.traction*(hand?v:car.wheelspin));
+        car.slipPower=contactMask&12 ? scrub+Math.abs(ay*vr) : 0;
         const slide=unit((Math.abs(car.rearSlip)-.095)/.31);
         car.skid=contactMask&12 ? Math.max(unit((Math.hypot(v,slip)-2)/5)*Math.max(slide,car.handbrake),unit((Math.abs(car.wheelspin)-1.5)/12)) : 0;
         car.drifting=drifting(car);

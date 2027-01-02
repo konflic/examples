@@ -25,8 +25,8 @@ for(const contactMask of [3,12]){
     const a=engine.step({reset:true,v:20,gas:1,steer:.25,contactMask});
     assert.equal(a.contacts,2);
     if(contactMask===3){
-        assert(a.yaw>0 && a.rim>a.v);
-        assert.equal(a.traction,0);
+        assert(a.yaw>0 && a.v<=20);
+        close(a.traction,0);
     }else{
         close(a.yaw,0);
         assert(a.traction>0 && a.v>20);
@@ -41,7 +41,7 @@ for(const contactMask of [3,12]){
     close(a.v*Math.sin(t)+a.u*Math.cos(t),-3);
     close(a.yaw,yaw);
     assert.equal(a.contacts,0);
-    assert.equal(a.traction,0);
+    close(a.traction,0);
 }
 
 {
@@ -78,6 +78,7 @@ for(const contactMask of [3,12]){
             if(command==='stop')assert(car.wheels.every(w=>w.treadSpeed===0));
             if(command==='handbrake')assert.equal(car.wheels[2].treadSpeed,0);
         }else if(airborne){
+            assert.equal(car.wheelspin,0,'no free-spinning tread on landing');
             assert.equal(car.airTime,0);
             assert(verticalSpeed<0 && car.landingSpeed>0);
             close(car.landingSpeed,-verticalSpeed,.15);

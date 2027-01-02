@@ -124,6 +124,9 @@ export function suspend(car,height,dt){
         w.travel=clamp(delta*up,-droop,compression);
         if(w.grounded)mask|=1<<i;
     }
+    // Discard free-spinning tread speed on contact. It must not trigger
+    // a skid or a burst of tire noise on a straight landing.
+    if(!(car.contactMask&12) && (mask&12))car.wheelspin=0;
     car.contactMask=mask;
     // A nose or tail strike also starts landing. Restore angular damping
     // even if the bumper holds the closest wheel clear for a few ticks.
