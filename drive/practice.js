@@ -1,4 +1,3 @@
-import {comparison} from './compare.js';
 import {initialStation} from './cities.js';
 import {stations,slalom,gates,guideX,eightPoint} from './proving-ground.js';
 
@@ -11,11 +10,32 @@ const tips=['Reach 60 mph with W. Hold Shift to measure braking distance.',
     'At 35 mph, turn and tap Space.\nRelease Space and countersteer.',
     'At 30 mph, steer left into the bend.\nCountersteer and feather W.'];
 
+// Fit a circle to the last 0.4 seconds of motion. A steering angle or
+// chassis yaw rate alone would overstate the turn while sliding.
+function radii(a,b,car){
+    const u=a.x-car.x,v=a.z-car.z,p=b.x-car.x,q=b.z-car.z;
+    const det=2*(u*q-v*p);
+    if(Math.abs(det)<1e-7)return null;
+    const d=u*u+v*v,e=p*p+q*q;
+    const x=(d*q-e*v)/det,z=(e*u-d*p)/det;
+    const center=Math.hypot(x,z);
+    if(center>200)return null;
+    const c=Math.cos(car.angle),s=Math.sin(car.angle);
+    const edge=w=>{
+        const side=Math.sign(w.x)*.125; // Half the stock front tire width
+        const angle=car.angle+w.angle;
+        return Math.hypot(w.x*c-w.z*s+side*Math.cos(angle)-x,
+            w.x*s+w.z*c+side*Math.sin(angle)-z);
+    };
+    return {center,outer:Math.max(edge(car.wheels[0]),edge(car.wheels[1]))};
+}
+
 // Score the actual trajectory between fixed steps, including the side on
 // which each cone was passed. Driving around the slalom is not a clean run.
 export class Run {
     speed=0;side=0;lateral=0;time=0;distance=0;
     gate=0;missed=0;peaks=[0,0];
+    arc=[];turn=null;sample=0;
     driftTicks=0;peakAngle=0;gap=0;link=null;
     constructor(index){
         this.index=index;
@@ -26,6 +46,19 @@ export class Run {
         const ay=((slip-this.side)*90+v*yaw)/9.81;
         this.lateral+=.13*((hit?0:ay)-this.lateral);
         this.side=slip;
+        if(this.index===3){
+            if(hit || speed<.5 || car.airborne){
+                this.arc.length=this.sample=0;
+                this.turn=null;
+            }else if(++this.sample===9){
+                this.sample=0;
+                if(this.arc.length===4){
+                    this.turn=radii(this.arc[0],this.arc[2],car);
+                    this.arc.shift();
+                }
+                this.arc.push({x,z});
+            }
+        }
         if(!this.done){
             if(this.index===0){
                 if(this.time || speed>.01)this.time+=1/90;
@@ -127,7 +160,7 @@ function diagram(c){
 }
 
 export class Practice {
-    constructor(world,atlas,relocate,pause,change){
+    constructor(world,atlas,relocate){
         this.roads=world.roads;this.relocate=relocate;
         atlas.overlay=diagram;
         el('telemetry').hidden=el('stations').hidden=false;
@@ -142,27 +175,23 @@ export class Practice {
         const reset=document.createElement('button');
         reset.textContent='R · Reset';reset.onclick=()=>this.restart();
         el('stations').append(reset);
-        const compare=comparison(change);
-        el('compare').onclick=()=>{
-            pause();
-            compare();
-        };
         this.begin(initialStation);
     }
     begin(index){
         this.run=new Run(index);
+        el('turnReadings').hidden=index!==3;
         this.buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
         el('district').value=String(index);
         this.roads.resetCones();
     }
-    restart(index=this.run.index,keepPaused=false){
+    restart(index=this.run.index){
         if(index!==this.run.index){
             const url=new URL(location.href);
             url.searchParams.set('station',index+1);
             history.replaceState(history.state,'',url);
         }
         this.begin(index);
-        this.relocate(...stations[index].spawn,false,keepPaused);
+        this.relocate(...stations[index].spawn);
     }
     step(car,keys,hit){
         this.run.step(car,keys,hit);
@@ -173,6 +202,11 @@ export class Practice {
         el('steerRead').textContent=(car.lock*deg).toFixed(1)+'°';
         el('yawRead').textContent=(car.yaw*deg).toFixed(1)+'°/s';
         el('gRead').textContent=Math.abs(this.run.lateral).toFixed(2)+' g';
+        if(this.run.index===3){
+            const turn=this.run.turn;
+            el('centerRead').textContent=turn?turn.center.toFixed(2)+' m':'—';
+            el('curbRead').textContent=turn?turn.outer.toFixed(2)+' m':'—';
+        }
         el('testGrip').textContent=(wet?'Wet · 55%':'Dry · 100%')+' grip';
         el('testGrip').classList.toggle('wet',wet);
         el('testResult').textContent=this.run.report(this.run.hits??this.roads.coneHits);

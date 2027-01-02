@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 if(!process.argv[2]){
     const {cities}=await import('../drive/cities.js');

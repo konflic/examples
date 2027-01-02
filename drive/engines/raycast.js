@@ -9,8 +9,8 @@ const limit=(v,m)=>Math.max(-m,Math.min(m,v));
 
 // Native raycast wheels infer rotation from road speed. Solve the rear
 // axle's excess tread speed separately, so torque beyond contact grip
-// spins the tires. Both engines get the same bounded longitudinal impulse
-// at the contact patch and solve lateral forces with the remaining grip.
+// spins the tires. Apply the bounded longitudinal impulse
+// at the contact patch and let Rapier solve lateral forces with the remaining grip.
 export function rearAxle(load,{gas,stop,hand,grip,bite,v,u,yaw,spin,sin,cos}){
     const mu=1.15*grip;
     const capacity=Math.max(0,load)*mu*(hand?1:bite);
@@ -23,7 +23,8 @@ export function rearAxle(load,{gas,stop,hand,grip,bite,v,u,yaw,spin,sin,cos}){
     // a larger fraction of the available grip on wet roads and crests.
     // Widen the stable range at speed. Once the rear steps out, the rolling
     // response fades smoothly and sliding friction takes over.
-    const onset=Math.max(.015,.0009*Math.abs(v));
+    const speed=Math.abs(v);
+    const onset=Math.max(.015,(.0009+.00002*Math.max(0,speed-25))*speed);
     const rolling=Math.tanh(side/.11)*Math.exp(-((slip/onset)**2));
     const corner=(.65+Math.max(0,1-grip))*rolling;
     const budget=capacity/Math.hypot(1,2.4*slip+corner);
@@ -42,9 +43,12 @@ export function rearAxle(load,{gas,stop,hand,grip,bite,v,u,yaw,spin,sin,cos}){
         impulse:{x:sin*impulse,y:0,z:cos*impulse}};
 }
 
-export function commands(i,load,{stop,hand,gas,grip,v,u,yaw,angles},rear){
+export function commands(i,load,{stop,hand,gas,grip,v,u,yaw,angles,contactMask=15},rear){
     const back=i>=2,steer=angles[i]??0;
-    const mu=back ? rear.mu : 1.15*grip;
+    if(!(contactMask & (1<<i)))return {brake:0,mu:0,steer};
+    // The undriven front tires set the steady cornering limit. Calibrate
+    // their lateral grip on the dry skidpad without adding motor torque.
+    const mu=back ? rear.mu : 1.23*grip;
     // The rear impulse already includes the handbrake. With line lock
     // only the front brakes are active.
     if(!stop || (back && (hand || gas)))return {brake:0,mu,steer};

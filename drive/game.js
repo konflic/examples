@@ -1,6 +1,6 @@
 import {selector} from './selector.js';
 import {circuit,practice,initialStation,region,sanFrancisco,destinations} from './cities.js';
-import {vehicle,engines,engineButtons,preference,remember} from './physics.js';
+import {vehicle} from './physics.js';
 import {supercar,poseWheel,finishCars} from './supercar.js';
 import {Tuning} from './tuning.js';
 import {circuits,timeLap,stopwatch} from './circuits.js';
@@ -48,10 +48,10 @@ if(practice){
     el('mapAll').textContent='Full course';
     el('map').setAttribute('aria-label','Open proving ground map');
     el('map').title='Proving ground map (M)';
-    el('workshopHint').textContent='Press 1–5 to change stations. R restarts your run. Compare runs the same tests with each physics engine.';
+    el('workshopHint').textContent='Press 1–5 to change stations. R restarts your run.';
 }
 const world=new World(), dialog=el('pauseMenu');
-let controller={},switching=false;
+let controller;
 const map=el('map').getContext('2d'), tach=el('tach').getContext('2d');
 const view=new T.PerspectiveCamera(57,1,.13,4500);
 let renderer,model,car,tuning,trip=0,mode=0,heading,noticeTimer,loaded=false;
@@ -62,70 +62,6 @@ function notify(msg){
     el('notice').textContent=msg;
     clearTimeout(noticeTimer);
     noticeTimer=setTimeout(()=>el('notice').textContent='',1450);
-}
-const engineMenus=[],quickEngine=el('testPhysics');
-const alternate=id=>id==='rapier'?'cannon':'rapier';
-const physicsFailure='Both physics engines failed. Reload the page to try again.';
-function showEngine(pending){
-    for(const render of engineMenus)render(controller.id,pending);
-    quickEngine.value=pending??controller.id;
-    quickEngine.disabled=Boolean(pending);
-}
-function engineStatus(message){
-    el('physicsStatus').textContent=el('pickerPhysicsStatus').textContent=message;
-    if(message)notify(message);
-}
-async function switchEngine(id,recovering=false){
-    if(switching)return;
-    engineStatus('');
-    if(controller.id===id)return;
-    switching=true;
-    showEngine(id);
-    // A location click may navigate before the new runtime finishes loading.
-    remember(id);
-    input.clear();silence();
-    try{
-        let next;
-        try{
-            next=await vehicle(id);
-        }catch(error){
-            if(controller.id)throw error;
-            console.warn(error);
-            const other=alternate(id);
-            try{next=await vehicle(other);}
-            catch(cause){throw Error('Both physics engines failed to load.',{cause});}
-            remember(other);
-            engineStatus('Could not load '+engines[id]+'. Using '+engines[other]+'.');
-        }
-        const solve=next.solve;
-        next.solve=(car,keys,grade,dt)=>{
-            try{
-                solve(car,keys,grade,dt);
-                recovering=false;
-            }catch(error){
-                console.error(error);
-                if(recovering)return stopGame(physicsFailure);
-                switchEngine(alternate(next.id),true);
-            }
-        };
-        controller.dispose?.();
-        controller=next;
-        if(car){
-            car.solve=next.solve;
-            car.handbrake=car.wheelspin=car.skid=0;
-            if(practice)drives.restart(undefined,dialog.open);
-            notify(engines[next.id]+' physics');
-        }
-    }catch(error){
-        if(!controller.id)throw error;
-        console.error(error);
-        remember(controller.id);
-        if(recovering)stopGame(physicsFailure);
-        else engineStatus('Could not load '+engines[id]+'. Using '+engines[controller.id]+'.');
-    }finally{
-        switching=false;
-        showEngine();
-    }
 }
 function openShop(){
     if(dialog.open && (dialog.classList.contains('mapOnly') || dialog.classList.contains('picker')))showMap(false);
@@ -200,7 +136,7 @@ function reset(){
     tracks.prev=null;smoke.clearSmoke();tires?.silence();
     notify('Back on the road');
 }
-function relocate(x,z,angle,exact=false,keepPaused=false){
+function relocate(x,z,angle,exact=false){
     drives.clear();input.clear();
     silence();
     car=spawn(world.roads,x,z,angle);
@@ -209,23 +145,15 @@ function relocate(x,z,angle,exact=false,keepPaused=false){
     if(exact)Object.assign(car,{x,z,angle});
     heading=car.angle;trip=0;tracks.clearTracks();smoke.clearSmoke();
     if(world.traffic){world.traffic.cars.length=0;world.traffic.clock=0;world.traffic.time=0;}
-    if(!keepPaused)dialog.close();
-    else atlas.reset(false);
+    dialog.close();
     el('notice').textContent='';
     // The test course is always resident. A loading frame here would
-    // swallow the next key after switching engines or resetting a run.
+    // swallow the next key after resetting a run.
     if(!practice){loaded=false;el('loading').style.display='grid';}
     world.stream(car);
 }
 async function controls(catalog){
     selector(dialog,pause,index=>drives.restart(index));
-    for(const id of ['physics','startPhysics'])engineMenus.push(engineButtons(el(id),switchEngine));
-    for(const [id,name] of Object.entries(engines))quickEngine.add(new Option(name,id));
-    quickEngine.onchange=()=>{
-        quickEngine.blur();
-        switchEngine(quickEngine.value);
-    };
-    showEngine();
     atlas=new Atlas(el('city'),world,[
         ...(world.stations||[]).map(({spawn:[x,z]},i)=>({x,z,label:String(i+1),go:()=>drives.restart(i)})),
         ...circuits.map((course,i)=>({x:course.spawn[0],z:course.spawn[1],label:String(i+1),go:()=>drives.routing?drives.pick(...course.entry[0],110):relocate(...course.spawn)})),
@@ -233,7 +161,7 @@ async function controls(catalog){
     ],()=>car,(...args)=>drives.pick(...args));
     if(practice){
         const {Practice}=await import('./practice.js');
-        drives=new Practice(world,atlas,relocate,()=>{input.clear();silence();},switchEngine);
+        drives=new Practice(world,atlas,relocate);
     }else drives=new Drives(world,catalog,atlas,()=>car,relocate,notify);
     el('mapTitle').textContent=region.name;
     el('mapResume').onclick=el('mapExpand').onclick=toggleMap;
@@ -255,13 +183,7 @@ async function controls(catalog){
     }
     const actions={KeyT:openShop,KeyP:pause,KeyM:toggleMap,KeyV:sound,KeyC:camera,KeyR:reset};
     window.addEventListener('keydown',e=>{
-        if(e.ctrlKey||e.altKey||e.metaKey||!loaded||switching||el('comparison').open)return;
-        if(e.target===quickEngine){
-            if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Space'].includes(e.code))return;
-            // Driving after dismissing the dropdown must give Space back
-            // to the handbrake even if the engine selection didn't change.
-            if(bindings[e.code])quickEngine.blur();
-        }
+        if(e.ctrlKey||e.altKey||e.metaKey||!loaded)return;
         if(practice && !dialog.open && /^Digit[1-5]$/.test(e.code)){
             if(!e.repeat)drives.restart(Number(e.code.slice(-1))-1);
             return;
@@ -278,7 +200,7 @@ async function controls(catalog){
     window.addEventListener('keyup',e=>input.up(e.code));
     window.addEventListener('blur',()=>{
         input.clear();
-        if(loaded && !tuning.active && Math.hypot(car.v,car.slip)>.2 && !dialog.open && !el('comparison').open)pause();
+        if(loaded && !tuning.active && Math.hypot(car.v,car.slip)>.2 && !dialog.open)pause();
         silence();
     });
     el('customize').onclick=el('enterShop').onclick=openShop;
@@ -369,7 +291,8 @@ function hud(){
     el('speed').textContent=Math.round(mph);
     el('gear').textContent=car.v<-.05?'R':gear;
     if(mode===4)model.instruments(mph,rpm,car.v<-.05?'R':gear);
-    el('trip').textContent=!car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
+    el('trip').textContent=car.airTime>.08 ? 'AIR '+car.airTime.toFixed(1)+' S'
+        : !car.offroad && mph<3 && car.wheelspin>4 ? 'BURNOUT' : car.drifting
         ? 'DRIFT '+Math.round(Math.atan2(Math.abs(car.slip),car.v)*180/Math.PI)+'°'
         : (trip/1609.344).toFixed(1)+' MI';
     const c=tach;
@@ -412,13 +335,24 @@ function quarterAngle({x,y,z,angle}){
     if(!clear(angle+quarterSide*.93) && clear(angle-quarterSide*.93))quarterSide*=-1;
     return angle+quarterSide*.93;
 }
+const shadowFrame=new T.Quaternion(),shadowEuler=new T.Euler();
 function position(dt){
     const {x,z,angle,v}=car,h=(u,w)=>world.drivingHeight(u,w,car);
     const {y,grade,roll,travel,lift:bodyLift}=playerContact(car,world.drivingHeight);
-    model.position.set(x,y,z);model.rotation.set(grade,-angle,roll,'YXZ');
-    model.body.position.y=bodyLift;
+    model.position.set(x,y+bodyLift,z);
+    model.rotation.set(grade+car.pitch,-angle,roll+car.roll,'YXZ');
+    // Keep the soft contact shadow on the pavement, even with the
+    // optional dynamic shadow pass disabled.
+    const shadow=model.shadow;
+    shadowFrame.copy(model.quaternion).invert();
+    shadow.quaternion.setFromEuler(shadowEuler.set(grade,-angle,roll,'YXZ'));
+    shadow.position.set(.24,.055,.27).applyQuaternion(shadow.quaternion);
+    shadow.position.y-=bodyLift;
+    shadow.position.applyQuaternion(shadowFrame);
+    shadow.quaternion.premultiply(shadowFrame);
+    shadow.rotateX(-Math.PI/2);
+    shadow.material.opacity=(world.lighting.options.shadows?.47:1)/(1+car.altitude*1.6);
     if(model.steering)model.steering.rotation.z=-car.lock*9;
-    model.body.rotation.set(car.pitch,0,car.roll);
     for(let i=0;i<4;i++){
         const w=car.wheels[i];
         poseWheel(model,i,w.x,radius,w.z,w.spin,w.angle);
@@ -455,7 +389,7 @@ function position(dt){
     const horizon=car.suspension?.view??{grade,roll};
     const slope=horizon.grade*Math.cos(a-angle)+horizon.roll*Math.sin(a-angle);
     const X=x-Math.sin(a)*distance,Z=z+Math.cos(a)*distance;
-    view.position.set(X,Math.max(h(X,Z)+1.2,y+car.heave+lift-Math.tan(slope)*distance),Z);
+    view.position.set(X,Math.max(h(X,Z)+1.2,model.position.y+lift-Math.tan(slope)*distance),Z);
     const pitch=mode!==1 && distance<(inside?6.6:reach) ? Math.atan2(lift-1,distance+2) : [inside?.21:.175,.105,.27,.15][mode];
     view.rotation.set(slope-pitch,-a,0,'YXZ');
     view.fov=Math.max(57,Math.min(96,80/view.aspect**.6))+Math.abs(v)*.16;
@@ -495,14 +429,19 @@ function frame(time){
         if(inFlight<2 && tuning.draw(renderer,dt))trackFrame();
         return;
     }
-    if(dialog.open||switching||el('comparison').open){sample=frames=0;return;}
+    if(dialog.open){sample=frames=0;return;}
     world.transit?.update(car,world.height,world.traffic.time,!!drives.race);
     elapsed+=dt;
     while(elapsed>=1/90){
         if(!drives.race)world.traffic?.step(car,1/90);
         const hold=drives.trial && !drives.trial.elapsed && !(drives.lap>1) && !pressed('gas') && !pressed('reverse');
-        const hit=drive(car,hold?standingBrake:pressed,world.roads,world.drivingHeight,1/90);
-        if(switching || stopped){elapsed=0;return;}
+        let hit;
+        try{
+            hit=drive(car,hold?standingBrake:pressed,world.roads,world.drivingHeight,1/90);
+        }catch(error){
+            console.error(error);
+            return stopGame('The driving simulation stopped. Retry to restart your drive.');
+        }
         if(hit)notify('Impact');
         if(practice)drives.step(car,pressed,hit);
         else if(drives.race)drives.step(car,1/90);
@@ -511,7 +450,8 @@ function frame(time){
         smoke.step(car,world.drivingHeight,1/90);
         world.debris.step(1/90);
         const edge=Math.max(Math.abs(car.x),Math.abs(car.z));
-        if(edge>8120 || (car.offroad && (world.drivingHeight(car.x,car.z)<-.38 || world.wet(car.x,car.z)))){
+        if(edge>8120 || (car.offroad && (!car.airborne || car.bodyY<=-.31) &&
+            (world.drivingHeight(car.x,car.z)<-.38 || world.wet(car.x,car.z)))){
             if(edge>8120)relocate(...home);
             else reset();
             notify(edge>8120?'Map boundary · Returning to the start':'In the water · Back on the road');
@@ -567,6 +507,11 @@ function stopGame(message){
     el('retry').hidden=false;
     el('loading').style.display='grid';
     el('retry').focus();
+    controller?.dispose();
+}
+async function loadController(){
+    controller=await vehicle();
+    if(stopped)controller.dispose();
 }
 async function start(){
     if(!isSecureContext)return stopGame('WebGPU requires a secure connection. Open Bay Drive over HTTPS or on localhost.');
@@ -588,7 +533,7 @@ async function start(){
         return stopGame('Could not start WebGPU. Check that hardware acceleration is enabled and your graphics driver is up to date.');
     }
     if(stopped)return;
-    const [,gt,sport]=await Promise.all([world.init(),supercar(world.scene),coupe(world.scene),switchEngine(preference())]);
+    const [,gt,sport]=await Promise.all([world.init(),supercar(world.scene),coupe(world.scene),loadController()]);
     if(stopped)return;
     finishCars([gt,sport]);
     world.scene.add(tracks,smoke);

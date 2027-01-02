@@ -9,7 +9,7 @@ import {catalog,buildPart,defaults,settings,labels,fittings} from '../drive/part
 import * as T from '../vendor/three-0.187.0/three.webgpu.js';
 import {dynamics} from '../drive/dynamics.js';
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 assert.equal(atWorkshop({}),false);
 for(const garage of garages){

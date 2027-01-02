@@ -19,10 +19,6 @@ function node(){
     };
 }
 const elements={};
-const listeners={},saved=new Map();
-globalThis.window={addEventListener:(name,fn)=>listeners[name]=fn};
-globalThis.localStorage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
-globalThis.Option=class {constructor(label,value){this.label=label;this.value=value;}};
 globalThis.document={
     body:node(),createElement:node,createElementNS:node,
     getElementById:id=>elements[id]??=node()
@@ -42,26 +38,8 @@ await import('../drive/start.js');
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(document.body.children[0],elements.picker);
 assert.deepEqual(requests,['drive/rings.json']);
-assert.deepEqual(elements.startPhysics.children.map(o=>o.value),['rapier','cannon']);
-const active=()=>elements.startPhysics.children.filter(o=>o['aria-pressed']==='true').map(o=>o.value);
-assert.deepEqual(active(),['rapier']);
-const {preference,remember,vehicle}=await import('../drive/physics.js');
-for(const id of ['bay','jolt','toString']){
-    saved.set('bay-drive.physics.v1',id);
-    assert.equal(preference(),'rapier','Stale selections should default to Rapier');
-    listeners.pageshow();
-    assert.deepEqual(active(),['rapier']);
-    await assert.rejects(vehicle(id),/Unknown vehicle controller/);
-}
-for(const button of elements.startPhysics.children){
-    button.onclick();
-    assert.deepEqual(active(),[button.value]);
-    assert.equal(preference(),button.value);
-}
-remember('rapier');
-listeners.pageshow();
-assert.deepEqual(active(),['rapier'],'Back should restore the latest engine selection');
-assert.deepEqual(requests,['drive/rings.json'],'Choosing an engine must not load a world');
+assert.equal(elements.picker.role,'main');
+assert.doesNotMatch(file('bay-drive.html').toString(),/id="(?:enginePicker|physics|startPhysics|testPhysics|compare|comparison)"/);
 for(const button of elements.freeDrive.children){
     assert(file(button.children[0].src).length>0,'Missing city preview');
     button.onclick();
@@ -96,4 +74,4 @@ for(const id of [...ids,'','unknown','toString']){
     assert.equal(route.circuit,Object.hasOwn(venues,id));
     assert.equal(route.initialStation,id==='proving'?2:0);
 }
-console.log('Desktop launch, engine selection, city previews, circuit and proving ground links passed');
+console.log('Desktop launch, city previews, circuit and proving ground links passed');

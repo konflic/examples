@@ -71,7 +71,7 @@ const {World}=await import('../drive/world.js');
 const {spawn,drive,network}=await import('../drive/roads.js');
 const {Run}=await import('../drive/practice.js');
 const {guideX}=await import('../drive/proving-ground.js');
-const {vehicle,engines}=await import('../drive/physics.js');
+const {vehicle}=await import('../drive/physics.js');
 const {measure}=await import('../drive/handling-test.js');
 const context=new Proxy({},{get:(target,k)=>target[k]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>context})};
@@ -144,9 +144,10 @@ const flat=()=>2;
 // rear axle the car used to start rotating *after* the wheels centred.
 function corrections(solve){
     const crest=(x,z)=>Math.abs(z)<10 ? -z*z/1000 : (50-10*Math.abs(z))/500;
-    for(const [speed,power,grip,ticks,road] of [
+    for(const [speed,power,grip,ticks,road,fromCoast] of [
         [50,100,1,5,crest], [60,125,1,4,flat], [35,100,.8,9,flat],
-        [85,100,.55,9,flat], [70,125,.55,18,flat], [90,100,1,14,flat]
+        [85,100,.55,9,flat], [70,125,.55,18,flat], [90,100,1,14,flat],
+        [110,100,1,18,flat,true]
     ])for(const side of ['KeyA','KeyD']){
         const car=Object.assign(spawn(pad,0,speed*mph,0),{solve,v:speed*mph,setup:{power},surfaceGrip:grip});
         const kb=keyboard(),sign=side==='KeyD'?1:-1;
@@ -156,8 +157,9 @@ function corrections(solve){
             assert(!car.drifting && Math.abs(car.rearSlip)<.075 && Math.abs(Math.atan2(car.slip,car.v))<.09,
                 'unexpected slide at '+[speed,power,grip,ticks,side]);
         };
-        kb.down('KeyW');
+        if(!fromCoast)kb.down('KeyW');
         for(let i=0;i<90 && car.z>4;i++)step();
+        if(fromCoast)kb.down('KeyW');
         kb.down(side);
         for(let i=0;i<ticks;i++)step();
         assert(sign*car.lock>0 && sign*car.yaw>0);
@@ -179,7 +181,7 @@ function rack(solve){
         solve(parking,right,0,dt);
     }
     const diameter=2*Math.hypot(axle+parking.slip/parking.yaw,parking.v/parking.yaw+halfTrack);
-    console.log('Full-lock turning diameter (m)',diameter.toFixed(2));
+    console.log('Outside front wheel center diameter (m)',diameter.toFixed(2));
     assert(diameter>10 && diameter<12);
     let prior=Infinity;
     for(const speed of [10,40,70]){
@@ -269,8 +271,8 @@ function sustain(solve,turn,counter){
     assert(!car.drifting && Math.abs(car.yaw)<.03 && Math.abs(car.slip)<.1);
 }
 
-for(const id of Object.keys(engines)){
-    const engine=await vehicle(id);
+{
+    const engine=await vehicle();
     try{
         corrections(engine.solve);
         rack(engine.solve);
@@ -294,19 +296,19 @@ for(const id of Object.keys(engines)){
         const dry=circle(engine.solve,145,40),wet=circle(engine.solve,-75,30);
         assert(Math.abs(dry-.8)<.06 && Math.abs(wet-.45)<.04);
         assert.equal(circle(engine.solve,-75,40),null,'40 mph should exceed wet grip');
-        console.log(id,'25 mph slalom / 40 mph lane change (s)',weave,change,
+        console.log(engine.id,'25 mph slalom / 40 mph lane change (s)',weave,change,
             '40 mph dry / 30 mph wet circle (mean g)',dry.toFixed(2),wet.toFixed(2));
     }finally{
         engine.dispose?.();
     }
-    // The Compare dialog runs independent, untuned trials using this same path.
-    const m=await measure(id);
-    assert(m.turn>0 && m.turn<.13 && m.reversal>.05 && m.reversal<.22);
+    // Repeat with a fresh car and stock tuning.
+    const m=await measure();
+    assert(m.turn>0 && m.turn<.055 && m.reversal>.05 && m.reversal<.14);
     assert(m.dry>41 && m.dry<52 && m.wet>m.dry*1.35);
     assert(m.acceleration>4 && m.acceleration<7);
-    assert(m.corner>8 && m.corner<30,'20 mph full-power corner space');
+    assert(m.corner>8 && m.corner<21,'20 mph full-power corner space');
     assert(m.samples.length===163 && m.samples.every(Number.isFinite) && Math.abs(m.samples.at(-1))<.2);
-    console.log(id,'0–60 mph (s), 70–0 mph dry/wet (m), 90° turn (m), turn/reversal (ms)',
+    console.log(engine.id,'0–60 mph (s), 70–0 mph dry/wet (m), 90° turn (m), turn/reversal (ms)',
         m.acceleration.toFixed(2),m.dry.toFixed(1),m.wet.toFixed(1),m.corner.toFixed(1),
         Math.round(1000*m.turn),Math.round(1000*m.reversal));
 }

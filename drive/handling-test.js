@@ -8,9 +8,9 @@ const fullRight=k=>k==='gas'||k==='right';
 
 // Open-loop inputs, no driving AI or teleporting during a measurement.
 // Use a separate flat strip so the player's tune, cones, current speed
-// and tire history cannot affect the comparison.
-export async function measure(id){
-    const engine=await vehicle(id);
+// and tire history cannot affect the measurement.
+export async function measure(){
+    const engine=await vehicle();
     const roads=network([['Test surface',2,150,1,0,0,0,1000,0,-4500]]);
     const start=(speed=0,grip=1)=>Object.assign(spawn(roads,0,0,0),{
         solve:engine.solve,v:speed*mph,surfaceGrip:grip

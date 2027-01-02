@@ -29,7 +29,7 @@ structures(roads,ground);
 // localStorage identifier for each event when the reference time changes.
 const outputFile=dest??new URL('../'+mapFolder+'races.json',import.meta.url);
 const catalog=JSON.parse(readFileSync(file??outputFile));
-const controller=await vehicle('rapier');
+const controller=await vehicle();
 function run(track,pace,lookAhead=6.6,lane=0){
     const start=track.point(0),angle=Math.atan2(start.dx,-start.dz);
     const car=Object.assign(spawn(roads,start.x,start.z,angle),start,{angle,solve:controller.solve});

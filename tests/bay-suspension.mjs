@@ -4,7 +4,7 @@ import {drive,network,spawn} from '../drive/roads.js';
 import {suspend} from '../drive/suspension.js';
 import {playerContact} from '../drive/road-contact.js';
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 const roads=network([['Test road',2,100,0,0,0,0,2000,0,-2000]]);
 const car=spawn(roads,0,0,0);

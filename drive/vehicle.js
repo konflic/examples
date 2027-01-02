@@ -3,17 +3,18 @@ import {axle,steering,drifting,resistance} from './dynamics.js';
 const limit=(v,m)=>Math.max(-m,Math.min(m,v));
 const unit=v=>Math.max(0,Math.min(1,v));
 
-// The raycast cars run on their own local tangent plane. The game resolves
+// Rapier runs on a local tangent plane. The game resolves
 // walls, traffic and terrain. Feed those velocity changes back before the
 // next step so a collision or a hill affects the engine's next tire solve.
 export function solver(engine){
     let previous;
     return (car,keys,grade,dt)=>{
-        const {v,slip}=car,speed=Math.abs(v);
+        const {v,slip,contactMask}=car,speed=Math.abs(v);
+        const airborne=!contactMask;
         const throttle=Number(keys('gas'))-Number(keys('reverse'));
         const hand=keys('handbrake'),foot=keys('stop');
         car.handbrake=Number(hand);
-        const lineLock=foot && throttle>0 && v>=-.15 && Math.hypot(v,slip)<.5 && !hand;
+        const lineLock=!airborne && foot && throttle>0 && v>=-.15 && Math.hypot(v,slip)<.5 && !hand;
         const stop=foot || throttle*v<-.08;
         const power=(car.setup?.power??100)/100;
         const climb=unit((grade*throttle-.035)/.26)*unit((16-speed)/10);
@@ -24,18 +25,18 @@ export function solver(engine){
         const bite=car.offroad ? 1+.5*climb/.55 : 1;
         const surface=(car.offroad?.55:car.runoff?.82:1)*(car.surfaceGrip??1);
         const grip=surface*car.normal*(car.setup?.grip??100)/100;
-        const out=engine.step({gas,steer:car.lock,stop,hand,grip,bite,v,u:slip,yaw:car.yaw,reset:previous!==car});
+        const out=engine.step({gas,steer:car.lock,stop,hand,grip,bite,v,u:slip,yaw:car.yaw,contactMask,reset:previous!==car});
         if(!Number.isFinite(out.v+out.u+out.yaw+out.rim+out.traction))throw Error('Invalid vehicle velocity');
         previous=car;
         // The game uses a common drag law, grade force and hill hold.
-        const drag=resistance(speed,gas,stop,car.offroad);
-        const forward=out.v-9.81*grade/Math.hypot(1,grade)*dt;
+        const drag=airborne ? 0 : resistance(speed,gas,stop,car.offroad);
+        const forward=airborne ? out.v : out.v-9.81*grade/Math.hypot(1,grade)*dt;
         car.v=Math.sign(forward)*Math.max(0,Math.abs(forward)-drag*dt);
-        if(lineLock || (stop && (car.v*v<=0 || Math.abs(car.v)<.08)) ||
-            (!gas && speed<.02 && Math.abs(grade)<.12))car.v=0;
+        if(!airborne && (lineLock || (stop && (car.v*v<=0 || Math.abs(car.v)<.08)) ||
+            (!gas && speed<.02 && Math.abs(grade)<.12)))car.v=0;
         car.slip=out.u;
         car.yaw=out.yaw;
-        if(lineLock || (!gas && Math.hypot(car.v,car.slip)<(stop?.08:.025)))car.v=car.slip=car.yaw=0;
+        if(!airborne && (lineLock || (!gas && Math.hypot(car.v,car.slip)<(stop?.08:.025))))car.v=car.slip=car.yaw=0;
         car.angle+=car.yaw*dt;
         // Resolve body accelerations in the rotating frame for the shared
         // suspension, tire sounds, spinning rims, skid marks and smoke.
@@ -45,13 +46,13 @@ export function solver(engine){
         car.load+=(limit(ax*.018,.21)-car.load)*(1-Math.exp(-dt*9));
         car.braking=stop||hand;
         const vf=out.u+axle*out.yaw,vr=out.u-axle*out.yaw;
-        car.frontSlip=Math.atan2(vf*Math.cos(car.lock)-car.v*Math.sin(car.lock),Math.max(speed,3));
-        car.rearSlip=Math.atan2(vr,Math.max(speed,3));
+        car.frontSlip=contactMask&3 ? Math.atan2(vf*Math.cos(car.lock)-car.v*Math.sin(car.lock),Math.max(speed,3)) : 0;
+        car.rearSlip=contactMask&12 ? Math.atan2(vr,Math.max(speed,3)) : 0;
         const spin=out.rim-out.v;
         car.wheelspin=!hand && Math.abs(spin)>.01 ? spin : 0;
-        car.slipPower=Math.abs(out.traction*(hand?v:car.wheelspin))+Math.abs(ay*vr);
+        car.slipPower=contactMask&12 ? Math.abs(out.traction*(hand?v:car.wheelspin))+Math.abs(ay*vr) : 0;
         const slide=unit((Math.abs(car.rearSlip)-.095)/.31);
-        car.skid=Math.max(unit((Math.hypot(v,slip)-2)/5)*Math.max(slide,car.handbrake),unit((Math.abs(car.wheelspin)-1.5)/12));
+        car.skid=contactMask&12 ? Math.max(unit((Math.hypot(v,slip)-2)/5)*Math.max(slide,car.handbrake),unit((Math.abs(car.wheelspin)-1.5)/12)) : 0;
         car.drifting=drifting(car);
     };
 }

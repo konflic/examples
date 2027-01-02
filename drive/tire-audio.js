@@ -1,17 +1,23 @@
 const unit=x=>Math.min(1,Math.max(0,x));
 
+function contactFraction(car,i){
+    if(car.airborne)return 0;
+    return (Number(car.wheels?.[i]?.grounded!==false)+Number(car.wheels?.[i+1]?.grounded!==false))/2;
+}
+
 // Slip angles come from the tire force calculation. Front scrub is softer
 // than a sliding driven axle. A locked or spinning tire also slips lengthwise.
 export function tireMix(car){
+    const frontContact=contactFraction(car,0),rearContact=contactFraction(car,2);
     // At a standing burnout the chassis is still, but the road is moving
     // briskly relative to the tread. Keep a locked, parked car silent.
-    const speed=Math.hypot(car.v,car.slip,car.wheelspin);
+    const speed=Math.hypot(car.v,car.slip,rearContact*car.wheelspin);
     const pace=unit(speed/42);
     const rolling=car.offroad?0:unit((speed-2)/5);
-    const front=unit((Math.abs(car.frontSlip)-.095)/.24);
-    const rear=unit((Math.abs(car.rearSlip)-.075)/.33);
-    const spin=unit((Math.abs(car.wheelspin)-.6)/12);
-    const lock=unit((car.handbrake-.09)/.8);
+    const front=frontContact*unit((Math.abs(car.frontSlip)-.095)/.24);
+    const rear=rearContact*unit((Math.abs(car.rearSlip)-.075)/.33);
+    const spin=rearContact*unit((Math.abs(car.wheelspin)-.6)/12);
+    const lock=rearContact*unit((car.handbrake-.09)/.8);
     const slip=unit(Math.hypot(rear,spin,lock,front*.62));
     const level=rolling*(.28+.72*Math.sqrt(pace));
     return {
@@ -61,6 +67,7 @@ export class TireAudio {
         }
     }
     update(car){
+        if(car.airborne){this.silence();return;}
         const mix=tireMix(car),now=this.audio.currentTime;
         this.filter.frequency.setTargetAtTime(mix.frequency,now,.04);
         this.slide.playbackRate.setTargetAtTime(mix.rate,now,.055);

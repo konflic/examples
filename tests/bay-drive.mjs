@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib';
 import {network,surface,parking,spawn as startCar,drive,chaseDistance,key} from '../drive/roads.js';
 import {goldenGate} from '../drive/bridge.js';
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 const spawn=(...args)=>({...startCar(...args),solve});
 const file=name=>readFileSync(new URL('../'+name,import.meta.url));

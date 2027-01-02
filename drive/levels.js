@@ -1,7 +1,7 @@
 import {approaches,extendDecks,separate,sinkTunnels} from './grades.js';
 import {sanFrancisco} from './cities.js';
 import {bayCrossing} from './bay-crossing.js';
-import {clamp,key,cell,index,network} from './roads.js';
+import {clamp,key,cell,index,network,collisionBottom} from './roads.js';
 import {locateGarage,garageHeight,garages} from './garages.js';
 
 // Keep an explicit profile per road. Terrain samples alone cannot distinguish
@@ -154,11 +154,14 @@ export function prepare(streets,[bridges,tunnels,rail,links=[],extra={}],ground)
 }
 
 export function boundaries(roads,car,segment){
+    // Enclosed levels keep their walls even if the wheels lift off a ramp.
+    // Testing a tall tunnel wall against a street above it would block traffic.
+    const bottom=car.garage || car.road?.tunnel ? car.y : collisionBottom(car);
     for(const b of roads.barriers?.get(key(cell(car.x),cell(car.z)))||[]){
         const dx=b.X-b.x,dz=b.Z-b.z;
         const t=clamp(((car.x-b.x)*dx+(car.z-b.z)*dz)/(dx*dx+dz*dz||1),0,1);
         const y=b.y+(b.Y-b.y)*t;
-        if(car.y>=y-1.6 && car.y<=y+b.top)segment(b.x,b.z,b.X,b.Z,b.r);
+        if(bottom>=y-1.6 && bottom<=y+b.top)segment(b.x,b.z,b.X,b.Z,b.r);
     }
 }
 

@@ -1,12 +1,29 @@
-# Comparing Bay Drive vehicle controllers
+# Bay Drive handling measurements
 
-## In-game comparison
+## Turning radius
 
-Open the [proving ground](../../../bay-drive.html?city=proving) and click **Compare** to measure Rapier and Cannon-es. Click an engine name in the results to drive it. The [test driver](../../handling-test.js) runs the production vehicle code at 90 Hz with stock tuning, a fresh car for each maneuver and no traffic or driver reaction time. Both [adapters](../../engines/README.md) receive the same steering and pedal inputs.
+Run `node tests/bay-turns.mjs` from the repository root. The test drives a full circle in each direction on the [dry skidpad](../../../bay-drive.html?city=proving&station=4) with the stock car at full steering lock. It pulses W to maintain speed and gives the car one second to settle before measuring. The center radius uses distance traveled divided by change in travel direction. The curb radius uses the swept width and depth of the outside front tire path, including half the stock tire width. These are physics measurements. Bodywork and wheel mesh offsets can differ.
+
+| Speed | Center radius | Outer tire radius | Lateral acceleration |
+| --- | ---: | ---: | ---: |
+| 2 mph | 4.20 m | 5.75 m | 0.02 g |
+| 10 mph | 4.28 m | 5.81 m | 0.48 g |
+| 20 mph | 8.45 m | 9.76 m | 0.97 g |
+| 30 mph | 18.97 m | 20.14 m | 0.97 g |
+| 40 mph | 33.01 m | 34.13 m | 0.99 g |
+| 47 mph | 45.10 m | 46.21 m | 1.00 g |
+
+[Ford’s Mustang specifications, page 17](https://resource.digitaldealer.com.au/pdf/196051578565543888c1e7d069238317.pdf#page=17) list an 11.5 m curb-to-curb turning diameter for the GT Fastback. Half that diameter gives a 5.75 m parking radius. [Car and Driver’s 2024 Mustang GT test](https://www.caranddriver.com/reviews/a44892132/2024-ford-mustang-gt-test/) measured 0.99 g on a 300 ft diameter skidpad (45.72 m radius). These two measurements guided calibration of low-speed steering lock and dry front tire grip. The game car has its own mass, geometry and tires.
+
+The in-game panel estimates the circle through three recent positions over 0.4 seconds. Measurements settle in a steady turn. A straight line, impact or stop clears the readings.
+
+## Steering response and braking
+
+The [test driver](../../handling-test.js) runs the production vehicle code at 90 Hz with stock tuning, a fresh car for each maneuver and no traffic or driver reaction time.
 
 The 90° test starts at 20 mph on dry pavement and holds W + D. It measures the forward displacement of the car's center until the direction of travel has changed by 90°. This accounts for a car sliding sideways while its nose already points down the new street.
 
-The steering test starts coasting at 40 mph. It holds right for 400 ms, left for 400 ms and releases for one second. Turn-in measures the time to reach 10°/s of yaw. Reversal measures the delay from pressing left to the car ceasing to rotate right. The chart measures how the chassis responds after a steering input. To see the commanded wheel angle during a drive, watch **Steer** on the proving ground. Each tick is about 11 ms.
+The steering test starts coasting at 40 mph. It holds right for 400 ms, left for 400 ms and releases for one second. Turn-in measures the time to reach 10°/s of yaw. Reversal measures the delay from pressing left to the car ceasing to rotate right. Stock turn-in takes about 44 ms, reversal 100 ms and the full-power 90° maneuver uses 20.3 m of forward space. To see the commanded wheel angle during a drive, watch **Steer** on the proving ground. Each tick is about 11 ms.
 
 For a braking reference, Car and Driver measured 70–0 mph in [153 ft (46.6 m) for the Mustang GT](https://www.caranddriver.com/reviews/a44892132/2024-ford-mustang-gt-test/) and [156 ft (47.5 m) for the GR86](https://www.caranddriver.com/reviews/a37322814/2022-toyota-gr86-drive/). The original stock car took just 32.3 m. These real-world figures guided dry brake force tuning. They do not validate steering feel or predict a specific production car's behavior. Wet tests simply scale tire grip to 55% and omit water depth and hydroplaning.
 
@@ -14,7 +31,7 @@ Run `node tests/bay-steering.mjs` from the repository root for driving checks an
 
 ## Original flat-road experiments
 
-These historical experiments compare isolated controllers before Bay Drive's drivetrain and steering changes. They include Jolt for reference. The game ships only Rapier and Cannon-es.
+These historical experiments compare isolated controllers before Bay Drive's drivetrain and steering changes. They include Jolt for reference. The game now ships only Rapier.
 
 **Jolt was the only third-party controller in this experiment to produce a standing burnout.** A custom tire callback made powered slides easier to initiate but also harder to recover from.
 
@@ -66,7 +83,7 @@ The [npm downloads API](https://github.com/npm/registry/blob/main/docs/download-
 
 ## Reproduce
 
-To reproduce the original experiments, copy this directory to a scratch location. Run the following in that copy with Node 24 and Chrome installed. Set the CHROME environment variable if its executable is elsewhere. The benchmark uses local modules routed into an isolated page. The game loads its own pinned copies on selection or comparison.
+To reproduce the original experiments, copy this directory to a scratch location. Run the following in that copy with Node 24 and Chrome installed. Set the CHROME environment variable if its executable is elsewhere. The benchmark uses local modules routed into an isolated page. The game loads a pinned copy of Rapier after location selection.
 
 ```sh
 npm install --prefix . --ignore-scripts --no-save cannon-es@0.20.0 @dimforge/rapier3d-compat@0.21.0 jolt-physics@1.1.2 playwright@1.66.1

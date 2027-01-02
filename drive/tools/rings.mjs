@@ -151,7 +151,7 @@ function benchmark(roads,track,pace){
 const output=new URL('../rings.json',import.meta.url);
 const refs=process.argv[2]?JSON.parse(readFileSync(process.argv[2])).features:null;
 const existing=refs?null:JSON.parse(readFileSync(output));
-const controller=await vehicle('rapier');
+const controller=await vehicle();
 const data=[];
 for(const [id,name,width] of circuits){
     const ref=refs?.find(r=>r.properties.Location===name) || existing?.find(r=>r.id===id);

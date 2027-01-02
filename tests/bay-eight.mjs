@@ -5,7 +5,7 @@ const {World}=await import('../drive/world.js');
 const {spawn,drive}=await import('../drive/roads.js');
 const {Run}=await import('../drive/practice.js');
 const {eightPoint,eightHalfWidth}=await import('../drive/proving-ground.js');
-const {vehicle,engines}=await import('../drive/physics.js');
+const {vehicle}=await import('../drive/physics.js');
 const context=new Proxy({},{get:(target,k)=>target[k]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>context})};
 const world=new World();
@@ -107,12 +107,12 @@ function lap(engine,power){
     assert(path[n].d>=finish && links.length===2*laps && !hold,engine.id+' incomplete figure eight');
     assert(bends.every(t=>t>=60),engine.id+' missed power slide in a bend '+bends);
     assert(counter>sliding*.15 && sliding>ticks*.15,engine.id+' insufficient drift or countersteer');
-    console.log(engines[engine.id],stock?'stock':'125% torque · W/A/D only',laps,'laps',links.join(', '),'mph',
+    console.log('Rapier',stock?'stock':'125% torque · W/A/D only',laps,'laps',links.join(', '),'mph',
         (100*sliding/ticks).toFixed(1)+'% drifting','max center error',worst.toFixed(2)+' m');
 }
 
-for(const id of Object.keys(engines)){
-    const engine=await vehicle(id);
+{
+    const engine=await vehicle();
     try{lap(engine,100);lap(engine,125);}
     finally{engine.dispose();}
 }

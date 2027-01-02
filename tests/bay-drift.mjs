@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {network,spawn,drive} from '../drive/roads.js';
 import {rollWheels,radius} from '../drive/dynamics.js';
-import {vehicle,engines} from '../drive/physics.js';
+import {vehicle} from '../drive/physics.js';
 import {Tracks} from '../drive/tracks.js';
 
 // A broad, level test surface without parked cars or intersections.
 const roads=network([['Test surface',2,200,0,0,0,0,1000,0,-2000]]);
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 const carAt=v=>({...spawn(roads,0,0,0),v,solve});
 const flat=()=>0;
 const run=(car,ticks,...keys)=>{
@@ -184,8 +184,8 @@ console.log('Line lock, tread speed, burnout smoke, tire patches and rolling rec
 
 // Power alone can break traction. On lift the tires must pull the car
 // straight with a centred rack, without another handbrake application.
-for(const id of Object.keys(engines)){
-    const engine=await vehicle(id);
+{
+    const engine=await vehicle();
     for(const v of [15,18,25,30])for(const side of ['left','right']){
         const c=Object.assign(carAt(v),{solve:engine.solve});
         run(c,225,'gas',side);

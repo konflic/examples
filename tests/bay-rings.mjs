@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 const catalog=JSON.parse(readFileSync(new URL('../drive/rings.json',import.meta.url)));
 const id=process.argv[2];

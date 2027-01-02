@@ -3,9 +3,8 @@ import {createEngine} from '../drive/engines/index.js';
 import {solver} from '../drive/vehicle.js';
 import {drive,network,spawn} from '../drive/roads.js';
 
-for(const id of ['unknown','bay','jolt'])await assert.rejects(createEngine(id),/Unknown vehicle engine/);
-for(const id of ['cannon','rapier']){
-    const engine=await createEngine(id);
+{
+    const id='rapier',engine=await createEngine();
     // Measure the native drivers alone, before the game's grade and drag.
     let state;
     const start=v=>{state={reset:true,v};};

@@ -6,7 +6,7 @@ import {network,spawn,drive} from '../drive/roads.js';
 import {Traffic} from '../drive/traffic.js';
 import {vehicles,vehicleGeometry} from '../drive/vehicles.js';
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 const file=name=>readFileSync(new URL('../'+name,import.meta.url));
 const roads=network(JSON.parse(gunzipSync(file('drive/city.bin')))[0]);

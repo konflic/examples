@@ -1,43 +1,10 @@
-// The menu can read a preference without starting a physics world.
-export const engines={rapier:'Rapier',cannon:'Cannon-es'};
 export const wetGrip=.55;
-const key='bay-drive.physics.v1';
-export function preference(){
-    try{
-        const id=localStorage.getItem(key);
-        if(Object.hasOwn(engines,id))return id;
-    }catch{}
-    return 'rapier';
-}
-export function remember(id){
-    try{localStorage.setItem(key,id);}catch{}
-}
-// Use the same buttons before starting the game and when changing a live car.
-// Keep focus on the pressed button while a runtime is loading.
-export function engineButtons(group,choose){
-    for(const [id,name] of Object.entries(engines)){
-        const button=document.createElement('button');
-        button.textContent=name;
-        button.value=id;
-        button.onclick=()=>choose(id);
-        group.append(button);
-    }
-    return (active,pending)=>{
-        for(const button of group.children){
-            button.setAttribute('aria-pressed',String(button.value===active));
-            button.setAttribute('aria-busy',String(button.value===pending));
-            button.setAttribute('aria-disabled',String(Boolean(pending)));
-        }
-    };
-}
 
-// Load only the selected runtime. A controller outlives a car reset but
-// never another selection.
-export async function vehicle(id){
-    if(!Object.hasOwn(engines,id))throw Error('Unknown vehicle controller');
+// Keep the WebAssembly runtime out of the location picker.
+export async function vehicle(){
     const [{createEngine},{solver}]=await Promise.all([import('./engines/index.js'),import('./vehicle.js')]);
-    const engine=await createEngine(id);
-    // Validate the runtime before changing the player's active controller.
+    const engine=await createEngine();
+    // Validate the runtime before starting the drive.
     // The regular solver resets wheel history on its first car step.
     try{
         const probe=engine.step({v:0,u:0,yaw:0,reset:true});
@@ -46,5 +13,5 @@ export async function vehicle(id){
         engine.dispose();
         throw error;
     }
-    return {id,solve:solver(engine),dispose:()=>engine.dispose()};
+    return {id:'rapier',solve:solver(engine),dispose:()=>engine.dispose()};
 }

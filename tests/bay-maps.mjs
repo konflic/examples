@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 // Use a fresh module graph for each city, just as a page navigation does.
 if(!process.argv[2]){

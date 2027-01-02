@@ -141,11 +141,27 @@ export function spawn(roads,x=2587,z=-3537,heading=1.414) {
         safeX:px,safeZ:pz,offroad:false};
 }
 
+// Keep car.y on its mapped road for layer selection. Once clear of the
+// surface the tyres can hang 9.5 cm below the chassis datum.
+const raised=car=>car.airborne || car.altitude>.1;
+export function collisionBottom(car){
+    return raised(car) ? (car.bodyY??car.y+(car.altitude??0))-.095 : car.y;
+}
+
+export function clearsVehicle(car,other){
+    if(!raised(car))return Math.abs(other.y-car.y)>2.6;
+    // Transit models carry roof equipment above the passenger compartment.
+    const height=other.height??(other.rail ? (other.length===19?4.64:3.5) : 1.8);
+    const bottom=collisionBottom(car);
+    return bottom>other.y+height || bottom+1.7<other.y;
+}
+
 // Three overlapping circles approximate the coupe. Walls are segments, posts
 // are points and vehicles are capsules. Resolve the incoming component of
 // relative velocity along the contact normal, preserving tangential momentum.
 function contacts(car,roads,dt){
     const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
+    const bottom=collisionBottom(car);
     let vx=dx*car.v-dz*car.slip,vz=dz*car.v+dx*car.slip,impact=0;
     car.x+=vx*dt;car.z+=vz*dt;
     function segment(x,z,X,Z,r,other=null,tile=null,k=0){
@@ -159,6 +175,11 @@ function contacts(car,roads,dt){
             if(d2>=(r+.96)**2 || d2<1e-10)continue;
             const d=Math.sqrt(d2),nx=ax/d,nz=az/d;
             const item=tile?.items?.get(k);
+            if(item){
+                // Save the mesh top before damage expands its culling bounds.
+                item.top??=tile.ranges?.[item.range+4];
+                if(raised(car) && bottom>item.top)continue;
+            }
             const light=item && ['bin','papers','meter','cone','hydrant','bench'].includes(item.kind);
             if(light && item.hit)continue;
             if(!light){car.x+=nx*(r+.961-d);car.z+=nz*(r+.961-d);}
@@ -186,24 +207,24 @@ function contacts(car,roads,dt){
     roads.boundaries?.(car,segment);
     if(!car.garage && !car.road?.layer){
         if(local)check(local.walls);
-        if(roads.rails && car.z< -5340 && car.x< -3100)check(roads.rails);
+        if(roads.rails && car.z< -5340 && car.x< -3100 && bottom<=car.y+1.15)check(roads.rails);
         for(let i=cell(car.x-4);i<=cell(car.x+4);i++)for(let j=cell(car.z-4);j<=cell(car.z+4);j++){
             const tile=roads.solids.get(key(i,j));
             if(tile)check(tile.obstacles,tile);
         }
-        if(!roads.knock)for(const s of roads.grid.get(id)||[]){
+        if(!roads.knock && bottom<=car.y+1.8)for(const s of roads.grid.get(id)||[]){
             if(Math.abs((car.x-s.x)*s.dz-(car.z-s.z)*s.dx)>s.w/2+3)continue;
             s.parked??=parking(s);
             for(const p of s.parked)segment(p.x-1.3*s.dx,p.z-1.3*s.dz,p.x+1.3*s.dx,p.z+1.3*s.dz,.92);
         }
     }
     for(const a of roads.transit||[]){
-        if(Math.abs(a.y-car.y)>2.6)continue;
+        if(clearsVehicle(car,a))continue;
         const h=(a.length-a.width)*.5;
         segment(a.x-a.dx*h,a.z-a.dz*h,a.x+a.dx*h,a.z+a.dz*h,a.width/2,a);
     }
     for(const a of roads.traffic||[]){
-        if(Math.abs(a.y-car.y)>2.6)continue;
+        if(clearsVehicle(car,a))continue;
         const half=a.length/2-a.width/2;
         segment(a.x-a.dx*half,a.z-a.dz*half,a.x+a.dx*half,a.z+a.dz*half,a.width/2,a);
     }
@@ -223,7 +244,7 @@ export function drive(car,keys,roads,height,dt) {
         car.offroad=!paved && !car.runoff;
         if(near){
             car.road=near.s;
-            if(paved){car.safeX=near.px;car.safeZ=near.pz;}
+            if(paved && !raised(car)){car.safeX=near.px;car.safeZ=near.pz;}
         }
         car.y=height(car.x,car.z,car);
     }

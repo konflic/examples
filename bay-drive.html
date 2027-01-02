@@ -47,14 +47,14 @@
 <div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <b></b> <kbd>Shift</kbd> Brake <b></b> <kbd>Space</kbd> Handbrake <b></b> <kbd>R</kbd> Reset <b></b> <kbd>M</kbd> Map</div>
 <div id="notice" role="status"></div>
 <section id="telemetry" hidden>
-    <div class="testControls">
-        <select id="testPhysics" aria-label="Vehicle physics"></select>
-        <button id="compare">Compare</button>
-    </div>
     <div class="readings">
         <span>Steer<output id="steerRead"></output></span>
         <span>Yaw rate<output id="yawRead"></output></span>
         <span>Lateral<output id="gRead"></output></span>
+    </div>
+    <div class="readings" id="turnReadings" hidden>
+        <span>Center radius<output id="centerRead">—</output></span>
+        <span>Outer tire radius<output id="curbRead">—</output></span>
     </div>
     <div id="testGrip"></div>
     <div id="testResult"></div>
@@ -66,12 +66,8 @@
         <div id="welcome"><h1>Choose a location</h1></div>
         <div class="pickerTop">
             <h2>Racing circuits</h2>
-            <div class="physicsChoice" id="enginePicker">Physics engine
-                <div class="engineSwitch" id="startPhysics" role="group" aria-label="Physics engine"></div>
-            </div>
             <button id="closePicker" aria-label="Back to drive">×</button>
         </div>
-        <output id="pickerPhysicsStatus" role="status"></output>
         <div id="rings" class="choices"></div>
         <div id="cities">
             <h2>City drives</h2>
@@ -108,10 +104,6 @@
     <p>WASD or arrows to drive · Shift to brake · Space for handbrake</p>
     <p>Turn and tap Space to start a drift. Countersteer and feather W to hold it. Hold Shift + W at rest for a burnout.</p>
     <p>R to recover · C for camera · M for map · V for sound</p>
-    <div class="physicsChoice">Physics engine
-        <div class="engineSwitch" id="physics" role="group" aria-label="Physics engine"></div>
-    </div>
-    <output id="physicsStatus" role="status"></output>
     <fieldset id="graphics"><legend>Graphics settings</legend>
         <label><span>Real-time reflections<small>Car paint, windows and body kits</small></span><input type="checkbox" id="reflections" role="switch"></label>
         <label><span>Dynamic shadows<small>Vehicle shadows and shade on your car</small></span><input type="checkbox" id="shadows" role="switch"></label>
@@ -160,17 +152,6 @@
     </section>
     <button id="resume">Resume</button>
     <footer><span id="backend">WebGPU</span> · <a href="drive/README.md" target="_blank">Credits</a> · <a href="drive/fronts/README.md" target="_blank">Photos</a> · <a href="index.html">Game library</a></footer></div>
-</dialog>
-<dialog id="comparison" aria-labelledby="compareTitle">
-    <div class="pickerTop"><h1 id="compareTitle">Handling comparison</h1><button id="closeTest" aria-label="Back to test track">×</button></div>
-    <p>Each engine runs the same inputs with stock tuning. Choose an engine below to drive it.</p>
-    <table>
-        <thead><tr><th>Physics</th><th>0–60 mph</th><th>70–0 dry</th><th>70–0 wet</th><th>90° turn</th><th>Turn-in</th><th>Reversal</th></tr></thead>
-        <tbody id="results"></tbody>
-    </table>
-    <canvas id="response" width="1440" height="390" aria-label="Yaw rate over time for a right, left and release steering test"></canvas>
-    <p>The 90° turn measures forward space used when holding W + D from 20 mph. The chart shows a separate test at 40 mph. Turn-in is time to 10°/s of yaw. Reversal is time from pressing left to crossing zero.</p>
-    <p id="runStatus" role="status"></p>
 </dialog>
 <button id="enterShop" hidden>Enter Motor Works · T</button>
 <main id="shop" hidden aria-label="Motor Works">

@@ -24,7 +24,9 @@ export class TireSmoke extends T.Mesh {
     step(car,height,dt){
         for(const p of this.pool)if(p.life>0)p.life-=dt;
         const speed=Math.hypot(car.v,car.slip,car.wheelspin);
-        const slip=car.offroad || speed<2 ? 0 : Math.min(1,Math.max(car.skid,Math.abs(car.wheelspin)/12));
+        const left=car.wheels?.[2]?.grounded!==false,right=car.wheels?.[3]?.grounded!==false;
+        const slip=car.airborne || (!left && !right) || car.offroad || speed<2 ? 0 :
+            Math.min(1,Math.max(car.skid,Math.abs(car.wheelspin)/12));
         // Sustained slip builds a denser plume. Stop adding smoke as soon
         // as grip returns and let the existing clouds drift away.
         const work=slip*Math.min(1,(car.slipPower||0)/58);
@@ -36,6 +38,7 @@ export class TireSmoke extends T.Mesh {
         const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
         const jet=Math.tanh(car.wheelspin/10);
         for(const side of [-1,1]){
+            if(side<0 ? !left : !right)continue;
             const p=this.pool[this.cursor++%limit];
             const x=car.x-dx*axle-dz*side*halfTrack,z=car.z-dz*axle+dx*side*halfTrack;
             p.x=x;p.y=height(x,z,car)+.12;p.z=z;

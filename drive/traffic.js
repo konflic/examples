@@ -1,7 +1,7 @@
 import {hand} from './cities.js';
 import {phase,controlFor,stopLine} from './signals.js';
 import {displace,collide} from './impacts.js';
-import {cell,clamp,key,random} from './roads.js';
+import {cell,clamp,key,random,clearsVehicle} from './roads.js';
 import {lane,exits} from './routes.js';
 import {vehicles} from './vehicles.js';
 
@@ -222,7 +222,7 @@ export class Traffic {
             }
             for(let i=-1;i<cars.length;i++){
                 const b=i<0?car:cars[i];
-                if(a===b || Math.abs(a.y-b.y)>2.6)continue;
+                if(a===b || (i<0 ? clearsVehicle(b,a) : Math.abs(a.y-b.y)>2.6))continue;
                 const x=b.x-a.x,z=b.z-a.z;
                 if(Math.abs(x)>46 || Math.abs(z)>46)continue;
                 const forward=x*a.dx+z*a.dz;

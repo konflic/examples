@@ -18,7 +18,7 @@ const [streets,buildings]=JSON.parse(read('city'));
 const roads=prepare(streets,JSON.parse(read('levels')),terrain(data));
 const ground=apron(surface(data,roads)),street=roadMeshHeight(ground),height=profiles(roads,street);
 
-const {solve}=await vehicle('rapier');
+const {solve}=await vehicle();
 
 // Include the rendered road adjustment at the coast, where the sea
 // plane is at -0.31 m. The exporter checks entire cells and inland water.

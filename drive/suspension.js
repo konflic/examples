@@ -24,46 +24,129 @@ export function playerPlane(car,height,dx=Math.sin(car.angle),dz=-Math.cos(car.a
     return {y:fit.y,grade,roll};
 }
 
+const gravity=9.81, droop=.095, compression=.072;
 const mode=road=>({road,travel:0,velocity:0});
 
-// Travel is relative to the tires, velocity is in world space. Heave needs
-// the road's full vertical speed on a sustained climb. For rotation, damp
-// mostly against the chassis so a change of facet can't kick it into a nod.
-function spring(state,road,bias,frequency,damping,follow,min,max,dt){
+// Heights of the chassis datum that would put each contact patch exactly
+// on the mesh. Use the same YXZ rotation as the model, including in flight.
+export function supports(car,height,pitch,roll){
+    const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
+    const cg=Math.cos(pitch),sg=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+    function support(forward,right){
+        const u=forward*cg-right*sr*sg,v=right*cr;
+        return height(car.x+u*dx-v*dz,car.z+u*dz+v*dx,car)-forward*sg-right*sr*cg;
+    }
+    const tires=car.wheels.map(w=>support(-w.z,w.x));
+    let floor=Math.max(...tires)-compression;
+    for(const end of [-2.32,2.32]){
+        for(const x of [-halfTrack,0,halfTrack])floor=Math.max(floor,support(end,x)-.09);
+    }
+    return {tires,floor,up:cg*cr};
+}
+
+// Angular modes store world angular velocity. During free flight the
+// ground below must have no influence on the attitude of the chassis.
+function tilt(state,road,bias,frequency,air,dt){
     const shift=road-state.road;
-    const speed=shift/dt;
-    const relative=clamp(follow*speed-state.velocity,-2.8,2.8);
-    const acceleration=(bias-state.travel)*frequency**2+2*damping*frequency*relative;
-    state.velocity+=acceleration*dt;
+    if(air){
+        state.velocity=clamp(state.velocity,-.42,.42)*Math.exp(-2*dt);
+    }else{
+        const relative=clamp(.15*shift/dt-state.velocity,-2.8,2.8);
+        state.velocity+=((bias-state.travel)*frequency**2+1.6*frequency*relative)*dt;
+        state.velocity=clamp(state.velocity,-1.85,1.85);
+    }
     const next=state.travel+state.velocity*dt-shift;
-    state.travel=clamp(next,min,max);
-    // At a stop, discard outward motion without injecting the speed of a
-    // sudden step into the next frame.
-    if(next!==state.travel)state.velocity=clamp(state.velocity,Math.min(0,speed),Math.max(0,speed));
+    // Allow time to rotate onto a landing slope instead of snapping to it.
+    state.travel=clamp(road+next,-.51,.51)-road;
     state.road=road;
     return state.travel;
 }
 
-// Resolve the four contact heights into bounce, pitch and roll. Opposite
-// diagonal displacements are taken up by independent wheel travel.
+function init(car,fit){
+    const {y,grade,roll}=fit;
+    const velocity=car.v*Math.tan(grade)+car.slip*Math.tan(roll)/Math.cos(grade);
+    car.verticalSpeed=velocity;
+    car.bodyY=y;
+    return {bounce:{road:y,velocity},pitch:mode(grade),roll:mode(roll),
+        view:{grade,roll,angle:car.angle}};
+}
+
+// Vertical motion uses world metres. Each spring supports a quarter of
+// the weight at rest and can push, but never pull the car down a hill.
 export function suspend(car,height,dt){
-    const {y,grade:pitch,roll}=playerPlane(car,height);
-    const s=car.suspension??={bounce:mode(y),pitch:mode(pitch),roll:mode(roll),
-        view:{grade:pitch,roll,angle:car.angle}};
-    const before=s.bounce.velocity;
-    car.heave=spring(s.bounce,y,0,11.8,.68,1,-.052,.076,dt);
-    car.pitch=spring(s.pitch,pitch,car.pitchTarget,13.2,.8,.15,-.053,.053,dt);
-    car.roll=spring(s.roll,roll,car.rollTarget,14.4,.8,.15,-.072,.072,dt);
+    const fit=playerPlane(car,height);
+    const {y,grade:pitch,roll}=fit;
+    const s=car.suspension??=init(car,fit);
+    const air=car.airborne;
+    car.pitch=tilt(s.pitch,pitch,car.pitchTarget,13.2,air,dt);
+    car.roll=tilt(s.roll,roll,car.rollTarget,14.4,air,dt);
+    const {tires,floor,up}=supports(car,height,pitch+car.pitch,roll+car.roll);
+    const before=car.verticalSpeed;
+    // Sample the tangent across both axles. Differencing the highest
+    // point under a bumper would turn a mesh seam into a launch ramp.
+    const roadSpeed=car.v*Math.tan(pitch)+car.slip*Math.tan(roll)/Math.cos(pitch);
+    let support=0;
+    for(let i=0;i<4;i++){
+        const w=car.wheels[i];
+        if(w.grounded){
+            const previous=w.support??tires[i];
+            const relative=clamp((tires[i]-previous)/dt-before,-2.8,2.8);
+            const travel=clamp(previous-car.bodyY,-droop,compression);
+            support+=Math.max(0,gravity*(1+travel/droop)+15*relative)*.25;
+        }
+        w.support=tires[i];
+    }
+    const acceleration=support-gravity;
+    car.bodyY+=dt*(before+.5*acceleration*dt);
+    car.verticalSpeed+=acceleration*dt;
+    car.heave=clamp(car.bodyY-y,-compression,droop);
+    // A hard landing can use all the travel in one tick. Resolve the
+    // remaining displacement at the bump stops and absorb closing speed
+    // relative to the landing surface, including on a downhill slope.
+    const bottomed=car.bodyY<floor;
+    if(bottomed){
+        car.bodyY=floor;
+        if(car.verticalSpeed<roadSpeed){
+            const impact=roadSpeed-car.verticalSpeed;
+            car.verticalSpeed=roadSpeed+(air?Math.min(1.05,Math.max(0,impact-2)*.12):0);
+        }
+    }
+    const ceiling=car.road?.tunnel ? 5.6 : car.garage && car.level<2 ? 4.46 : Infinity;
+    if(car.bodyY>y+ceiling-1.6){
+        car.bodyY=Math.max(floor,y+ceiling-1.6);
+        car.verticalSpeed=Math.min(roadSpeed,car.verticalSpeed);
+    }
+
+    let mask=0;
+    for(let i=0;i<4;i++){
+        const w=car.wheels[i],delta=tires[i]-car.bodyY;
+        w.grounded=delta>=-droop;
+        w.travel=clamp(delta*up,-droop,compression);
+        if(w.grounded)mask|=1<<i;
+    }
+    car.contactMask=mask;
+    // A nose or tail strike also starts landing. Restore angular damping
+    // even if the bumper holds the closest wheel clear for a few ticks.
+    car.airborne=mask===0 && !bottomed;
+    car.airTime=car.airborne ? car.airTime+dt : 0;
+    car.landingSpeed=air && !car.airborne ? Math.max(0,roadSpeed-before) : 0;
+    car.altitude=Math.max(0,car.bodyY-y);
+    s.bounce.velocity=car.verticalSpeed;
+    s.bounce.road=y;
+    s.grade=pitch;s.camber=roll;
+    if(!(mask&12)){
+        car.skid=car.slipPower=car.rearSlip=0;
+        car.drifting=false;
+    }
+    if(!(mask&3))car.frontSlip=0;
+    const load=clamp((car.verticalSpeed-before)/(dt*gravity),-.22,.18);
+    car.normal+=(1+load-car.normal)*(1-Math.exp(-dt*17));
+
     // Express the previous hill in the new car axes before smoothing it.
-    // This keeps the horizon steady when the driver slides across a slope.
     const view=s.view,turn=car.angle-view.angle,c=Math.cos(turn),u=Math.sin(turn);
     const grade=view.grade*c+view.roll*u,camber=view.roll*c-view.grade*u;
     const blend=1-Math.exp(-dt*5.5);
-    view.grade=grade+(pitch-grade)*blend;
-    view.roll=camber+(roll-camber)*blend;
+    view.grade=grade+((car.airborne?pitch+car.pitch:pitch)-grade)*blend;
+    view.roll=camber+((car.airborne?roll+car.roll:roll)-camber)*blend;
     view.angle=car.angle;
-    // Compression increases normal force. Rebound unloads the tires as the
-    // chassis crests a hill. Filter single-tick changes in the terrain mesh.
-    const load=clamp((s.bounce.velocity-before)/(dt*9.81),-.22,.18);
-    car.normal+=(1+load-car.normal)*(1-Math.exp(-dt*17));
 }

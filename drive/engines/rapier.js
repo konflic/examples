@@ -46,7 +46,7 @@ export async function create(){
         tick(input){
             const p=body.translation();
             if(Math.abs(p.x)>200||Math.abs(p.z)>200)body.setTranslation({x:0,y:p.y,z:0},true);
-            const loadAt=i=>fresh?1400*9.81/4:car.wheelSuspensionForce(i);
+            const loadAt=i=>!(input.contactMask & (1<<i)) ? 0 : fresh?1400*9.81/4:car.wheelSuspensionForce(i);
             const rear=rearAxle(loadAt(2)+loadAt(3),input);
             const {impulse,traction,wheelspin}=rear;
             const center=body.translation();
@@ -61,7 +61,7 @@ export async function create(){
             advance();
             const {x,y,z,w}=body.rotation(),v=body.linvel();
             let contacts=0;
-            for(let i=0;i<4;i++)contacts+=+car.wheelIsInContact(i);
+            for(let i=0;i<4;i++)if(input.contactMask & (1<<i))contacts+=+car.wheelIsInContact(i);
             return {x,y,z,w,vx:v.x,vz:v.z,spin:body.angvel().y,traction,wheelspin,contacts};
         },
         dispose:()=>world.free()

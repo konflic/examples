@@ -1,4 +1,4 @@
-import {playerPlane} from './suspension.js';
+import {playerPlane,supports} from './suspension.js';
 import {SIZE,clamp} from './roads.js';
 export {contact} from './suspension.js';
 
@@ -26,35 +26,19 @@ export function roadMeshHeight(height){
 }
 
 export function playerContact(car,height){
-    const dx=Math.sin(car.angle),dz=-Math.cos(car.angle);
-    const fit=playerPlane(car,height,dx,dz);
+    // Rendering reads the same pose and individual contact travel that
+    // drove the last physics tick. Only a fresh spawn needs a static fit.
+    if(car.suspension){
+        const {bounce,grade,camber:roll}=car.suspension;
+        return {y:bounce.road+.009,grade,roll,lift:car.bodyY-bounce.road,
+            travel:car.wheels.map(w=>w.travel)};
+    }
+    const fit=playerPlane(car,height);
     const {grade,roll}=fit;
-    // Project local points after the same YXZ rotation as the model.
-    // The difference is the height the chassis needs to clear that point.
-    const cg=Math.cos(grade),sg=Math.sin(grade),cr=Math.cos(roll),sr=Math.sin(roll);
-    function support(forward,right){
-        const u=forward*cg-right*sr*sg,v=right*cr;
-        return height(car.x+u*dx-v*dz,car.z+u*dz+v*dx,car)-forward*sg-right*sr*cg;
-    }
-    const travel=car.wheels.map(w=>support(-w.z,w.x));
-    let y=Math.max(fit.y,...travel.map(h=>h-.055));
-    // On sharp changes in grade the bumper can touch before the wheels.
-    let body=-Infinity;
-    for(const end of [-2.32,2.32]){
-        for(const side of [-.92,0,.92]){
-            const min=support(end,side)-.09;
-            y=Math.max(y,min);
-            body=Math.max(body,min-end*car.pitch-side*car.roll);
-        }
-    }
-    for(let i=0;i<4;i++)travel[i]=clamp((travel[i]-y)*cg*cr,-.095,.055);
-    // Limit compression at the low bumper and at each wheel arch.
-    let lift=Math.max(car.heave,body-y);
-    for(let i=0;i<4;i++){
-        const w=car.wheels[i];
-        lift=Math.max(lift,travel[i]+w.z*car.pitch-w.x*car.roll-.072);
-    }
-    return {y:y+.009,grade,roll,travel,lift};
+    const {tires,floor,up}=supports(car,height,grade,roll);
+    const y=Math.max(fit.y,floor,...tires.map(h=>h-.055));
+    const travel=tires.map(h=>clamp((h-y)*up,-.095,.055));
+    return {y:y+.009,grade,roll,travel,lift:0};
 }
 
 // Use an orthonormal forward/up/right frame. Adding slope directly to

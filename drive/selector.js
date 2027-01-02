@@ -1,5 +1,4 @@
 import {cities,venues,selected,rings,stationNames} from './cities.js';
-import {engineButtons,preference,remember} from './physics.js';
 
 const el=id=>document.getElementById(id);
 const choose=id=>location.replace('?city='+encodeURIComponent(id));
@@ -108,14 +107,6 @@ export function startPicker(){
     document.title='Bay Drive · Choose a location';
     document.body.classList.add('landing');
     el('welcome').prepend(el('brand'));
-    el('welcome').append(el('enginePicker'));
-    const showEngine=engineButtons(el('startPhysics'),id=>{
-        remember(id);
-        showEngine(id);
-    });
-    showEngine(preference());
-    // Back may restore the old menu after another engine was chosen in-game.
-    window.addEventListener('pageshow',()=>showEngine(preference()));
     el('welcome').after(el('cities'));
     el('closePicker').remove();
     picker.setAttribute('role','main');
